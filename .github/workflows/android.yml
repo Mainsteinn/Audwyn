@@ -1,0 +1,113 @@
+name: Android
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["README.md", "docs/**"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Read-only by default; only the release job below can write, and only for pushes to main.
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.ver.outputs.name }}
+      signed: ${{ steps.sign.outputs.signed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@9de80aa3c95575db3e2f0b073e31fbed0151b9b6 # v6.5.0
+      - name: Read version
+        id: ver
+        run: |
+          G=app/build.gradle.kts
+          NAME=$(sed -nE 's/^ *versionName = "([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' $G)
+          CODE=$(sed -nE 's/^ *versionCode = ([0-9]+)$/\1/p' $G)
+          IFS=. read -r A B C <<< "$NAME"
+          if [ "$CODE" != "$((A * 10000 + B * 100 + C))" ]; then
+            echo "::error::versionCode must be $((A * 10000 + B * 100 + C)) for versionName $NAME (now $CODE)"; exit 1
+          fi
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+      - name: Restore signing key
+        id: sign
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "TL_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "SIGNED=true" >> "$GITHUB_ENV"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Test and build APK
+        env:
+          TL_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          TL_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          TL_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          V: ${{ steps.ver.outputs.name }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon testDebugUnitTest -Proborazzi.test.record=true assembleRelease
+          mkdir -p out
+          cp app/build/outputs/apk/release/*.apk "out/Tunelace-$V.apk"
+      - name: Check signing certificate
+        if: env.SIGNED == 'true'
+        run: |
+          SIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$SIGNER" verify --print-certs out/*.apk | grep -q "SHA-256 digest: c698b168ff94beb91ee892cf1596f0fd34a747529887b0ea7634cc2b158e8a7f" \
+            || { echo "::error::APK is not signed with the Tunelace release key"; exit 1; }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tunelace
+          path: out/*.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screenshots
+          path: app/build/outputs/roborazzi/*.png
+          if-no-files-found: ignore
+      - name: Remove signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
+
+  release:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build.outputs.signed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tunelace
+          path: out
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          V: v${{ needs.build.outputs.version }}
+        run: |
+          if gh release view "$V" >/dev/null 2>&1; then
+            gh release upload "$V" out/*.apk --clobber
+          else
+            gh release create "$V" out/*.apk --title "Tunelace $V" --notes-file docs/release-notes.md --target "$GITHUB_SHA" \
+              || gh release upload "$V" out/*.apk --clobber
+          fi

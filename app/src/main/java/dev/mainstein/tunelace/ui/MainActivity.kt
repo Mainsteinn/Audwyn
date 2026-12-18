@@ -1,0 +1,133 @@
+package dev.mainstein.tunelace.ui
+
+import android.Manifest
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.mainstein.tunelace.Core
+import dev.mainstein.tunelace.R
+import dev.mainstein.tunelace.service.TunelaceService
+
+enum class Tab(val label: String, val icon: Int) {
+    DEVICE("Device", R.drawable.ic_device),
+    EQ("Equalizer", R.drawable.ic_eq),
+    HEARING("Hearing", R.drawable.ic_hearing),
+    SETTINGS("Settings", R.drawable.ic_settings),
+}
+
+class MainActivity : ComponentActivity() {
+    private lateinit var core: Core
+
+    private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { onPermissions() }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        core = Core.get(this)
+        setContent {
+            TunelaceTheme { App(core, ::askPermissions) }
+        }
+        if (core.monitor.hasPermission()) onPermissions() else askPermissions()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (core.monitor.hasPermission()) core.monitor.refresh()
+    }
+
+    private fun askPermissions() {
+        val wanted = buildList {
+            if (Build.VERSION.SDK_INT >= 31) add(Manifest.permission.BLUETOOTH_CONNECT)
+            if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        if (wanted.isEmpty()) onPermissions() else permissions.launch(wanted.toTypedArray())
+    }
+
+    private fun onPermissions() {
+        if (!core.monitor.hasPermission()) return
+        core.monitor.start()
+        core.monitor.refresh()
+        TunelaceService.start(this)
+    }
+}
+
+@Composable
+fun App(core: Core, askPermissions: () -> Unit, initial: Tab = Tab.DEVICE) {
+    val p = LocalPalette.current
+    var tab by rememberSaveable { mutableStateOf(initial) }
+    Box(Modifier.fillMaxSize().background(p.bg)) {
+        AnimatedContent(tab, transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(150)) }, label = "tab") { t ->
+            when (t) {
+                Tab.DEVICE -> DeviceScreen(core, askPermissions, onOpen = { tab = it })
+                Tab.EQ -> EqScreen(core)
+                Tab.HEARING -> HearingScreen(core)
+                Tab.SETTINGS -> SettingsScreen(core)
+            }
+        }
+        FloatingNav(tab, Modifier.align(Alignment.BottomCenter)) { tab = it }
+    }
+}
+
+@Composable
+private fun FloatingNav(selected: Tab, modifier: Modifier, onSelect: (Tab) -> Unit) {
+    val p = LocalPalette.current
+    Row(
+        modifier.navigationBarsPadding().padding(bottom = 14.dp)
+            .shadow(14.dp, RoundedCornerShape(30.dp), ambientColor = p.primary, spotColor = p.primary)
+            .clip(RoundedCornerShape(30.dp)).background(p.surface).padding(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Tab.entries.forEach { t ->
+            val on = t == selected
+            Row(
+                Modifier.height(42.dp).clip(RoundedCornerShape(22.dp)).background(if (on) p.primary else p.surface)
+                    .clickable(role = Role.Tab) { onSelect(t) }
+                    .semantics { contentDescription = t.label }
+                    .padding(horizontal = if (on) 16.dp else 13.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(t.icon, if (on) p.onPrimary else p.muted, 20.dp)
+                if (on) {
+                    Spacer(Modifier.width(7.dp))
+                    Text(t.label, color = p.onPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}

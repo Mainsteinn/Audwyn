@@ -1,0 +1,86 @@
+package dev.mainstein.tunelace.data
+
+import dev.mainstein.tunelace.audio.Bands
+import dev.mainstein.tunelace.audio.EqCurve
+import dev.mainstein.tunelace.audio.EqFilter
+import dev.mainstein.tunelace.audio.FilterType
+import kotlinx.serialization.Serializable
+import kotlin.math.ln
+
+@Serializable
+enum class PresetKind { FLAT, AUTOEQ, BUILTIN, CUSTOM }
+
+/** What a device (or an app on that device) plays through. */
+@Serializable
+data class PresetRef(val kind: PresetKind = PresetKind.FLAT, val name: String = "")
+
+@Serializable
+data class DeviceProfile(
+    val name: String = "",
+    val eqEnabled: Boolean = true,
+    val preset: PresetRef = PresetRef(),
+    val custom: EqCurve = EqCurve.FLAT,
+    /** AutoEq model chosen for this device, used as the starting point of the custom curve. */
+    val model: String? = null,
+    val hearingCorrection: Boolean = false,
+    /** Package name to preset, used when per-app EQ is on. */
+    val appPresets: Map<String, PresetRef> = emptyMap(),
+)
+
+/**
+ * Hearing thresholds from the in-app test, in dB relative to the quietest tone the user heard at 1 kHz.
+ * Positive numbers mean the user needed that much more level to hear the tone.
+ */
+@Serializable
+data class HearingProfile(
+    val freqs: List<Float> = emptyList(),
+    val left: List<Float> = emptyList(),
+    val right: List<Float> = emptyList(),
+    val takenAt: Long = 0,
+) {
+    val isValid get() = freqs.size >= 2 && left.size == freqs.size && right.size == freqs.size
+
+    /** Per-band boost for one ear: half of the measured loss, capped at 10 dB, interpolated on a log scale. */
+    fun correction(ear: List<Float>): FloatArray {
+        if (!isValid) return FloatArray(Bands.COUNT)
+        val lf = freqs.map { ln(it.toDouble()) }
+        return FloatArray(Bands.COUNT) { i ->
+            val x = ln(Bands.centers[i])
+            val db = when {
+                x <= lf.first() -> ear.first().toDouble()
+                x >= lf.last() -> ear.last().toDouble()
+                else -> {
+                    val j = lf.indexOfLast { it <= x }
+                    val t = (x - lf[j]) / (lf[j + 1] - lf[j])
+                    ear[j] + (ear[j + 1] - ear[j]) * t
+                }
+            }
+            (db * 0.5).toFloat().coerceIn(0f, 10f)
+        }
+    }
+}
+
+@Serializable
+data class AppState(
+    val devices: Map<String, DeviceProfile> = emptyMap(),
+    val perAppEq: Boolean = false,
+    val autoSwitch: Boolean = true,
+    val globalMode: Boolean = false,
+    val hearing: HearingProfile = HearingProfile(),
+    val onboarded: Boolean = false,
+)
+
+object BuiltinPresets {
+    private fun pk(f: Float, g: Float, q: Float) = EqFilter(FilterType.PEAK, f, g, q)
+    private fun ls(f: Float, g: Float) = EqFilter(FilterType.LOW_SHELF, f, g, 0.7f)
+    private fun hs(f: Float, g: Float) = EqFilter(FilterType.HIGH_SHELF, f, g, 0.7f)
+
+    val all: Map<String, EqCurve> = linkedMapOf(
+        "Bass+" to EqCurve(-6f, listOf(ls(105f, 6f), pk(60f, 1.5f, 0.9f))),
+        "Vocal" to EqCurve(-4f, listOf(ls(120f, -2f), pk(1800f, 3f, 0.8f), pk(3500f, 2f, 1.2f))),
+        "Treble+" to EqCurve(-5f, listOf(hs(6000f, 5f))),
+        "Podcast" to EqCurve(-4f, listOf(ls(150f, -5f), pk(2500f, 3.5f, 0.7f), hs(9000f, -2f))),
+        "Loudness" to EqCurve(-6f, listOf(ls(90f, 5.5f), hs(10000f, 4f))),
+        "Warm" to EqCurve(-3f, listOf(ls(200f, 2.5f), hs(7000f, -2.5f))),
+    )
+}

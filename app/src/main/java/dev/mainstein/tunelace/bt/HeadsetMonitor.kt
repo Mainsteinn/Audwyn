@@ -1,0 +1,170 @@
+package dev.mainstein.tunelace.bt
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothA2dp
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothProfile
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+data class Headset(
+    val address: String,
+    val name: String,
+    val battery: Int? = null,
+    val codec: CodecInfo? = null,
+    val brand: BrandState? = null,
+)
+
+/**
+ * Tracks the connected A2DP headset: its name, the battery level Android reads over HFP, the codec, and (for
+ * brands with a known protocol) the per-earbud and case battery plus noise control.
+ * Must be created and used on the main thread.
+ */
+@SuppressLint("MissingPermission")
+class HeadsetMonitor(private val context: Context) {
+    private val _headset = MutableStateFlow<Headset?>(null)
+    val headset: StateFlow<Headset?> = _headset.asStateFlow()
+
+    private val main = Handler(Looper.getMainLooper())
+    private val adapter: BluetoothAdapter? = context.getSystemService(BluetoothManager::class.java)?.adapter
+    private var a2dp: BluetoothA2dp? = null
+    @Volatile private var link: RfcommLink? = null
+    private var linkAddress: String? = null
+    private var started = false
+
+    private val receiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, intent: Intent) {
+            val device = intent.device() ?: return
+            when (intent.action) {
+                BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED -> {
+                    val st = intent.getIntExtra(BluetoothProfile.EXTRA_STATE, -1)
+                    if (st == BluetoothProfile.STATE_CONNECTED) select(device)
+                    else if (st == BluetoothProfile.STATE_DISCONNECTED && device.address == _headset.value?.address) refresh()
+                }
+                ACTION_BATTERY_LEVEL_CHANGED -> {
+                    val level = intent.getIntExtra(EXTRA_BATTERY_LEVEL, -1)
+                    _headset.update { h -> if (h != null && h.address == device.address) h.copy(battery = level.takeIf { it in 0..100 }) else h }
+                }
+                ACTION_CODEC_CONFIG_CHANGED -> {
+                    val info = CodecInfo.from(intent.extras?.let { ex ->
+                        @Suppress("DEPRECATION") ex.get(EXTRA_CODEC_STATUS)
+                    })
+                    if (info != null) _headset.update { h -> if (h != null && h.address == device.address) h.copy(codec = info) else h }
+                }
+                BluetoothDevice.ACTION_ALIAS_CHANGED, BluetoothDevice.ACTION_NAME_CHANGED ->
+                    _headset.update { h -> if (h != null && h.address == device.address) h.copy(name = nameOf(device)) else h }
+            }
+        }
+    }
+
+    fun hasPermission() = Build.VERSION.SDK_INT < 31 ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+
+    fun start() {
+        if (started || adapter == null || !hasPermission()) return
+        started = true
+        val filter = IntentFilter().apply {
+            addAction(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED)
+            addAction(ACTION_BATTERY_LEVEL_CHANGED)
+            addAction(ACTION_CODEC_CONFIG_CHANGED)
+            addAction(BluetoothDevice.ACTION_NAME_CHANGED)
+            if (Build.VERSION.SDK_INT >= 30) addAction(BluetoothDevice.ACTION_ALIAS_CHANGED)
+        }
+        // These come from the Bluetooth stack, which runs under its own uid, so the receiver has to be exported.
+        // All four actions are protected broadcasts that ordinary apps can't send, and every value is range-checked.
+        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
+        adapter.getProfileProxy(context, object : BluetoothProfile.ServiceListener {
+            override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
+                a2dp = proxy as BluetoothA2dp
+                refresh()
+            }
+            override fun onServiceDisconnected(profile: Int) { a2dp = null }
+        }, BluetoothProfile.A2DP)
+    }
+
+    fun stop() {
+        if (!started) return
+        started = false
+        runCatching { context.unregisterReceiver(receiver) }
+        a2dp?.let { adapter?.closeProfileProxy(BluetoothProfile.A2DP, it) }
+        a2dp = null
+        closeLink()
+        _headset.value = null
+    }
+
+    fun setNoise(mode: NoiseMode) { link?.setNoise(mode) }
+
+    /** Shows a headset without Bluetooth, for screenshots and UI tests. */
+    @androidx.annotation.VisibleForTesting
+    fun showForTest(h: Headset?) { _headset.value = h }
+
+    /** Re-reads the connected devices, e.g. after the user grants the Bluetooth permission. */
+    fun refresh() {
+        val connected = runCatching { a2dp?.connectedDevices }.getOrNull().orEmpty()
+        val current = _headset.value?.address
+        val pick = connected.firstOrNull { it.address == current } ?: connected.firstOrNull()
+        if (pick == null) { closeLink(); _headset.value = null } else select(pick)
+    }
+
+    private fun select(device: BluetoothDevice) {
+        if (!hasPermission()) return
+        val name = nameOf(device)
+        val prev = _headset.value
+        _headset.value = if (prev != null && prev.address == device.address) prev.copy(name = name)
+        else Headset(device.address, name, battery = batteryOf(device), codec = codecOf(device))
+        if (linkAddress != device.address) {
+            closeLink()
+            val uuids = runCatching { device.uuids?.map { it.uuid } }.getOrNull().orEmpty()
+            val probe = Brands.detect(name, uuids) ?: return
+            linkAddress = device.address
+            link = RfcommLink(device, { Brands.detect(name, uuids) ?: probe }) { state ->
+                main.post { _headset.update { h -> if (h != null && h.address == device.address) h.copy(brand = state) else h } }
+            }.also { it.start() }
+        }
+    }
+
+    private fun closeLink() {
+        link?.close()
+        link = null
+        linkAddress = null
+    }
+
+    private fun nameOf(d: BluetoothDevice): String = runCatching {
+        (if (Build.VERSION.SDK_INT >= 30) d.alias else null) ?: d.name
+    }.getOrNull() ?: d.address
+
+    /** BluetoothDevice.getBatteryLevel() is hidden but has been present since Android 8.1. */
+    private fun batteryOf(d: BluetoothDevice): Int? = runCatching {
+        (d.javaClass.getMethod("getBatteryLevel").invoke(d) as Int).takeIf { it in 0..100 }
+    }.getOrNull()
+
+    private fun codecOf(d: BluetoothDevice): CodecInfo? = runCatching {
+        val proxy = a2dp ?: return null
+        CodecInfo.from(proxy.javaClass.getMethod("getCodecStatus", BluetoothDevice::class.java).invoke(proxy, d))
+    }.getOrNull()
+
+    private fun Intent.device(): BluetoothDevice? =
+        if (Build.VERSION.SDK_INT >= 33) getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+        else @Suppress("DEPRECATION") getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+
+    companion object {
+        const val ACTION_BATTERY_LEVEL_CHANGED = "android.bluetooth.device.action.BATTERY_LEVEL_CHANGED"
+        const val EXTRA_BATTERY_LEVEL = "android.bluetooth.device.extra.BATTERY_LEVEL"
+        const val ACTION_CODEC_CONFIG_CHANGED = "android.bluetooth.a2dp.profile.action.CODEC_CONFIG_CHANGED"
+        const val EXTRA_CODEC_STATUS = "android.bluetooth.extra.CODEC_STATUS"
+    }
+}

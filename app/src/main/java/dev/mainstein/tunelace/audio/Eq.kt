@@ -1,0 +1,94 @@
+package dev.mainstein.tunelace.audio
+
+import kotlinx.serialization.Serializable
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.log10
+import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+@Serializable
+enum class FilterType { PEAK, LOW_SHELF, HIGH_SHELF }
+
+/** One parametric filter. Values are clamped on creation so stored or imported data can't produce NaNs. */
+@Serializable
+data class EqFilter(val type: FilterType, val freq: Float, val gain: Float, val q: Float) {
+    fun sanitized() = EqFilter(
+        type,
+        freq.coerceIn(MIN_FREQ, MAX_FREQ),
+        gain.coerceIn(-MAX_GAIN, MAX_GAIN),
+        q.coerceIn(0.1f, 12f),
+    )
+
+    /** Gain in dB of this filter at [f] Hz (RBJ audio EQ cookbook, evaluated at [SAMPLE_RATE]). */
+    fun responseDb(f: Double): Double {
+        val a = 10.0.pow(gain / 40.0)
+        val w0 = 2 * PI * freq / SAMPLE_RATE
+        val alpha = sin(w0) / (2 * q)
+        val c = cos(w0)
+        val b0: Double; val b1: Double; val b2: Double; val a0: Double; val a1: Double; val a2: Double
+        when (type) {
+            FilterType.PEAK -> {
+                b0 = 1 + alpha * a; b1 = -2 * c; b2 = 1 - alpha * a
+                a0 = 1 + alpha / a; a1 = -2 * c; a2 = 1 - alpha / a
+            }
+            FilterType.LOW_SHELF -> {
+                val s = 2 * sqrt(a) * alpha
+                b0 = a * ((a + 1) - (a - 1) * c + s); b1 = 2 * a * ((a - 1) - (a + 1) * c); b2 = a * ((a + 1) - (a - 1) * c - s)
+                a0 = (a + 1) + (a - 1) * c + s; a1 = -2 * ((a - 1) + (a + 1) * c); a2 = (a + 1) + (a - 1) * c - s
+            }
+            FilterType.HIGH_SHELF -> {
+                val s = 2 * sqrt(a) * alpha
+                b0 = a * ((a + 1) + (a - 1) * c + s); b1 = -2 * a * ((a - 1) + (a + 1) * c); b2 = a * ((a + 1) + (a - 1) * c - s)
+                a0 = (a + 1) - (a - 1) * c + s; a1 = 2 * ((a - 1) - (a + 1) * c); a2 = (a + 1) - (a - 1) * c - s
+            }
+        }
+        val w = 2 * PI * f / SAMPLE_RATE
+        val cw = cos(w); val c2w = cos(2 * w); val sw = sin(w); val s2w = sin(2 * w)
+        val nr = b0 + b1 * cw + b2 * c2w; val ni = -(b1 * sw + b2 * s2w)
+        val dr = a0 + a1 * cw + a2 * c2w; val di = -(a1 * sw + a2 * s2w)
+        val mag2 = (nr * nr + ni * ni) / (dr * dr + di * di)
+        return 10 * log10(mag2.coerceAtLeast(1e-12))
+    }
+
+    companion object {
+        const val SAMPLE_RATE = 48000.0
+        const val MIN_FREQ = 20f
+        const val MAX_FREQ = 20000f
+        const val MAX_GAIN = 24f
+    }
+}
+
+/** A complete EQ: parametric filters plus a preamp, optionally with a personal hearing correction on top. */
+@Serializable
+data class EqCurve(
+    val preamp: Float = 0f,
+    val filters: List<EqFilter> = emptyList(),
+) {
+    fun sanitized() = EqCurve(preamp.coerceIn(-EqFilter.MAX_GAIN, EqFilter.MAX_GAIN), filters.take(MAX_FILTERS).map { it.sanitized() })
+
+    fun responseDb(f: Double): Double = filters.sumOf { it.responseDb(f) }
+
+    companion object {
+        const val MAX_FILTERS = 20
+        val FLAT = EqCurve()
+    }
+}
+
+/** Log-spaced band edges shared by the audio engine and the graphs. */
+object Bands {
+    const val COUNT = 40
+
+    /** Upper cutoff of each band, as DynamicsProcessing expects. */
+    val cutoffs: FloatArray = FloatArray(COUNT) { i -> (20.0 * 1000.0.pow((i + 1).toDouble() / COUNT)).toFloat() }
+
+    /** Geometric centre of each band, where the curve is sampled. */
+    val centers: DoubleArray = DoubleArray(COUNT) { i -> 20.0 * 1000.0.pow((i + 0.5) / COUNT) }
+
+    /** Samples [curve] (plus an optional per-band [extra] correction) at the band centres. */
+    fun gains(curve: EqCurve, extra: FloatArray? = null): FloatArray = FloatArray(COUNT) { i ->
+        val g = curve.responseDb(centers[i]) + (extra?.getOrNull(i) ?: 0f)
+        g.toFloat().coerceIn(-EqFilter.MAX_GAIN, EqFilter.MAX_GAIN)
+    }
+}

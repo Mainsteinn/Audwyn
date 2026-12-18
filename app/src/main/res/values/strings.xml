@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Tunelace</string>
+    <string name="channel_name">Headset status</string>
+    <string name="no_headset">No headset connected</string>
+    <string name="tile_eq">Equalizer</string>
+    <string name="tile_noise">Noise control</string>
+    <string name="transparency">Transparency</string>
+    <string name="off">Off</string>
+    <string name="widget_description">Battery and noise control of your headset</string>
+    <string name="fgs_reason">Applies the equalizer to music apps and reads the battery of the connected headset.</string>
+</resources>

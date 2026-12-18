@@ -1,0 +1,180 @@
+package dev.mainstein.tunelace.ui
+
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import dev.mainstein.tunelace.BuildConfig
+import dev.mainstein.tunelace.Core
+import dev.mainstein.tunelace.R
+import dev.mainstein.tunelace.data.BuiltinPresets
+import dev.mainstein.tunelace.data.DeviceProfile
+import dev.mainstein.tunelace.data.PresetKind
+import dev.mainstein.tunelace.data.PresetRef
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+private class AppInfo(val pkg: String, val label: String)
+
+@Composable
+fun SettingsScreen(core: Core) {
+    val p = LocalPalette.current
+    val context = LocalContext.current
+    val state by core.store.state.collectAsState()
+    val headset by core.monitor.headset.collectAsState()
+    var picking by remember { mutableStateOf(false) }
+    var presetFor by remember { mutableStateOf<String?>(null) }
+    var apps by remember { mutableStateOf<List<AppInfo>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        apps = withContext(Dispatchers.IO) {
+            val pm = context.packageManager
+            pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_ALL)
+                .map { AppInfo(it.activityInfo.packageName, it.loadLabel(pm).toString()) }
+                .filter { it.pkg != context.packageName }
+                .distinctBy { it.pkg }
+                .sortedBy { it.label.lowercase() }
+        }
+    }
+    val label = { pkg: String -> apps.firstOrNull { it.pkg == pkg }?.label ?: pkg }
+    val h = headset
+    val profile = h?.let { state.devices[it.address] ?: DeviceProfile(name = it.name) }
+
+    Screen {
+        Header("Tunelace", "Settings")
+
+        Card(padding = 0.dp) {
+            ListRow("EQ per app", "Different presets for music, podcasts and video on the connected headset") {
+                Toggle(state.perAppEq, { on -> core.store.update { it.copy(perAppEq = on) } })
+            }
+            if (state.perAppEq) {
+                if (h == null || profile == null) {
+                    Sub("Connect a headset to set app presets.", Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                } else {
+                    profile.appPresets.forEach { (pkg, ref) ->
+                        HorizontalDivider(color = p.line)
+                        ListRow(label(pkg), presetLabel(ref, profile), onClick = { presetFor = pkg }) {
+                            Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable {
+                                core.store.updateDevice(h.address) { it.copy(appPresets = it.appPresets - pkg) }
+                            }.padding(4.dp)) { Icon(R.drawable.ic_trash, p.muted, 18.dp, "Remove") }
+                        }
+                    }
+                    HorizontalDivider(color = p.line)
+                    ListRow("Add an app", onClick = { picking = true }) { Icon(R.drawable.ic_add, p.primary) }
+                    Sub(
+                        "Works with players that announce their audio session (most music, podcast and video apps). Others use the headset's main preset.",
+                        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), maxLines = 3,
+                    )
+                }
+            }
+        }
+
+        Card(padding = 0.dp) {
+            ListRow("Global mode", "Also equalize apps that don't announce their audio. Supported on most phones; if audio stutters, turn it off.") {
+                Toggle(state.globalMode, { on -> core.store.update { it.copy(globalMode = on) } })
+            }
+        }
+
+        if (state.devices.isNotEmpty()) {
+            Card(padding = 0.dp) {
+                Title("Headsets", Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp))
+                Sub("Each keeps its own EQ and switches automatically when it connects.", Modifier.padding(horizontal = 16.dp), maxLines = 2)
+                state.devices.forEach { (address, d) ->
+                    HorizontalDivider(color = p.line, modifier = Modifier.padding(top = 8.dp))
+                    ListRow(d.name.ifEmpty { "Headset" }, d.model ?: "No model") {
+                        Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable {
+                            core.store.update { it.copy(devices = it.devices - address) }
+                        }.padding(4.dp)) { Icon(R.drawable.ic_trash, p.muted, 18.dp, "Forget") }
+                    }
+                }
+            }
+        }
+
+        Card {
+            Title("About")
+            Spacer(Modifier.height(6.dp))
+            Sub("Tunelace ${BuildConfig.VERSION_NAME} · GPL-3.0-or-later", maxLines = 2)
+            Sub("Presets: AutoEq by Jaakko Pasanen (MIT), from measurements by oratory1990, crinacle, Rtings and others.", maxLines = 3)
+            Sub("Headset protocols documented by Galaxy Buds Client and SonyHeadphonesClient.", maxLines = 3)
+            Sub("Works offline. No internet permission, no tracking.", maxLines = 2)
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "Source code", Modifier.clip(RoundedCornerShape(8.dp)).clickable {
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Mainsteinn/tunelace"))) }
+                }.padding(vertical = 4.dp),
+                color = p.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+            )
+        }
+    }
+
+    if (picking) {
+        PickerDialog("Choose an app", onDismiss = { picking = false }) {
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 460.dp)) {
+                items(apps, key = { it.pkg }) { a ->
+                    Text(
+                        a.label, Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { picking = false; presetFor = a.pkg }.padding(12.dp),
+                        fontSize = 14.sp, color = p.text,
+                    )
+                }
+            }
+        }
+    }
+    val pkg = presetFor
+    if (pkg != null && h != null && profile != null) {
+        val refs = buildList {
+            profile.model?.let { add(PresetRef(PresetKind.AUTOEQ, it)) }
+            add(PresetRef(PresetKind.FLAT))
+            BuiltinPresets.all.keys.forEach { add(PresetRef(PresetKind.BUILTIN, it)) }
+            add(PresetRef(PresetKind.CUSTOM))
+        }
+        PickerDialog("Preset for ${label(pkg)}", onDismiss = { presetFor = null }) {
+            refs.forEach { r ->
+                Text(
+                    presetLabel(r, profile), Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
+                        core.store.updateDevice(h.address) { it.copy(appPresets = it.appPresets + (pkg to r)) }
+                        presetFor = null
+                    }.padding(12.dp),
+                    fontSize = 14.sp, color = p.text,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PickerDialog(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    val p = LocalPalette.current
+    Dialog(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(p.surface).padding(16.dp)) {
+            Title(title)
+            Spacer(Modifier.height(8.dp))
+            content()
+        }
+    }
+}

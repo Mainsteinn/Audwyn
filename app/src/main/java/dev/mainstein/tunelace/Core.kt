@@ -1,0 +1,112 @@
+package dev.mainstein.tunelace
+
+import android.content.Context
+import dev.mainstein.tunelace.audio.Bands
+import dev.mainstein.tunelace.audio.EqCurve
+import dev.mainstein.tunelace.audio.EqEngine
+import dev.mainstein.tunelace.audio.EqOutput
+import dev.mainstein.tunelace.bt.Headset
+import dev.mainstein.tunelace.bt.HeadsetMonitor
+import dev.mainstein.tunelace.data.AppState
+import dev.mainstein.tunelace.data.AutoEqDb
+import dev.mainstein.tunelace.data.BuiltinPresets
+import dev.mainstein.tunelace.data.DeviceProfile
+import dev.mainstein.tunelace.data.PresetKind
+import dev.mainstein.tunelace.data.PresetRef
+import dev.mainstein.tunelace.data.Store
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+@OptIn(FlowPreview::class)
+/** Process-wide state shared by the UI, the service, the widget and the tiles. Created once in [TunelaceApp]. */
+class Core private constructor(val context: Context) {
+    val store = Store.get(context)
+    val monitor = HeadsetMonitor(context)
+    val engine = EqEngine()
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    private val _db = MutableStateFlow<AutoEqDb?>(null)
+    val db: StateFlow<AutoEqDb?> = _db.asStateFlow()
+
+    /** Called whenever what the widget or tiles show may have changed. */
+    var onSurfacesChanged: (() -> Unit)? = null
+
+    init {
+        engine.resolver = ::resolve
+        scope.launch { _db.value = withContext(Dispatchers.IO) { AutoEqDb.get(context) } }
+        scope.launch {
+            combine(store.state, monitor.headset, db) { s, h, d -> Triple(s, h, d) }.collect { (s, h, d) ->
+                if (h != null && d != null && s.devices[h.address] == null) adopt(h, d)
+                engine.refresh()
+            }
+        }
+        scope.launch {
+            combine(monitor.headset, store.state) { h, s -> h to h?.let { s.devices[it.address]?.eqEnabled } }
+                .distinctUntilChanged()
+                .debounce(400)
+                .collect { onSurfacesChanged?.invoke() }
+        }
+        scope.launch {
+            store.state.map { it.globalMode }.distinctUntilChanged().collect { on -> if (on) engine.open(0, null) else engine.close(0) }
+        }
+    }
+
+    /** First connection of a headset: find its AutoEq model by name and start from that preset. */
+    private fun adopt(h: Headset, db: AutoEqDb) {
+        val match = db.match(h.name)
+        store.updateDevice(h.address) {
+            DeviceProfile(
+                name = h.name,
+                model = match?.name,
+                preset = if (match != null) PresetRef(PresetKind.AUTOEQ, match.name) else PresetRef(),
+                custom = match?.curve ?: EqCurve.FLAT,
+            )
+        }
+    }
+
+    fun profile(state: AppState = store.state.value): Pair<String, DeviceProfile>? {
+        val h = monitor.headset.value ?: return null
+        return h.address to (state.devices[h.address] ?: DeviceProfile(name = h.name))
+    }
+
+    fun curveOf(ref: PresetRef, p: DeviceProfile): EqCurve = when (ref.kind) {
+        PresetKind.FLAT -> EqCurve.FLAT
+        PresetKind.AUTOEQ -> _db.value?.find(ref.name)?.curve ?: EqCurve.FLAT
+        PresetKind.BUILTIN -> BuiltinPresets.all[ref.name] ?: EqCurve.FLAT
+        PresetKind.CUSTOM -> p.custom
+    }
+
+    /** The EQ for a session owned by [pkg] (null for the global mix) on the connected headset. */
+    fun resolve(pkg: String?): EqOutput {
+        val state = store.state.value
+        val (_, p) = profile(state) ?: return EqOutput.OFF
+        if (!p.eqEnabled) return EqOutput.OFF
+        val ref = (if (state.perAppEq && pkg != null) p.appPresets[pkg] else null) ?: p.preset
+        val curve = curveOf(ref, p)
+        val hearing = state.hearing.takeIf { p.hearingCorrection && it.isValid }
+        val left = Bands.gains(curve, hearing?.correction(hearing.left))
+        val right = Bands.gains(curve, hearing?.correction(hearing.right))
+        val boost = maxOf(left.max(), right.max(), 0f)
+        // Keep headroom for the largest boost; the limiter only has to catch what's left.
+        val preamp = minOf(curve.preamp, -boost).coerceAtLeast(-24f)
+        return EqOutput(true, preamp, left, right)
+    }
+
+    companion object {
+        @Volatile private var instance: Core? = null
+        fun get(context: Context): Core = instance ?: synchronized(this) {
+            instance ?: Core(context.applicationContext).also { instance = it }
+        }
+    }
+}

@@ -1,0 +1,78 @@
+<p align="center"><img src="docs/logo.svg" width="96" alt="Tunelace logo"></p>
+
+<h1 align="center">Tunelace</h1>
+
+<p align="center">One companion app for all your wireless headphones.<br>Measured EQ for thousands of models, battery, noise control and a hearing test, fully offline.</p>
+
+<p align="center">
+  <b><a href="https://github.com/Mainsteinn/tunelace/releases/latest">Download the APK</a></b> ·
+  <a href="#features">Features</a> ·
+  <a href="#supported-headphones">Supported headphones</a> ·
+  <a href="#privacy">Privacy</a>
+</p>
+
+<p align="center">
+  <img alt="Android 9+" src="https://img.shields.io/badge/Android-9%2B-1F3A5F">
+  <img alt="AutoEq models" src="https://img.shields.io/badge/EQ%20presets-6%2C032%20models-4F86C6">
+  <img alt="License GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-6B7686">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/device.webp" width="260" alt="Device dashboard">
+  <img src="docs/screenshots/device-dark.webp" width="260" alt="Device dashboard in dark mode">
+</p>
+
+## Features
+
+| | |
+|---|---|
+| **Knows your model** | When headphones connect, Tunelace reads their name, finds the model among 6,032 measured headphones and loads its EQ. You can search and pick another one at any time. |
+| **Measured EQ** | Presets come from the [AutoEq](https://github.com/jaakkopasanen/AutoEq) project, built from measurements by oratory1990, crinacle, Rtings and others, so the sound moves toward a neutral, research-based target. |
+| **Your own curve** | Drag the points on the graph or edit each filter's frequency, gain and Q. Bass+, Vocal, Treble+, Podcast, Loudness and Warm presets are one tap away. |
+| **Hearing test** | A three-minute test plays tones in each ear and adds a gentle correction for each ear separately. |
+| **Battery** | Headset battery on every model that reports it, and each earbud plus the case on supported brands. |
+| **Noise control** | Off, Transparency and ANC with one tap, from the app, the widget or a Quick Settings tile. |
+| **Codec** | Shows the Bluetooth codec, sample rate and bit rate in use: SBC, AAC, aptX, aptX HD, LDAC, LC3. |
+| **A profile per headset** | Every headset keeps its own EQ and switches automatically when it connects. |
+| **EQ per app** | Different presets for your music player, podcasts and video. |
+| **Widget and tiles** | Battery and noise control on the home screen; EQ and noise control in Quick Settings. |
+
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/equalizer.webp" width="220" alt="Equalizer">
+  <img src="docs/screenshots/hearing.webp" width="220" alt="Hearing test">
+  <img src="docs/screenshots/settings.webp" width="220" alt="Settings">
+</p>
+
+## Supported headphones
+
+| | EQ and model | Battery | Earbuds and case | Noise control |
+|---|:-:|:-:|:-:|:-:|
+| Any Bluetooth headphones | ✓ | when reported | | |
+| Sony (WH/WF-1000X series, LinkBuds, ULT and others) | ✓ | ✓ | ✓ | ✓ |
+| Samsung Galaxy Buds, Buds+, Live, Pro, Buds2, Buds2 Pro, FE, Buds3, Buds3 Pro | ✓ | ✓ | ✓ | ✓ |
+| Moondrop, Xiaomi, Sennheiser, Soundcore, Huawei, Nothing and other brands | ✓ | when reported | planned | planned |
+
+Brand protocols come from open documentation and open-source projects, and more brands are added over time.
+
+## Privacy
+
+Tunelace has no internet permission at all. The preset database ships inside the app, settings stay on the phone and are excluded from cloud backups, and there are no ads, accounts or analytics.
+
+<details>
+<summary>Technical details</summary>
+
+- Kotlin and Jetpack Compose, Android 9+ (API 28), targets API 36.
+- The EQ runs on Android's DynamicsProcessing effect: a 40-band equalizer per ear, sampled from the parametric curve, followed by a limiter so boosts never clip. It attaches to the audio sessions that players announce; global mode also attaches to the output mix.
+- Sony headsets use the MDR protocol (V1 and V2) over RFCOMM, as documented by [SonyHeadphonesClient](https://github.com/mos9527/SonyHeadphonesClient). Galaxy Buds use the SPP protocol documented by [Galaxy Buds Client](https://github.com/timschneeb/GalaxyBudsClient). Every frame is length- and checksum-checked and read into a bounded buffer.
+- The AutoEq data is converted at build time by `tools/autoeq_import.py` into a compact binary file; the app parses it with strict bounds checks.
+- The only components other apps can reach are the launcher activity, the widget, the Quick Settings tiles (system-only), a receiver for system Bluetooth broadcasts, and the standard audio-session broadcasts, whose values are validated.
+
+</details>
+
+## License
+
+GPL-3.0-or-later. AutoEq presets are MIT licensed.
+
+© 2026 Mainstein
