@@ -1,22 +1,39 @@
 package dev.mainstein.tunelace
 
+import android.app.Application
 import android.content.Context
+import android.content.Intent
 import android.os.Build
+import android.os.Process
 import java.io.File
+import kotlin.system.exitProcess
 
 /**
- * Keeps the stack trace of the last crash in app-private storage so it can be shown and copied on the next launch.
- * Nothing leaves the device unless the user copies it.
+ * Keeps the stack trace of the last crash in app-private storage and shows it on a plain screen that runs in its
+ * own process, so the report can be read and copied even when the app fails while starting. Nothing leaves the
+ * device unless the user copies it.
  */
 object CrashLog {
     private const val NAME = "last_crash.txt"
     private const val MAX_CHARS = 16_000
+    const val PROCESS_SUFFIX = ":crash"
+
+    fun isCrashProcess(): Boolean = Application.getProcessName().endsWith(PROCESS_SUFFIX)
 
     fun install(context: Context) {
-        val file = File(context.filesDir, NAME)
+        val app = context.applicationContext ?: context
+        val file = File(app.filesDir, NAME)
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-            runCatching { file.writeText(format(context, thread, error)) }
+            val written = runCatching { file.writeText(format(app, thread, error)) }.isSuccess
+            val shown = written && runCatching {
+                app.startActivity(Intent(app, CrashActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            }.isSuccess
+            if (shown) {
+                Process.killProcess(Process.myPid())
+                exitProcess(10)
+            }
             previous?.uncaughtException(thread, error)
         }
     }

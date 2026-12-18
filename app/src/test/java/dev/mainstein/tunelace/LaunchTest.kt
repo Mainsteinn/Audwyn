@@ -28,8 +28,19 @@ class LaunchTest {
     }
 
     private fun launch() {
+        @Suppress("UNCHECKED_CAST")
+        val startup = Class.forName("androidx.startup.InitializationProvider") as Class<android.content.ContentProvider>
+        Robolectric.buildContentProvider(startup).create("dev.mainstein.tunelace.androidx-startup")
         val c = Robolectric.buildActivity(MainActivity::class.java).setup()
         repeat(5) { ShadowLooper.idleMainLooper(); Thread.sleep(200) }
         c.pause().stop().destroy()
+    }
+
+    @Config(sdk = [35])
+    @Test fun crashScreenShowsReport() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        java.io.File(app.filesDir, "last_crash.txt").writeText("java.lang.IllegalStateException: test")
+        val a = Robolectric.buildActivity(CrashActivity::class.java).setup().get()
+        org.junit.Assert.assertFalse(a.isFinishing)
     }
 }

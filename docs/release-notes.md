@@ -1,4 +1,4 @@
-Stability fix.
+Crash report screen.
 
-- Fixes a crash at launch on some phones: every Bluetooth, preset and widget task now fails safely instead of closing the app.
-- If Tunelace ever closes unexpectedly, the next launch offers a crash report you can copy and send.
+- If Tunelace can't start, it now opens a simple report screen instead of closing, so the error can be copied and fixed.
+- More start-up paths fail safely.
