@@ -2,6 +2,8 @@ package dev.mainstein.tunelace.widget
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -46,7 +48,10 @@ private val Soft = Color(0xFFDCE7F5)
 class TunelaceWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val core = Core.get(context)
-        provideContent { Content(core.monitor.headset.value) }
+        provideContent {
+            val h by core.monitor.headset.collectAsState()
+            Content(h)
+        }
     }
 
     @Composable

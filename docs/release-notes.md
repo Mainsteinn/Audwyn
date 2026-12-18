@@ -1,7 +1,4 @@
-First release.
+Stability fix.
 
-- Finds your headphone model by its Bluetooth name and loads its measured AutoEq preset (6,032 models).
-- Parametric EQ you can drag, built-in presets, and a separate profile for every headset that switches automatically.
-- Hearing test that adds a gentle per-ear correction.
-- Battery for each earbud and the case, plus Off / Transparency / ANC on Sony and Samsung Galaxy Buds.
-- Codec and bit rate, per-app EQ, home screen widget and Quick Settings tiles.
+- Fixes a crash at launch on some phones: every Bluetooth, preset and widget task now fails safely instead of closing the app.
+- If Tunelace ever closes unexpectedly, the next launch offers a crash report you can copy and send.

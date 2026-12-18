@@ -14,6 +14,8 @@ import dev.mainstein.tunelace.data.DeviceProfile
 import dev.mainstein.tunelace.data.PresetKind
 import dev.mainstein.tunelace.data.PresetRef
 import dev.mainstein.tunelace.data.Store
+import android.util.Log
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -34,7 +36,7 @@ class Core private constructor(val context: Context) {
     val store = Store.get(context)
     val monitor = HeadsetMonitor(context)
     val engine = EqEngine()
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, e -> Log.w("Core", "Background task failed", e) })
 
     private val _db = MutableStateFlow<AutoEqDb?>(null)
     val db: StateFlow<AutoEqDb?> = _db.asStateFlow()
@@ -44,10 +46,10 @@ class Core private constructor(val context: Context) {
 
     init {
         engine.resolver = ::resolve
-        scope.launch { _db.value = withContext(Dispatchers.IO) { AutoEqDb.get(context) } }
+        scope.launch { _db.value = withContext(Dispatchers.IO) { runCatching { AutoEqDb.get(context) }.onFailure { Log.w("Core", "Preset database unreadable", it) }.getOrNull() } }
         scope.launch {
             combine(store.state, monitor.headset, db) { s, h, d -> Triple(s, h, d) }.collect { (s, h, d) ->
-                if (h != null && d != null && s.devices[h.address] == null) adopt(h, d)
+                if (h != null && d != null && s.devices[h.address] == null) runCatching { adopt(h, d) }
                 engine.refresh()
             }
         }
@@ -55,7 +57,7 @@ class Core private constructor(val context: Context) {
             combine(monitor.headset, store.state) { h, s -> h to h?.let { s.devices[it.address]?.eqEnabled } }
                 .distinctUntilChanged()
                 .debounce(400)
-                .collect { onSurfacesChanged?.invoke() }
+                .collect { runCatching { onSurfacesChanged?.invoke() } }
         }
         scope.launch {
             store.state.map { it.globalMode }.distinctUntilChanged().collect { on -> if (on) engine.open(0, null) else engine.close(0) }

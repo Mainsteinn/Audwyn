@@ -48,7 +48,7 @@ class HeadsetMonitor(private val context: Context) {
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, intent: Intent) {
-            val device = intent.device() ?: return
+            val device = runCatching { intent.device() }.getOrNull() ?: return
             when (intent.action) {
                 BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED -> {
                     val st = intent.getIntExtra(BluetoothProfile.EXTRA_STATE, -1)
@@ -87,13 +87,13 @@ class HeadsetMonitor(private val context: Context) {
         // These come from the Bluetooth stack, which runs under its own uid, so the receiver has to be exported.
         // All four actions are protected broadcasts that ordinary apps can't send, and every value is range-checked.
         ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
-        adapter.getProfileProxy(context, object : BluetoothProfile.ServiceListener {
+        runCatching { adapter?.getProfileProxy(context, object : BluetoothProfile.ServiceListener {
             override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
-                a2dp = proxy as BluetoothA2dp
+                a2dp = proxy as? BluetoothA2dp ?: return
                 refresh()
             }
             override fun onServiceDisconnected(profile: Int) { a2dp = null }
-        }, BluetoothProfile.A2DP)
+        }, BluetoothProfile.A2DP) }
     }
 
     fun stop() {
@@ -122,6 +122,12 @@ class HeadsetMonitor(private val context: Context) {
 
     private fun select(device: BluetoothDevice) {
         if (!hasPermission()) return
+        try { selectChecked(device) } catch (e: RuntimeException) {
+            android.util.Log.w("HeadsetMonitor", "Can't read headset", e)
+        }
+    }
+
+    private fun selectChecked(device: BluetoothDevice) {
         val name = nameOf(device)
         val prev = _headset.value
         _headset.value = if (prev != null && prev.address == device.address) prev.copy(name = name)

@@ -34,12 +34,12 @@ class RfcommLink(
     fun start() {
         onState(state)
         reader.start()
-        ticker.scheduleWithFixedDelay({ synchronized(lock) { write(protocol.tick(System.currentTimeMillis())) } }, 1, 1, TimeUnit.SECONDS)
+        ticker.scheduleWithFixedDelay({ runCatching { synchronized(lock) { write(protocol.tick(System.currentTimeMillis())) } } }, 1, 1, TimeUnit.SECONDS)
     }
 
     fun setNoise(mode: NoiseMode) {
         synchronized(lock) {
-            val frames = protocol.setNoise(mode, state)
+            val frames = runCatching { protocol.setNoise(mode, state) }.getOrDefault(emptyList())
             if (frames.isNotEmpty() && out != null) {
                 write(frames)
                 state = state.copy(noise = mode)
@@ -67,6 +67,10 @@ class RfcommLink(
             } catch (e: SecurityException) {
                 Log.w(TAG, "Bluetooth permission missing", e)
                 return
+            } catch (e: RuntimeException) {
+                // A reply the protocol couldn't handle must never take the app down; drop the link and retry.
+                Log.w(TAG, "Protocol error", e)
+                runCatching { socket?.close() }
             }
             synchronized(lock) { out = null }
             runCatching { Thread.sleep(RETRY_DELAYS_MS[attempt++]) }.onFailure { return }

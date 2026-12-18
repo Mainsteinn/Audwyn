@@ -8,10 +8,11 @@ import kotlinx.coroutines.launch
 class TunelaceApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        CrashLog.install(this)
         val core = Core.get(this)
         core.onSurfacesChanged = {
             core.scope.launch { runCatching { TunelaceWidget.update(this@TunelaceApp) } }
-            Tiles.refresh(this)
+            runCatching { Tiles.refresh(this) }
         }
         core.monitor.start()
     }

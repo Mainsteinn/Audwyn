@@ -23,6 +23,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.mainstein.tunelace.Core
+import dev.mainstein.tunelace.CrashLog
 import dev.mainstein.tunelace.R
 import dev.mainstein.tunelace.bt.Headset
 import dev.mainstein.tunelace.bt.NoiseMode
@@ -74,7 +78,23 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit) 
     val headset by core.monitor.headset.collectAsState()
     val state by core.store.state.collectAsState()
     val h = headset
+    var crash by remember { mutableStateOf(CrashLog.read(context)) }
     Screen {
+        crash?.let { report ->
+            Card {
+                Title("Tunelace closed unexpectedly")
+                Spacer(Modifier.height(4.dp))
+                Sub("A crash report was saved on this device. Copy it and send it to the developer to get it fixed.", maxLines = 3)
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PrimaryButton("Copy report") {
+                        val cm = context.getSystemService(android.content.ClipboardManager::class.java)
+                        cm?.setPrimaryClip(android.content.ClipData.newPlainText("Tunelace crash report", report))
+                    }
+                    SecondaryButton("Dismiss") { CrashLog.clear(context); crash = null }
+                }
+            }
+        }
         if (!core.monitor.hasPermission()) {
             Header("Welcome", "Tunelace")
             Card {
