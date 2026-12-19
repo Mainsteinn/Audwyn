@@ -124,7 +124,7 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit) 
         Header("Connected", h.name) {
             h.codec?.let { c -> Column(horizontalAlignment = Alignment.End) { Tag(c.label); if (c.detail.isNotEmpty()) Sub(c.detail) } }
         }
-        BatteryCard(h)
+        BatteryCard(core, h)
         NoiseCard(core, h)
         EqCard(core, h.address, profile, onOpen)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -144,9 +144,11 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit) 
 }
 
 @Composable
-private fun BatteryCard(h: Headset) {
+private fun BatteryCard(core: Core, h: Headset) {
     val p = LocalPalette.current
     val b = h.brand
+    val history by core.batteryHistory.all.collectAsState()
+    val samples = history[h.address].orEmpty()
     Card {
         if (b?.left != null || b?.right != null || b?.case != null) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -163,6 +165,50 @@ private fun BatteryCard(h: Headset) {
                     Sub(if (level == null) "This headset doesn't report its battery" else "Battery")
                 }
             }
+        }
+        val now = System.currentTimeMillis() / 1000
+        val recent = samples.filter { now - it.t <= 24 * 3600 }
+        if (recent.size >= 2) {
+            Spacer(Modifier.height(14.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Last 24 hours", fontSize = 12.sp, color = p.muted, modifier = Modifier.weight(1f))
+                dev.mainstein.tunelace.data.BatteryMath.minutesLeft(samples, now)?.let { m ->
+                    Text("About ${formatDuration(m)} left", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.text)
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            BatteryGraph(recent, now, Modifier.fillMaxWidth().height(44.dp))
+        }
+    }
+}
+
+internal fun formatDuration(minutes: Int): String = when {
+    minutes < 60 -> "$minutes min"
+    minutes < 600 -> "${minutes / 60} h ${minutes % 60} min"
+    else -> "${minutes / 60} h"
+}
+
+/** Battery level over the last day, as steps (the level holds until the next reading). Gaps over an hour stay empty. */
+@Composable
+private fun BatteryGraph(samples: List<dev.mainstein.tunelace.data.BatterySample>, now: Long, modifier: Modifier) {
+    val p = LocalPalette.current
+    androidx.compose.foundation.Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val from = now - 24 * 3600
+        fun x(t: Long) = ((t - from).toFloat() / (24 * 3600) * w).coerceIn(0f, w)
+        fun y(l: Int) = h - l / 100f * h
+        drawLine(p.line, androidx.compose.ui.geometry.Offset(0f, h), androidx.compose.ui.geometry.Offset(w, h), 1.dp.toPx())
+        val stroke = 2.dp.toPx()
+        for (i in samples.indices) {
+            val a = samples[i]
+            val end = samples.getOrNull(i + 1)?.t ?: now
+            if (end - a.t > 3600) continue
+            val x0 = x(a.t)
+            val x1 = x(end)
+            drawRect(p.accent.copy(alpha = 0.16f), androidx.compose.ui.geometry.Offset(x0, y(a.level)), androidx.compose.ui.geometry.Size((x1 - x0).coerceAtLeast(1f), h - y(a.level)))
+            drawLine(p.primary, androidx.compose.ui.geometry.Offset(x0, y(a.level)), androidx.compose.ui.geometry.Offset(x1, y(a.level)), stroke)
+            samples.getOrNull(i + 1)?.let { n -> if (n.t - a.t <= 3600) drawLine(p.primary, androidx.compose.ui.geometry.Offset(x1, y(a.level)), androidx.compose.ui.geometry.Offset(x1, y(n.level)), stroke) }
         }
     }
 }

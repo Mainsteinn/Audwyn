@@ -68,6 +68,11 @@ data class AppState(
     val globalMode: Boolean = false,
     val hearing: HearingProfile = HearingProfile(),
     val onboarded: Boolean = false,
+    val lowBatteryAlert: Boolean = true,
+    /** Percent at or below which the low battery notification is shown. */
+    val lowBatteryLevel: Int = 20,
+    /** Shows the battery notification on the lock screen and in the status bar instead of keeping it minimised. */
+    val lockScreenBattery: Boolean = false,
 )
 
 object BuiltinPresets {

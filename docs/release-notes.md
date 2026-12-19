@@ -1,5 +1,6 @@
-Bluetooth LE headsets and shareable headset reports.
+Battery alerts, history and time left.
 
-- JBL headphones and earbuds from the Tune, Live, Vibe, Wave, Tour and Endurance ranges (2023 on): battery and Off / Transparency / ANC over Bluetooth LE.
-- Moondrop and other Qualcomm based earbuds that only offer their controls over Bluetooth LE are now reached too.
-- Settings › Headset details › Share report: sends the messages the headset exchanged with the app, so support for a model can be added. The headset's address is removed from the report, and it goes only where you share it.
+- Low battery alert: a notification when an earbud or the headset drops to the level you choose (10, 15, 20 or 30 %), and again at 10 %.
+- The battery card shows the last 24 hours as a graph and, once there is enough data, about how long the battery will last.
+- Optional: show the headset battery in the status bar and on the lock screen (Settings).
+- Battery history stays on the phone, is limited to two days and is removed when you forget a headset.

@@ -36,6 +36,7 @@ class Core private constructor(val context: Context) {
     val store = Store.get(context)
     val monitor = HeadsetMonitor(context)
     val engine = EqEngine()
+    val batteryHistory = dev.mainstein.tunelace.data.BatteryHistory.get(context)
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, e -> Log.w("Core", "Background task failed", e) })
 
     private val _db = MutableStateFlow<AutoEqDb?>(null)
@@ -58,6 +59,12 @@ class Core private constructor(val context: Context) {
                 .distinctUntilChanged()
                 .debounce(400)
                 .collect { runCatching { onSurfacesChanged?.invoke() } }
+        }
+        scope.launch {
+            monitor.headset.collect { h ->
+                val level = h?.let { dev.mainstein.tunelace.data.BatteryMath.levelOf(it) } ?: return@collect
+                batteryHistory.record(h.address, level)
+            }
         }
         scope.launch {
             store.state.map { it.globalMode }.distinctUntilChanged().collect { on -> if (on) engine.open(0, null) else engine.close(0) }

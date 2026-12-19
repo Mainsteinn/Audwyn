@@ -103,6 +103,23 @@ fun SettingsScreen(core: Core) {
             }
         }
 
+        Card(padding = 0.dp) {
+            ListRow("Low battery alert", "Notify when an earbud or the headset drops to ${state.lowBatteryLevel}%, and again at 10%") {
+                Toggle(state.lowBatteryAlert, { on -> core.store.update { it.copy(lowBatteryAlert = on) } })
+            }
+            if (state.lowBatteryAlert) {
+                Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(10, 15, 20, 30).forEach { v ->
+                        Chip("$v%", state.lowBatteryLevel == v) { core.store.update { it.copy(lowBatteryLevel = v) } }
+                    }
+                }
+            }
+            HorizontalDivider(color = p.line)
+            ListRow("Battery on lock screen", "Show the headset battery in the status bar and on the lock screen") {
+                Toggle(state.lockScreenBattery, { on -> core.store.update { it.copy(lockScreenBattery = on) } })
+            }
+        }
+
         if (state.devices.isNotEmpty()) {
             Card(padding = 0.dp) {
                 Title("Headsets", Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp))
@@ -112,6 +129,7 @@ fun SettingsScreen(core: Core) {
                     ListRow(d.name.ifEmpty { "Headset" }, d.model ?: "No model") {
                         Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable {
                             core.store.update { it.copy(devices = it.devices - address) }
+                            core.batteryHistory.forget(address)
                         }.padding(4.dp)) { Icon(R.drawable.ic_trash, p.muted, 18.dp, "Forget") }
                     }
                 }

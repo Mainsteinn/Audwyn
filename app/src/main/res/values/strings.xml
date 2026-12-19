@@ -9,4 +9,6 @@
     <string name="off">Off</string>
     <string name="widget_description">Battery and noise control of your headset</string>
     <string name="fgs_reason">Applies the equalizer to music apps and reads the battery of the connected headset.</string>
+    <string name="channel_low_battery">Low battery</string>
+    <string name="channel_battery_status">Headset battery</string>
 </resources>

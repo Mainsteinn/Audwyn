@@ -22,6 +22,7 @@ import dev.mainstein.tunelace.R
 import dev.mainstein.tunelace.bt.Headset
 import dev.mainstein.tunelace.ui.MainActivity
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -33,6 +34,7 @@ import kotlinx.coroutines.launch
 class TunelaceService : Service() {
     private lateinit var core: Core
     private var job: Job? = null
+    private val lowBattery = LowBatteryWatch()
 
     private val sessions = object : BroadcastReceiver() {
         override fun onReceive(c: Context, intent: Intent) {
@@ -66,9 +68,19 @@ class TunelaceService : Service() {
         }, ContextCompat.RECEIVER_EXPORTED)
         core.monitor.start()
         job = core.scope.launch {
-            core.monitor.headset.map { h -> h?.let { Triple(it.name, it.brand?.let { b -> Triple(b.left, b.right, b.case) }, it.battery) } }
-                .distinctUntilChanged()
-                .collect { getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(core.monitor.headset.value)) }
+            launch {
+                combine(core.monitor.headset, core.store.state.map { it.lockScreenBattery }.distinctUntilChanged()) { h, lock ->
+                    h?.let { Triple(it.name, it.brand?.let { b -> listOf(b.left, b.right, b.case, b.single) }, it.battery) } to lock
+                }.distinctUntilChanged()
+                    .collect { getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(core.monitor.headset.value)) }
+            }
+            launch {
+                core.monitor.headset.collect { h ->
+                    val s = core.store.state.value
+                    val warn = lowBattery.check(h, s.lowBatteryLevel.coerceIn(5, 50))
+                    if (s.lowBatteryAlert && h != null) BatteryAlerts.show(this@TunelaceService, h.name, warn)
+                }
+            }
         }
     }
 
@@ -87,6 +99,12 @@ class TunelaceService : Service() {
         nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.channel_name), NotificationManager.IMPORTANCE_MIN).apply {
             setShowBadge(false)
         })
+        // Channel importance can't change after creation, so the visible variant is its own channel.
+        nm.createNotificationChannel(NotificationChannel(CHANNEL_VISIBLE, getString(R.string.channel_battery_status), NotificationManager.IMPORTANCE_LOW).apply {
+            setShowBadge(false)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        })
+        BatteryAlerts.createChannel(this)
     }
 
     private fun notification(h: Headset?): Notification {
@@ -99,10 +117,14 @@ class TunelaceService : Service() {
                     b?.left?.let { "L $it%" }, b?.right?.let { "R $it%" }, b?.case?.let { "Case $it%" },
                     (b?.single ?: h.battery)?.takeIf { b?.left == null }?.let { "$it%" },
                 )
-                if (parts.isEmpty()) h.name else "${h.name} · ${parts.joinToString(" · ")}"
+                val left = core.batteryHistory.all.value[h.address]?.let { dev.mainstein.tunelace.data.BatteryMath.minutesLeft(it, System.currentTimeMillis() / 1000) }
+                val all = parts + listOfNotNull(left?.let { "about ${dev.mainstein.tunelace.ui.formatDuration(it)} left" })
+                if (all.isEmpty()) h.name else "${h.name} · ${all.joinToString(" · ")}"
             }
         }
-        return NotificationCompat.Builder(this, CHANNEL)
+        val visible = core.store.state.value.lockScreenBattery
+        return NotificationCompat.Builder(this, if (visible) CHANNEL_VISIBLE else CHANNEL)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle(getString(R.string.app_name))
             .setContentText(text)
@@ -117,6 +139,7 @@ class TunelaceService : Service() {
     companion object {
         private const val TAG = "TunelaceService"
         private const val CHANNEL = "status"
+        private const val CHANNEL_VISIBLE = "battery_status"
         private const val NOTIFICATION_ID = 1
         private val PKG = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$")
 
