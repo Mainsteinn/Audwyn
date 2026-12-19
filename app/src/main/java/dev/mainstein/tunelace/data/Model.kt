@@ -76,6 +76,8 @@ data class AppState(
     val lowBatteryLevel: Int = 20,
     /** Shows the battery notification on the lock screen and in the status bar instead of keeping it minimised. */
     val lockScreenBattery: Boolean = false,
+    /** Colours from the wallpaper (Android 12+) instead of the navy theme. */
+    val dynamicColor: Boolean = false,
 )
 
 object BuiltinPresets {

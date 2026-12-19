@@ -95,6 +95,18 @@ class GattLink(
         }
     }
 
+    override fun setExtra(id: String, value: Int) {
+        synchronized(lock) {
+            val p = protocol ?: return
+            if (writeChar == null || state.extras.none { it.id == id }) return
+            val frames = runCatching { p.setExtra(id, value, state) }.getOrDefault(emptyList())
+            if (frames.isEmpty()) return
+            send(frames)
+            state = state.withExtra(id, value)
+            onState(state)
+        }
+    }
+
     override fun close() {
         closed = true
         main.removeCallbacksAndMessages(null)

@@ -120,6 +120,14 @@ fun SettingsScreen(core: Core) {
             }
         }
 
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            Card(padding = 0.dp) {
+                ListRow("Wallpaper colours", "Use the colours of your wallpaper instead of the navy theme") {
+                    Toggle(state.dynamicColor, { on -> core.store.update { it.copy(dynamicColor = on) } })
+                }
+            }
+        }
+
         if (state.devices.isNotEmpty()) {
             Card(padding = 0.dp) {
                 Title("Headsets", Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp))

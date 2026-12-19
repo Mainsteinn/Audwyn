@@ -68,6 +68,9 @@ class ScreenshotTest {
     @Test fun hearing() = shot(Tab.HEARING, "hearing")
     @Test fun settings() = shot(Tab.SETTINGS, "settings")
 
+    @Config(qualifiers = "w960dp-h600dp-land-xhdpi")
+    @Test fun deviceTablet() = shot(Tab.DEVICE, "device-tablet")
+
     @Config(qualifiers = "w400dp-h860dp-night-xxhdpi")
     @Test fun deviceDark() = shot(Tab.DEVICE, "device-dark")
 }

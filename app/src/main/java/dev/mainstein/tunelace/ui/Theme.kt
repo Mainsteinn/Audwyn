@@ -1,6 +1,12 @@
 package dev.mainstein.tunelace.ui
 
+import android.content.Context
+import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -30,10 +36,24 @@ val DarkPalette = Palette(
 
 val LocalPalette = staticCompositionLocalOf { LightPalette }
 
+@RequiresApi(31)
+/** The palette from the wallpaper colours (Android 12 and later), mapped onto the app's roles. */
+fun dynamicPalette(context: Context, dark: Boolean): Palette {
+    val c = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    return Palette(
+        primary = c.primary, onPrimary = c.onPrimary, accent = c.tertiary,
+        bg = if (dark) c.surface else c.surfaceContainer,
+        surface = if (dark) c.surfaceContainerHigh else c.surfaceContainerLowest,
+        text = c.onSurface, muted = c.onSurfaceVariant, line = c.outlineVariant, soft = c.secondaryContainer,
+        track = c.outline.copy(alpha = 0.55f),
+    )
+}
+
 @Composable
-fun TunelaceTheme(content: @Composable () -> Unit) {
+fun TunelaceTheme(dynamic: Boolean = false, content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
-    val p = if (dark) DarkPalette else LightPalette
+    val context = LocalContext.current
+    val p = if (dynamic && Build.VERSION.SDK_INT >= 31) dynamicPalette(context, dark) else if (dark) DarkPalette else LightPalette
     val scheme = if (dark) darkColorScheme(
         primary = p.primary, onPrimary = p.onPrimary, secondary = p.accent, background = p.bg, surface = p.surface,
         onBackground = p.text, onSurface = p.text, surfaceVariant = p.soft, outline = p.line,

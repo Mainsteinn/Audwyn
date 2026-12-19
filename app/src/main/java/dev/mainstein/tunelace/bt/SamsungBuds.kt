@@ -20,7 +20,24 @@ class SamsungBuds(private val model: Model) : BrandProtocol {
             Noise.NOISE_REDUCTION_ONLY -> listOf(NoiseMode.OFF, NoiseMode.ANC)
             Noise.AMBIENT_ONLY -> listOf(NoiseMode.OFF, NoiseMode.TRANSPARENCY)
         },
+        extras = buildList {
+            add(Extra(X_FIND, "Ring earbuds", Extra.Kind.TOGGLE, value = 0))
+            add(Extra(X_EQ, "Earbud EQ", Extra.Kind.CHOICE, listOf("Off", "Bass boost", "Soft", "Dynamic", "Clear", "Treble boost")))
+            // Newer models take a longer touch control message whose layout differs per model, so only older ones.
+            if (model.uuid != SPP_NEW) add(Extra(X_LOCK, "Touch lock", Extra.Kind.TOGGLE))
+        },
     )
+
+    override fun setExtra(id: String, value: Int, state: BrandState): List<ByteArray> = when (id) {
+        X_FIND -> listOf(encode(if (value != 0) FIND_START else FIND_STOP, byteArrayOf()))
+        X_EQ -> if (value !in 0..5) emptyList() else listOf(
+            // The 2019 Buds take (enabled, preset), with presets 5-9; later models one byte, 0 meaning off.
+            if (model.legacy) encode(EQUALIZER, byteArrayOf(if (value == 0) 0 else 1, (if (value == 0) 5 else value + 4).toByte()))
+            else encode(EQUALIZER, byteArrayOf(value.toByte())),
+        )
+        X_LOCK -> if (model.uuid == SPP_NEW) emptyList() else listOf(encode(LOCK_TOUCHPAD, byteArrayOf(if (value != 0) 1 else 0)))
+        else -> emptyList()
+    }
 
     private val buf = FrameBuffer()
     private val som get() = if (model.legacy) 0xFE else 0xFD
@@ -113,6 +130,13 @@ class SamsungBuds(private val model: Model) : BrandProtocol {
         const val SET_AMBIENT_MODE = 128
         const val MANAGER_INFO = 136
         const val SET_NOISE_REDUCTION = 152
+        const val EQUALIZER = 134
+        const val LOCK_TOUCHPAD = 144
+        const val FIND_START = 160
+        const val FIND_STOP = 161
+        const val X_FIND = "find"
+        const val X_EQ = "eq"
+        const val X_LOCK = "lock"
 
         val SPP_LEGACY: UUID = UUID.fromString("00001102-0000-1000-8000-00805f9b34fd")
         val SPP_STANDARD: UUID = UUID.fromString("00001101-0000-1000-8000-00805f9b34fb")

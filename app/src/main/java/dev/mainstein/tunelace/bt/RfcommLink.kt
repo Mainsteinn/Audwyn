@@ -63,6 +63,18 @@ class RfcommLink(
         }
     }
 
+    override fun setExtra(id: String, value: Int) {
+        synchronized(lock) {
+            val p = protocol ?: return
+            if (out == null || state.extras.none { it.id == id }) return
+            val frames = runCatching { p.setExtra(id, value, state) }.getOrDefault(emptyList())
+            if (frames.isEmpty()) return
+            write(frames)
+            state = state.withExtra(id, value)
+            onState(state)
+        }
+    }
+
     override fun close() {
         closed = true
         ticker.shutdownNow()

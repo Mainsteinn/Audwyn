@@ -114,6 +114,8 @@ class HeadsetMonitor(private val context: Context) {
 
     fun setNoise(mode: NoiseMode) { link?.setNoise(mode) }
 
+    fun setExtra(id: String, value: Int) { link?.setExtra(id, value) }
+
     /** Shows a headset without Bluetooth, for screenshots and UI tests. */
     @androidx.annotation.VisibleForTesting
     fun showForTest(h: Headset?) { _headset.value = h }

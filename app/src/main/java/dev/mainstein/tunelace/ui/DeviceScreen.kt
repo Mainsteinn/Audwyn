@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -47,12 +49,15 @@ import dev.mainstein.tunelace.data.PresetRef
 
 @Composable
 fun Screen(content: @Composable () -> Unit) {
-    Column(
-        // The status bar stays clear of scrolled content; the bottom space leaves room for the floating menu.
-        Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())
-            .padding(horizontal = 14.dp).navigationBarsPadding().padding(bottom = 92.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) { content() }
+    // On tablets and in landscape the cards keep a readable width, centred.
+    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
+        Column(
+            // The status bar stays clear of scrolled content; the bottom space leaves room for the floating menu.
+            Modifier.widthIn(max = 640.dp).fillMaxWidth().statusBarsPadding().displayCutoutPadding()
+                .padding(horizontal = 14.dp).navigationBarsPadding().padding(bottom = 92.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) { content() }
+    }
 }
 
 @Composable
@@ -126,6 +131,7 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit) 
         }
         BatteryCard(core, h)
         NoiseCard(core, h)
+        h.brand?.extras?.takeIf { it.isNotEmpty() }?.let { ControlsCard(core, it) }
         EqCard(core, h.address, profile, onOpen)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Card(Modifier.weight(1f), padding = 14.dp, onClick = { onOpen(Tab.EQ) }) {
@@ -253,6 +259,30 @@ private fun NoiseCard(core: Core, h: Headset) {
                 Sub("Shown from the headset. Switch it with a touch on the earbuds.", maxLines = 2)
             }
         }
+    }
+}
+
+@Composable
+private fun ControlsCard(core: Core, extras: List<dev.mainstein.tunelace.bt.Extra>) {
+    val p = LocalPalette.current
+    Card(padding = 0.dp) {
+        Title("Headset controls", Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp))
+        extras.forEachIndexed { i, x ->
+            if (i > 0) androidx.compose.material3.HorizontalDivider(color = p.line)
+            when (x.kind) {
+                dev.mainstein.tunelace.bt.Extra.Kind.TOGGLE -> ListRow(x.label) {
+                    Toggle(x.value == 1, { on -> core.monitor.setExtra(x.id, if (on) 1 else 0) })
+                }
+                dev.mainstein.tunelace.bt.Extra.Kind.CHOICE -> Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    Text(x.label, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = p.text)
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        x.options.forEachIndexed { k, o -> Chip(o, x.value == k) { core.monitor.setExtra(x.id, k) } }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(4.dp))
     }
 }
 

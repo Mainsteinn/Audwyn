@@ -66,6 +66,14 @@ class QualcommGaia(private val ble: Boolean = false) : BrandProtocol {
         return wire(listOf(set, query(p)))
     }
 
+    override fun setExtra(id: String, value: Int, state: BrandState): List<ByteArray> {
+        if (id != X_ANC_TYPE || path != Path.ANC_V2) return emptyList()
+        val raw = when (value) { 0 -> 1; 1 -> 4; 2 -> 3; else -> return emptyList() }
+        pending = NoiseMode.ANC
+        pendingAt = System.currentTimeMillis()
+        return wire(listOf(frame(F_ANC_V2, C_SET_MODE, raw), query(Path.ANC_V2)))
+    }
+
     private fun wire(frames: List<ByteArray>): List<ByteArray> =
         if (ble) frames.map { it.copyOfRange(HEADER, it.size) } else frames
 
@@ -136,7 +144,12 @@ class QualcommGaia(private val ble: Boolean = false) : BrandProtocol {
                             learned[raw] = asked
                             asked
                         } else learned[raw] ?: modeOf(p0, raw) ?: s.noise
-                        return s.copy(noiseModes = modes, noise = noise)
+                        // ANC v2 firmware also has adaptive and wind modes; offer them as a choice of noise cancelling.
+                        val extras = if (p0 == Path.ANC_V2) listOf(
+                            Extra(X_ANC_TYPE, "Noise cancelling type", Extra.Kind.CHOICE, listOf("Standard", "Adaptive", "Wind"),
+                                when (raw) { 1 -> 0; 4 -> 1; 3 -> 2; else -> s.extras.firstOrNull { it.id == X_ANC_TYPE }?.value }),
+                        ) else emptyList()
+                        return s.copy(noiseModes = modes, noise = noise, extras = extras)
                     }
                 }
             }
@@ -182,6 +195,7 @@ class QualcommGaia(private val ble: Boolean = false) : BrandProtocol {
         private val LE_RESPONSE: UUID = UUID.fromString("00001102-d102-11e1-9b23-00025b00a5a5")
         private val LE_DATA: UUID = UUID.fromString("00001103-d102-11e1-9b23-00025b00a5a5")
         private const val HEADER = 4
+        const val X_ANC_TYPE = "anc_type"
 
         private const val SOF = 0xFF
         private const val VERSION = 0x04

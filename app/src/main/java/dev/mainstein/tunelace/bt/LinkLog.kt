@@ -6,6 +6,7 @@ import android.os.SystemClock
 interface ControlLink {
     fun start()
     fun setNoise(mode: NoiseMode)
+    fun setExtra(id: String, value: Int)
     fun close()
 }
 

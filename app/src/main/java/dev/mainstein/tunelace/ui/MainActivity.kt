@@ -1,5 +1,6 @@
 package dev.mainstein.tunelace.ui
 
+import androidx.compose.runtime.collectAsState
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
@@ -67,7 +68,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         core = Core.get(this)
         setContent {
-            TunelaceTheme { App(core, ::askPermissions) }
+            val dynamic by core.store.state.collectAsState()
+            TunelaceTheme(dynamic.dynamicColor) { App(core, ::askPermissions) }
         }
         if (core.monitor.hasPermission()) onPermissions() else askPermissions()
     }

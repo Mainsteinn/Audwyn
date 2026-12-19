@@ -4,6 +4,11 @@ import java.util.UUID
 
 enum class NoiseMode { OFF, TRANSPARENCY, ANC }
 
+/** A headset setting beyond noise control, shown only for protocols that offer it. [value] is null when unknown. */
+data class Extra(val id: String, val label: String, val kind: Kind, val options: List<String> = emptyList(), val value: Int? = null) {
+    enum class Kind { TOGGLE, CHOICE }
+}
+
 /** What a brand protocol reports. Null means "not reported by this device". */
 data class BrandState(
     val left: Int? = null,
@@ -19,7 +24,10 @@ data class BrandState(
     val noiseSettable: Boolean = true,
     /** Name of the protocol that answered, for the headset details screen. */
     val protocol: String? = null,
-)
+    val extras: List<Extra> = emptyList(),
+) {
+    fun withExtra(id: String, value: Int?) = copy(extras = extras.map { if (it.id == id) it.copy(value = value) else it })
+}
 
 /** Where a protocol lives on Bluetooth LE: one service, a characteristic to write to and ones that notify. */
 data class GattSpec(val service: UUID, val write: UUID, val notify: List<UUID>, val withResponse: Boolean = true)
@@ -46,6 +54,9 @@ interface BrandProtocol {
 
     /** Frames that switch the noise mode, or empty when [mode] isn't supported. */
     fun setNoise(mode: NoiseMode, state: BrandState): List<ByteArray>
+
+    /** Frames that change one of the state's [Extra] settings, or empty when it can't. */
+    fun setExtra(id: String, value: Int, state: BrandState): List<ByteArray> = emptyList()
 
     /** Called about once a second, for protocols that retry or poll. */
     fun tick(now: Long): List<ByteArray> = emptyList()
