@@ -32,6 +32,8 @@ class RfcommLink(
     private var state = BrandState()
     @Volatile private var confirmed = false
     @Volatile private var openedAt = 0L
+    private var chosen: NoiseMode? = null
+    private var chosenAt = 0L
     private val ticker: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { r ->
         Thread(r, "brand-tick").apply { isDaemon = true }
     }
@@ -50,6 +52,8 @@ class RfcommLink(
             val frames = runCatching { p.setNoise(mode, state) }.getOrDefault(emptyList())
             if (frames.isNotEmpty()) {
                 write(frames)
+                chosen = mode
+                chosenAt = System.currentTimeMillis()
                 state = state.copy(noise = mode)
                 onState(state)
             }
@@ -135,8 +139,13 @@ class RfcommLink(
                     write(reply)
                     if (next != null) {
                         if (!confirmed) { confirmed = true; onStatus(p.name) }
-                        state = next
-                        onState(next)
+                        // Headsets often echo the old mode before switching: keep the user's pick for a moment.
+                        val pick = chosen
+                        val shown = if (pick != null && next.noise != pick && System.currentTimeMillis() - chosenAt < HOLD_MS && pick in next.noiseModes)
+                            next.copy(noise = pick) else next
+                        if (pick != null && (next.noise == pick || System.currentTimeMillis() - chosenAt >= HOLD_MS)) chosen = null
+                        state = shown
+                        onState(shown)
                     }
                 }
             }
@@ -176,6 +185,7 @@ class RfcommLink(
 
     private companion object {
         const val TAG = "RfcommLink"
+        const val HOLD_MS = 2_500L
         const val PROBE_MS = 6_000L
         val RETRY_DELAYS_MS = longArrayOf(2_000, 5_000, 15_000)
     }

@@ -46,6 +46,15 @@ class GenericProtocolTest {
         val set = g.setNoise(NoiseMode.ANC, s)
         assertArrayEquals(hex("FF 04 00 01 00 1D 10 04 02"), set[0])
         assertArrayEquals(QualcommGaia.frame(8, 3), set[1])
+        // Space Travel 2 style firmware reads ANC back as 3: the answer to that query is learned.
+        feed(QualcommGaia.frame(8, 3, byteArrayOf(3), T_RESPONSE))
+        assertEquals(NoiseMode.ANC, s.noise)
+        g.setNoise(NoiseMode.OFF, s)
+        feed(QualcommGaia.frame(8, 3, byteArrayOf(0), T_RESPONSE))
+        assertEquals(NoiseMode.OFF, s.noise)
+        // A later switch on the earbuds that reads back 3 is now shown as ANC.
+        feed(QualcommGaia.frame(8, 3, byteArrayOf(3), T_RESPONSE))
+        assertEquals(NoiseMode.ANC, s.noise)
     }
 
     @Test fun gaiaIgnoresGarbage() {

@@ -25,6 +25,11 @@ class QualcommGaia : BrandProtocol {
     private var path: Path? = null
     private var batteries: ByteArray = byteArrayOf()
     private var lastPoll = 0L
+    // Read-back values differ between firmwares (EDGE 0..2, Space Travel 2 / GA2 0..3), so the answer to the
+    // query sent right after a switch teaches which raw value means the mode the user picked.
+    private var pending: NoiseMode? = null
+    private var pendingAt = 0L
+    private val learned = HashMap<Int, NoiseMode>()
 
     override fun hello(): List<ByteArray> = listOf(
         frame(F_BATTERY, C_BATTERY_SUPPORTED),
@@ -54,6 +59,8 @@ class QualcommGaia : BrandProtocol {
             Path.ANC_V2 -> frame(F_ANC_V2, C_SET_MODE, when (mode) { NoiseMode.OFF -> 0; NoiseMode.ANC -> 1; NoiseMode.TRANSPARENCY -> 2 })
             Path.ANC_V1 -> frame(F_ANC_V1, C_V1_SET_STATE, if (mode == NoiseMode.ANC) 1 else 0)
         }
+        pending = mode
+        pendingAt = System.currentTimeMillis()
         return listOf(set, query(p))
     }
 
@@ -106,7 +113,15 @@ class QualcommGaia : BrandProtocol {
                         path = p0
                         val modes = if (p0 == Path.ANC_V1) listOf(NoiseMode.OFF, NoiseMode.ANC)
                         else listOf(NoiseMode.OFF, NoiseMode.TRANSPARENCY, NoiseMode.ANC)
-                        return s.copy(noiseModes = modes, noise = modeOf(p0, p[0].toInt() and 0xFF))
+                        val raw = p[0].toInt() and 0xFF
+                        val asked = pending
+                        pending = null
+                        val noise = if (asked != null && System.currentTimeMillis() - pendingAt < 5_000) {
+                            learned.values.remove(asked)
+                            learned[raw] = asked
+                            asked
+                        } else learned[raw] ?: modeOf(p0, raw) ?: s.noise
+                        return s.copy(noiseModes = modes, noise = noise)
                     }
                 }
             }
