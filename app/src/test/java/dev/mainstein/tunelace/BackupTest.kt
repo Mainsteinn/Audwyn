@@ -36,3 +36,20 @@ class BackupTest {
         assertTrue(s.hearing.left.all { it <= 100f })
     }
 }
+
+class RobustnessTest {
+    @org.junit.Test fun unsortedHearingIsIgnored() {
+        val h = dev.mainstein.tunelace.data.HearingProfile(listOf(2000f, 1000f), listOf(0f, 10f), listOf(0f, 10f))
+        org.junit.Assert.assertFalse(h.isValid)
+        org.junit.Assert.assertEquals(0f, h.correction(h.left).max(), 0f)
+    }
+
+    @org.junit.Test fun appNoiseKeepsBoundedSessions() {
+        var mode: dev.mainstein.tunelace.bt.NoiseMode? = dev.mainstein.tunelace.bt.NoiseMode.OFF
+        val a = dev.mainstein.tunelace.audio.AppNoise({ mode = it }, { mode })
+        repeat(1000) { a.opened(it + 1, dev.mainstein.tunelace.bt.NoiseMode.ANC) }
+        org.junit.Assert.assertEquals(dev.mainstein.tunelace.bt.NoiseMode.ANC, mode)
+        (1..1000).forEach { a.closed(it) }
+        org.junit.Assert.assertEquals(dev.mainstein.tunelace.bt.NoiseMode.OFF, mode)
+    }
+}

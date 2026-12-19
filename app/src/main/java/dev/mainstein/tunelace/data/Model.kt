@@ -43,7 +43,8 @@ data class HearingProfile(
     val right: List<Float> = emptyList(),
     val takenAt: Long = 0,
 ) {
-    val isValid get() = freqs.size >= 2 && left.size == freqs.size && right.size == freqs.size
+    val isValid get() = freqs.size >= 2 && left.size == freqs.size && right.size == freqs.size &&
+        freqs.zipWithNext().all { (a, b) -> b > a } && (freqs + left + right).all { it.isFinite() }
 
     /** Per-band boost for one ear: half of the measured loss, capped at 10 dB, interpolated on a log scale. */
     fun correction(ear: List<Float>): FloatArray {

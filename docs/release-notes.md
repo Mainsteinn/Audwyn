@@ -1,7 +1,8 @@
-New icon, a detailed custom EQ, pause when the earbuds come out, and settings backup.
+Fixes and performance after a full review.
 
-- New app icon.
-- Custom EQ: type exact values for frequency, gain and Q, or nudge them with − and + (1 Hz, 0.1 dB, 0.01 Q; hold to repeat). Turn single filters off without deleting them, set the preamp by hand or automatically, sort filters, undo, and switch the graph between ±6, ±12 and ±24 dB. Tap a point on the graph to edit that filter; its own shape is drawn on the graph.
-- Pause when taken out: music pauses when both earbuds come out and plays again when one goes back in, on headsets that report it (Galaxy Buds). Off by default, in Settings.
-- Back up and restore all settings to a file, so they survive a reinstall or a new phone.
-- Imported Equalizer APO filters marked OFF are kept, switched off.
+- The EQ is no longer re-applied every time the headset reports its battery or noise mode, which saves battery while music plays.
+- Matching a new headset to its preset no longer runs on the main thread, so the first connection doesn't stutter.
+- Bluetooth connections that give up no longer leave a background thread running.
+- Bluetooth LE writes check the right status codes on Android 13 and later.
+- Per-app noise control keeps a bounded list of players.
+- A damaged hearing profile (for example from an edited backup) is ignored instead of crashing the EQ.

@@ -168,7 +168,7 @@ class HeadsetMonitor(private val context: Context) {
         val onStatus: (String) -> Unit = { status -> main.post { _headset.update { h -> if (h != null && h.address == device.address) h.copy(link = status) else h } } }
         val onState: (BrandState) -> Unit = { state -> main.post { _headset.update { h -> if (h != null && h.address == device.address) h.copy(brand = state) else h } } }
         var self: ControlLink? = null
-        val onGiveUp: () -> Unit = { main.post { if (link === self) { link = null; startLink(device, rest, rfcomm) } } }
+        val onGiveUp: () -> Unit = { main.post { if (link === self) { self?.close(); link = null; startLink(device, rest, rfcomm) } } }
         val l = if (kind == RFCOMM) RfcommLink(device, rfcomm, onStatus, onState, log, onGiveUp)
         else GattLink(context, device, Brands.gattCandidates(), onStatus, onState, log, onGiveUp)
         self = l

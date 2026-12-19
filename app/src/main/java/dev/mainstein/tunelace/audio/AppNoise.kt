@@ -13,6 +13,8 @@ class AppNoise(private val apply: (NoiseMode) -> Unit, private val current: () -
     fun opened(session: Int, mode: NoiseMode?) {
         if (mode == null || active.containsKey(session)) return
         if (active.isEmpty()) restore = current()
+        // Players don't always announce that a session closed: keep only the newest ones.
+        while (active.size >= MAX) active.remove(active.keys.first())
         active[session] = mode
         if (current() != mode) apply(mode)
     }

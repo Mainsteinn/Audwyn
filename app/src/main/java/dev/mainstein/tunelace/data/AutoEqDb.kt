@@ -13,6 +13,8 @@ enum class Form { IN_EAR, OVER_EAR, EARBUD, OTHER }
 class AutoEqEntry(val name: String, val source: String, val form: Form, val curve: EqCurve) {
     /** Lower-case letters and digits only, used for matching device names. */
     val key: String = normalize(name)
+    /** The model name without its measurement variant, as compared with device names. Computed once. */
+    internal val base: String by lazy(LazyThreadSafetyMode.PUBLICATION) { normalize(stripNoise(name.substringBefore('('))) }
 }
 
 /**
@@ -21,7 +23,9 @@ class AutoEqEntry(val name: String, val source: String, val form: Form, val curv
  */
 class AutoEqDb(val entries: List<AutoEqEntry>) {
 
-    fun find(name: String): AutoEqEntry? = entries.firstOrNull { it.name == name }
+    private val byName: Map<String, AutoEqEntry> = HashMap<String, AutoEqEntry>(entries.size * 2).apply { for (e in this@AutoEqDb.entries) putIfAbsent(e.name, e) }
+
+    fun find(name: String): AutoEqEntry? = byName[name]
 
     fun search(query: String, limit: Int = 60): List<AutoEqEntry> {
         val q = normalize(query)
@@ -45,7 +49,7 @@ class AutoEqDb(val entries: List<AutoEqEntry>) {
         var best: AutoEqEntry? = null
         var bestScore = 0
         for (e in entries) {
-            val base = normalize(stripNoise(e.name.substringBefore('(')))
+            val base = e.base
             val score = when {
                 base == d -> 100
                 base.endsWith(d) && d.length >= 5 -> 90 - (base.length - d.length).coerceAtMost(40)
@@ -117,8 +121,14 @@ internal fun normalize(s: String): String = buildString(s.length) {
 
 /** Drops words that Bluetooth names add but measurement names don't ("LE-", "Hands-Free", trailing ids). */
 private fun stripNoise(s: String): String = s
-    .replace(Regex("^(LE[-_ ])", RegexOption.IGNORE_CASE), "")
-    .replace(Regex("\\b(hands[- ]?free|stereo|audio|tws)\\b", RegexOption.IGNORE_CASE), "")
-    .replace(Regex("\\s*\\(.*\\)\\s*$"), "")
-    .replace(Regex("[-_ ]\\(?(?=[0-9A-F]*[A-F])[0-9A-F]{4}\\)?$"), "")
+    .replace(LE_PREFIX, "")
+    .replace(FILLER_WORDS, "")
+    .replace(PARENS, "")
+    .replace(HEX_ID, "")
     .trim()
+
+// Compiled once: matching runs these on every preset name.
+private val LE_PREFIX = Regex("^(LE[-_ ])", RegexOption.IGNORE_CASE)
+private val FILLER_WORDS = Regex("\\b(hands[- ]?free|stereo|audio|tws)\\b", RegexOption.IGNORE_CASE)
+private val PARENS = Regex("\\s*\\(.*\\)\\s*$")
+private val HEX_ID = Regex("[-_ ]\\(?(?=[0-9A-F]*[A-F])[0-9A-F]{4}\\)?$")

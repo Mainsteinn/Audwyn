@@ -72,8 +72,7 @@ class GattLink(
         synchronized(lock) {
             if (closed) return
             val g = runCatching {
-                if (Build.VERSION.SDK_INT >= 26) device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
-                else device.connectGatt(context, false, callback)
+                device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
             }.onFailure { Log.w(TAG, "connectGatt failed", it) }.getOrNull()
             if (g == null) { giveUpLocked("LE: can't connect"); return }
             gatt = g
@@ -266,12 +265,12 @@ class GattLink(
                     val v = if (op.c.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY != 0) {
                         BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
                     } else BluetoothGattDescriptor.ENABLE_INDICATION_VALUE
-                    if (Build.VERSION.SDK_INT >= 33) g.writeDescriptor(d, v) == BluetoothGatt.GATT_SUCCESS
+                    if (Build.VERSION.SDK_INT >= 33) g.writeDescriptor(d, v) == android.bluetooth.BluetoothStatusCodes.SUCCESS
                     else @Suppress("DEPRECATION") run { d.value = v; g.writeDescriptor(d) }
                 }
                 is Op.Write -> {
                     log.sent(op.bytes)
-                    if (Build.VERSION.SDK_INT >= 33) g.writeCharacteristic(op.c, op.bytes, op.type) == BluetoothGatt.GATT_SUCCESS
+                    if (Build.VERSION.SDK_INT >= 33) g.writeCharacteristic(op.c, op.bytes, op.type) == android.bluetooth.BluetoothStatusCodes.SUCCESS
                     else @Suppress("DEPRECATION") run { op.c.writeType = op.type; op.c.value = op.bytes; g.writeCharacteristic(op.c) }
                 }
             }
@@ -291,7 +290,7 @@ class GattLink(
         openedAt = 0L
         runCatching { g?.close() }
         if (closed) return
-        if (retry >= RETRY_DELAYS_MS.size) { onStatus("Bluetooth LE: connection lost"); return }
+        if (retry >= RETRY_DELAYS_MS.size) { main.removeCallbacks(ticker); onStatus("Bluetooth LE: connection lost"); return }
         reconnectLater(RETRY_DELAYS_MS[retry++])
     }
 

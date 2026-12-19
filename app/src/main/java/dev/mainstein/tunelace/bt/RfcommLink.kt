@@ -40,7 +40,8 @@ class RfcommLink(
     private val ticker: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { r ->
         Thread(r, "brand-tick").apply { isDaemon = true }
     }
-    private val reader = Thread(::run, "brand-link").apply { isDaemon = true }
+    // The ticker only matters while the reader runs; stopping it with the reader keeps no idle thread behind.
+    private val reader = Thread({ try { run() } finally { ticker.shutdownNow() } }, "brand-link").apply { isDaemon = true }
 
     override fun start() {
         reader.start()

@@ -67,10 +67,14 @@ class Core private constructor(val context: Context) {
         engine.resolver = ::resolve
         scope.launch { _db.value = withContext(Dispatchers.IO) { runCatching { AutoEqDb.get(context) }.onFailure { Log.w("Core", "Preset database unreadable", it) }.getOrNull() } }
         scope.launch {
-            combine(store.state, monitor.headset, db) { s, h, d -> Triple(s, h, d) }.collect { (s, h, d) ->
-                if (h != null && d != null && s.devices[h.address] == null) runCatching { adopt(h, d) }
-                engine.refresh()
-            }
+            // Battery and noise updates arrive every few seconds; only the settings, the headset and the presets change the EQ.
+            combine(store.state, monitor.headset.map { it?.address }.distinctUntilChanged(), db) { s, a, d -> Triple(s, a, d) }
+                .distinctUntilChanged()
+                .collect { (s, a, d) ->
+                    val h = monitor.headset.value
+                    if (h != null && h.address == a && d != null && s.devices[a] == null) adopt(h, d)
+                    engine.refresh()
+                }
         }
         scope.launch {
             combine(monitor.headset, store.state) { h, s -> h to h?.let { s.devices[it.address]?.eqEnabled } }
@@ -93,8 +97,10 @@ class Core private constructor(val context: Context) {
     }
 
     /** First connection of a headset: find its AutoEq model by name and start from that preset. */
-    private fun adopt(h: Headset, db: AutoEqDb) {
-        val match = db.match(h.name)
+    private suspend fun adopt(h: Headset, db: AutoEqDb) {
+        // Matching scans every preset: off the main thread.
+        val match = withContext(Dispatchers.Default) { runCatching { db.match(h.name) }.getOrNull() }
+        if (store.state.value.devices[h.address] != null) return
         store.updateDevice(h.address) {
             DeviceProfile(
                 name = h.name,
