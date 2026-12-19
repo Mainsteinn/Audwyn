@@ -53,7 +53,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 == Protocol references ==
-Galaxy Buds Client (GPL-3.0), Gadgetbridge (AGPL-3.0), OpenFreebuds (GPL-3.0) and MiuixMoondrop were used as documentation of
+Galaxy Buds Client (GPL-3.0), Gadgetbridge (AGPL-3.0), OpenFreebuds (GPL-3.0), MiuixMoondrop and JBL Protocol4 (MIT) were used as documentation of
 headset protocols. No code from them is included; Tunelace's implementation is its own.
 
 Brand and product names are trademarks of their owners. Tunelace is not affiliated with or endorsed by them.

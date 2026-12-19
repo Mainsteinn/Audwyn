@@ -1,0 +1,72 @@
+package dev.mainstein.tunelace.bt
+
+import android.os.SystemClock
+
+/** A control connection to a headset, over RFCOMM or Bluetooth LE. */
+interface ControlLink {
+    fun start()
+    fun setNoise(mode: NoiseMode)
+    fun close()
+}
+
+/**
+ * The last few hundred messages exchanged with the headset, kept in memory only, for the report a user can share to
+ * get a model supported. The headset's address never appears in it, not even inside a message.
+ */
+class LinkLog(private val cap: Int = 300) {
+    private val lines = ArrayDeque<String>()
+    private var start = SystemClock.elapsedRealtime()
+    private var hidden: ByteArray? = null
+
+    @Synchronized fun reset(address: String?) {
+        lines.clear()
+        start = SystemClock.elapsedRealtime()
+        hidden = address?.let { a ->
+            runCatching { a.split(':').map { it.toInt(16).toByte() }.toByteArray().takeIf { it.size == 6 } }.getOrNull()
+        }
+    }
+
+    fun event(text: String) = add("  ", text)
+    fun sent(bytes: ByteArray) = add("> ", hex(bytes, bytes.size))
+    fun received(bytes: ByteArray, len: Int) = add("< ", hex(bytes, len))
+
+    @Synchronized fun snapshot(): List<String> = lines.toList()
+
+    @Synchronized private fun add(kind: String, text: String) {
+        val t = SystemClock.elapsedRealtime() - start
+        lines.addLast("%6.1f %s%s".format(t / 1000.0, kind, text))
+        while (lines.size > cap) lines.removeFirst()
+    }
+
+    private fun hex(b: ByteArray, len: Int): String {
+        val n = len.coerceIn(0, b.size)
+        val shown = minOf(n, MAX_BYTES)
+        val masked = maskAddress(b.copyOf(shown))
+        val sb = StringBuilder(shown * 3 + 12)
+        for (i in 0 until shown) {
+            if (i > 0) sb.append(' ')
+            val v = masked[i]
+            if (v == null) sb.append("xx") else sb.append(HEX[v shr 4]).append(HEX[v and 0x0F])
+        }
+        if (n > shown) sb.append(" …(+").append(n - shown).append(')')
+        return sb.toString()
+    }
+
+    /** Bytes as unsigned ints, with any copy of the headset address (either byte order) replaced by null. */
+    private fun maskAddress(b: ByteArray): Array<Int?> {
+        val out = Array<Int?>(b.size) { b[it].toInt() and 0xFF }
+        val a = hidden ?: return out
+        for (pattern in listOf(a, a.reversedArray())) {
+            var i = 0
+            while (i + 6 <= b.size) {
+                if ((0 until 6).all { b[i + it] == pattern[it] }) { for (k in 0 until 6) out[i + k] = null; i += 6 } else i++
+            }
+        }
+        return out
+    }
+
+    private companion object {
+        const val MAX_BYTES = 64
+        const val HEX = "0123456789ABCDEF"
+    }
+}

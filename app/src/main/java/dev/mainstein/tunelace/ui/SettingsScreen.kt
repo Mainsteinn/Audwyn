@@ -5,6 +5,8 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -127,13 +129,26 @@ fun SettingsScreen(core: Core) {
             Card {
                 Title("Headset details")
                 Spacer(Modifier.height(6.dp))
-                Sub("If noise control or the case battery is missing for your model, copy these details and send them in, so support can be added.", maxLines = 4)
+                Sub("If noise control or the case battery is missing for your model, share a report so support can be added. It holds the messages the headset sent while the app was open, without its address, and goes only where you send it.", maxLines = 5)
                 Spacer(Modifier.height(10.dp))
                 Text(details, fontSize = 12.sp, color = p.muted, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
                 Spacer(Modifier.height(10.dp))
-                SecondaryButton("Copy details") {
-                    context.getSystemService(android.content.ClipboardManager::class.java)
-                        ?.setPrimaryClip(android.content.ClipData.newPlainText("Headset details", details))
+                fun report() = buildString {
+                    append("Tunelace ").append(BuildConfig.VERSION_NAME).append(" · Android ").append(android.os.Build.VERSION.RELEASE).append('\n')
+                    append(details).append("\n\nTraffic (oldest first):\n")
+                    core.monitor.log.snapshot().forEach { append(it).append('\n') }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PrimaryButton("Share report") {
+                        val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                            .putExtra(Intent.EXTRA_SUBJECT, "Tunelace headset report: ${h.name}")
+                            .putExtra(Intent.EXTRA_TEXT, report())
+                        runCatching { context.startActivity(Intent.createChooser(send, "Share report")) }
+                    }
+                    SecondaryButton("Copy") {
+                        context.getSystemService(android.content.ClipboardManager::class.java)
+                            ?.setPrimaryClip(android.content.ClipData.newPlainText("Headset report", report()))
+                    }
                 }
             }
         }
@@ -143,7 +158,7 @@ fun SettingsScreen(core: Core) {
             Spacer(Modifier.height(6.dp))
             Sub("Tunelace ${BuildConfig.VERSION_NAME} · GPL-3.0-or-later", maxLines = 2)
             Sub("Presets: AutoEq by Jaakko Pasanen (MIT), from measurements by oratory1990, crinacle, Rtings and others.", maxLines = 3)
-            Sub("Headset protocols implemented from public documentation by Galaxy Buds Client, SonyHeadphonesClient, Gadgetbridge, OpenFreebuds and MiuixMoondrop. Not affiliated with any headphone maker; brand names belong to their owners.", maxLines = 6)
+            Sub("Headset protocols implemented from public documentation by Galaxy Buds Client, SonyHeadphonesClient, Gadgetbridge, OpenFreebuds, MiuixMoondrop and JBL Protocol4. Not affiliated with any headphone maker; brand names belong to their owners.", maxLines = 6)
             Sub("Works offline. No internet permission, no tracking.", maxLines = 2)
             Spacer(Modifier.height(10.dp))
             Text(

@@ -46,7 +46,9 @@ class HeadsetMonitor(private val context: Context) {
     private val main = Handler(Looper.getMainLooper())
     private val adapter: BluetoothAdapter? = context.getSystemService(BluetoothManager::class.java)?.adapter
     private var a2dp: BluetoothA2dp? = null
-    @Volatile private var link: RfcommLink? = null
+    @Volatile private var link: ControlLink? = null
+    /** Recent traffic with the headset, for the shareable report in Settings. */
+    val log = LinkLog()
     private var linkAddress: String? = null
     private var started = false
 
@@ -139,19 +141,37 @@ class HeadsetMonitor(private val context: Context) {
         if (linkAddress != device.address) {
             closeLink()
             val uuids = runCatching { device.uuids?.map { it.uuid } }.getOrNull().orEmpty()
-            val candidates = Brands.candidates(name, uuids)
             linkAddress = device.address
+            log.reset(device.address)
+            log.event("Headset: $name")
+            log.event("RFCOMM services: " + uuids.joinToString())
             _headset.update { h -> h?.copy(services = uuids.map { it.toString() }) }
-            if (candidates.isEmpty()) {
-                _headset.update { h -> h?.copy(link = "No control protocol known for this model") }
-                return
-            }
-            link = RfcommLink(
-                device, candidates,
-                onStatus = { status -> main.post { _headset.update { h -> if (h != null && h.address == device.address) h.copy(link = status) else h } } },
-                onState = { state -> main.post { _headset.update { h -> if (h != null && h.address == device.address) h.copy(brand = state) else h } } },
-            ).also { it.start() }
+            // RFCOMM first for most brands; LE first for brands whose control protocol only lives there.
+            val rfcomm = Brands.candidates(name, uuids)
+            val order = if (Brands.prefersGatt(name)) listOf(GATT, RFCOMM) else listOf(RFCOMM, GATT)
+            startLink(device, order, rfcomm)
         }
+    }
+
+    /** Starts the first transport in [order]; when it gives up, the next one. */
+    private fun startLink(device: BluetoothDevice, order: List<Int>, rfcomm: List<() -> BrandProtocol>) {
+        if (linkAddress != device.address) return
+        val kind = order.firstOrNull()
+        if (kind == null) {
+            _headset.update { h -> if (h != null && h.address == device.address) h.copy(link = "No control protocol answered") else h }
+            return
+        }
+        val rest = order.drop(1)
+        if (kind == RFCOMM && rfcomm.isEmpty()) { startLink(device, rest, rfcomm); return }
+        val onStatus: (String) -> Unit = { status -> main.post { _headset.update { h -> if (h != null && h.address == device.address) h.copy(link = status) else h } } }
+        val onState: (BrandState) -> Unit = { state -> main.post { _headset.update { h -> if (h != null && h.address == device.address) h.copy(brand = state) else h } } }
+        var self: ControlLink? = null
+        val onGiveUp: () -> Unit = { main.post { if (link === self) { link = null; startLink(device, rest, rfcomm) } } }
+        val l = if (kind == RFCOMM) RfcommLink(device, rfcomm, onStatus, onState, log, onGiveUp)
+        else GattLink(context, device, Brands.gattCandidates(), onStatus, onState, log, onGiveUp)
+        self = l
+        link = l
+        l.start()
     }
 
     private fun closeLink() {
@@ -179,6 +199,8 @@ class HeadsetMonitor(private val context: Context) {
         else @Suppress("DEPRECATION") getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
 
     companion object {
+        private const val RFCOMM = 0
+        private const val GATT = 1
         const val ACTION_BATTERY_LEVEL_CHANGED = "android.bluetooth.device.action.BATTERY_LEVEL_CHANGED"
         const val EXTRA_BATTERY_LEVEL = "android.bluetooth.device.extra.BATTERY_LEVEL"
         const val ACTION_CODEC_CONFIG_CHANGED = "android.bluetooth.a2dp.profile.action.CODEC_CONFIG_CHANGED"

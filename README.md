@@ -52,7 +52,12 @@
 | Any Bluetooth headphones | ✓ | when reported | | |
 | Sony (WH/WF-1000X series, LinkBuds, ULT and others) | ✓ | ✓ | ✓ | ✓ |
 | Samsung Galaxy Buds, Buds+, Live, Pro, Buds2, Buds2 Pro, FE, Buds3, Buds3 Pro | ✓ | ✓ | ✓ | ✓ |
-| Moondrop, Xiaomi, Sennheiser, Soundcore, Huawei, Nothing and other brands | ✓ | when reported | planned | planned |
+| Xiaomi / Redmi, Nothing / CMF, Soundcore, OPPO / OnePlus / realme, Huawei / Honor, Sennheiser | ✓ | ✓ | ✓ | ✓ |
+| Moondrop and other Qualcomm based earbuds (EarFun, Soundpeats, FiiO, Edifier and more) | ✓ | ✓ | ✓ | ✓ |
+| JBL (Tune, Live, Vibe, Wave, Tour and Endurance models from 2023 on), over Bluetooth LE | ✓ | ✓ | earbuds | ✓ |
+| Bose (QC35, NC 700), Jabra, Ugreen, Baseus, 1MORE | ✓ | ✓ | when reported | ✓ |
+
+Support depends on each model's firmware. If something is missing for yours, Settings › Headset details › Share report sends the messages the headset exchanged (never its address), so support can be added.
 
 Brand protocols come from open documentation and open-source projects, and more brands are added over time.
 
@@ -65,7 +70,8 @@ Tunelace has no internet permission at all. The preset database ships inside the
 
 - Kotlin and Jetpack Compose, Android 9+ (API 28), targets API 36.
 - The EQ runs on Android's DynamicsProcessing effect: a 40-band equalizer per ear, sampled from the parametric curve, followed by a limiter so boosts never clip. It attaches to the audio sessions that players announce; global mode also attaches to the output mix.
-- Sony headsets use the MDR protocol (V1 and V2) over RFCOMM, as documented by [SonyHeadphonesClient](https://github.com/mos9527/SonyHeadphonesClient). Galaxy Buds use the SPP protocol documented by [Galaxy Buds Client](https://github.com/timschneeb/GalaxyBudsClient). Every frame is length- and checksum-checked and read into a bounded buffer.
+- Sony headsets use the MDR protocol (V1 and V2) over RFCOMM, as documented by [SonyHeadphonesClient](https://github.com/mos9527/SonyHeadphonesClient). Galaxy Buds use the SPP protocol documented by [Galaxy Buds Client](https://github.com/timschneeb/GalaxyBudsClient). Other brands follow the protocol notes of Gadgetbridge, OpenFreebuds, MiuixMoondrop and [JBL Protocol4](https://github.com/NeoHBz/JBLProtocol4). Every frame is length- and checksum-checked and read into a bounded buffer, and every protocol is fuzz tested.
+- RFCOMM is tried first; brands whose control protocol lives on Bluetooth LE (JBL, some Moondrop models) are reached over GATT. The LE link only sends anything once it has found the matching service, and only reads, a heartbeat and noise-control writes are ever built.
 - The AutoEq data is converted at build time by `tools/autoeq_import.py` into a compact binary file; the app parses it with strict bounds checks.
 - The only components other apps can reach are the launcher activity, the widget, the Quick Settings tiles (system-only), a receiver for system Bluetooth broadcasts, and the standard audio-session broadcasts, whose values are validated.
 

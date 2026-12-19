@@ -23,7 +23,10 @@ class RfcommLink(
     private val candidates: List<() -> BrandProtocol>,
     private val onStatus: (String) -> Unit,
     private val onState: (BrandState) -> Unit,
-) {
+    private val log: LinkLog,
+    /** Called when no candidate answered, so another transport can be tried. */
+    private val onGiveUp: () -> Unit = {},
+) : ControlLink {
     private val lock = Any()
     @Volatile private var closed = false
     @Volatile private var socket: BluetoothSocket? = null
@@ -39,12 +42,12 @@ class RfcommLink(
     }
     private val reader = Thread(::run, "brand-link").apply { isDaemon = true }
 
-    fun start() {
+    override fun start() {
         reader.start()
         ticker.scheduleWithFixedDelay(::tick, 1, 1, TimeUnit.SECONDS)
     }
 
-    fun setNoise(mode: NoiseMode) {
+    override fun setNoise(mode: NoiseMode) {
         synchronized(lock) {
             val p = protocol ?: return
             // Only modes the headset reported, and only when it lets apps switch them.
@@ -60,7 +63,7 @@ class RfcommLink(
         }
     }
 
-    fun close() {
+    override fun close() {
         closed = true
         ticker.shutdownNow()
         runCatching { socket?.close() }
@@ -83,6 +86,7 @@ class RfcommLink(
             if (closed) return
             val probe = runCatching { factory() }.getOrNull() ?: continue
             onStatus("Trying ${probe.name}…")
+            log.event("RFCOMM: trying ${probe.name}")
             var first = true
             var everConfirmed = false
             var retry = 0
@@ -107,7 +111,11 @@ class RfcommLink(
                 if (retry >= RETRY_DELAYS_MS.size) { onStatus("${p.name}: connection lost"); return }
                 if (!pause(RETRY_DELAYS_MS[retry++])) return
             }
-            if (i == candidates.lastIndex) onStatus("No control protocol answered")
+            if (i == candidates.lastIndex) {
+                onStatus("No control protocol answered")
+                log.event("RFCOMM: nothing answered")
+                onGiveUp()
+            }
         }
         if (candidates.isEmpty()) onStatus("No control protocol known for this model")
     }
@@ -118,7 +126,7 @@ class RfcommLink(
     private fun session(p: BrandProtocol): Boolean {
         confirmed = false
         openedAt = 0L
-        val s = p.uuids.firstNotNullOfOrNull { open(it) } ?: return false
+        val s = p.uuids.firstNotNullOfOrNull { open(it) } ?: run { log.event("RFCOMM: ${p.name} has no open service"); return false }
         socket = s
         if (closed) { s.close(); return false }
         val input = s.inputStream
@@ -134,6 +142,7 @@ class RfcommLink(
             while (!closed) {
                 val n = input.read(buffer)
                 if (n < 0) break
+                log.received(buffer, n)
                 synchronized(lock) {
                     val (reply, next) = p.receive(buffer, n, state)
                     write(reply)
@@ -175,7 +184,7 @@ class RfcommLink(
         val o = out ?: return
         if (frames.isEmpty()) return
         try {
-            for (f in frames) o.write(f)
+            for (f in frames) { o.write(f); log.sent(f) }
             o.flush()
         } catch (e: IOException) {
             Log.i(TAG, "Write failed: ${e.message}")

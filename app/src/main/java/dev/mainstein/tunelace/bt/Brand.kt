@@ -21,15 +21,21 @@ data class BrandState(
     val protocol: String? = null,
 )
 
+/** Where a protocol lives on Bluetooth LE: one service, a characteristic to write to and ones that notify. */
+data class GattSpec(val service: UUID, val write: UUID, val notify: List<UUID>, val withResponse: Boolean = true)
+
 /**
- * A vendor control protocol spoken over an RFCOMM channel. Implementations are pure byte-in/byte-out so they can be
- * unit tested; [RfcommLink] owns the socket. All methods are called from the link's single I/O thread.
+ * A vendor control protocol spoken over an RFCOMM channel or a Bluetooth LE GATT service. Implementations are pure
+ * byte-in/byte-out so they can be unit tested; [RfcommLink] and [GattLink] own the connection. All methods are called
+ * under the link's lock, never concurrently.
  */
 interface BrandProtocol {
     /** Shown in the headset details, e.g. "Qualcomm GAIA". */
     val name: String
-    /** RFCOMM services to try, in order. */
+    /** RFCOMM services to try, in order. Empty for protocols that only run over Bluetooth LE. */
     val uuids: List<UUID>
+    /** The GATT service for protocols that run over Bluetooth LE. Each notification is then one whole message. */
+    val gatt: GattSpec? get() = null
     val initialState: BrandState
 
     /** Frames to send right after the socket connects. */
@@ -99,4 +105,10 @@ object Brands {
         if (QualcommGaia.UUID_GAIA in uuids || QualcommGaia.likelyByName(n)) add { QualcommGaia() }
         if (FastPairStream.UUID_STREAM in uuids) add { FastPairStream() }
     }
+
+    /** Bluetooth LE protocols. The link picks the one whose service the headset has, so all can be listed. */
+    fun gattCandidates(): List<() -> BrandProtocol> = listOf({ JblProtocol4() }, { QualcommGaia(ble = true) })
+
+    /** Brands whose control protocol is only on Bluetooth LE, so that is tried before RFCOMM. */
+    fun prefersGatt(name: String): Boolean = JblProtocol4.matches(name.lowercase())
 }

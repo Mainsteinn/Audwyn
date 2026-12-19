@@ -14,9 +14,11 @@ import java.util.UUID
  * their levels as (type, level) pairs. Noise control lives in one of three features depending on the firmware:
  * audio curation (8), ANC v2 (32) or the original ANC (2). All three are queried and the best one that answers wins.
  */
-class QualcommGaia : BrandProtocol {
-    override val name = "Qualcomm GAIA"
-    override val uuids: List<UUID> = listOf(UUID_GAIA, UUID_SPP)
+class QualcommGaia(private val ble: Boolean = false) : BrandProtocol {
+    override val name = if (ble) "Qualcomm GAIA (LE)" else "Qualcomm GAIA"
+    override val uuids: List<UUID> = if (ble) emptyList() else listOf(UUID_GAIA, UUID_SPP)
+    // Over LE the same messages go without the RFCOMM transport header: one message per write or notification.
+    override val gatt: GattSpec? = if (ble) GattSpec(LE_SERVICE, LE_COMMAND, listOf(LE_RESPONSE, LE_DATA)) else null
     override val initialState = BrandState()
 
     private enum class Path(val feature: Int, val rank: Int) { CURATION(F_CURATION, 3), ANC_V2(F_ANC_V2, 2), ANC_V1(F_ANC_V1, 1) }
@@ -31,7 +33,7 @@ class QualcommGaia : BrandProtocol {
     private var pendingAt = 0L
     private val learned = HashMap<Int, NoiseMode>()
 
-    override fun hello(): List<ByteArray> = listOf(
+    override fun hello(): List<ByteArray> = wire(listOf(
         frame(F_BATTERY, C_BATTERY_SUPPORTED),
         frame(F_CORE, C_REGISTER, F_BATTERY),
         frame(F_CORE, C_REGISTER, F_CURATION),
@@ -40,14 +42,14 @@ class QualcommGaia : BrandProtocol {
         frame(F_CURATION, C_GET_MODE),
         frame(F_ANC_V2, C_GET_MODE),
         frame(F_ANC_V1, C_V1_GET_STATE),
-    )
+    ))
 
     /** Battery notifications aren't sent by every firmware, so the levels are also read once a minute. */
     override fun tick(now: Long): List<ByteArray> {
         if (now - lastPoll < 60_000) return emptyList()
         val first = lastPoll == 0L
         lastPoll = now
-        return if (first) emptyList() else listOf(frame(F_BATTERY, C_BATTERY_LEVELS, batteries))
+        return if (first) emptyList() else wire(listOf(frame(F_BATTERY, C_BATTERY_LEVELS, batteries)))
     }
 
     override fun setNoise(mode: NoiseMode, state: BrandState): List<ByteArray> {
@@ -61,10 +63,23 @@ class QualcommGaia : BrandProtocol {
         }
         pending = mode
         pendingAt = System.currentTimeMillis()
-        return listOf(set, query(p))
+        return wire(listOf(set, query(p)))
     }
 
+    private fun wire(frames: List<ByteArray>): List<ByteArray> =
+        if (ble) frames.map { it.copyOfRange(HEADER, it.size) } else frames
+
     override fun receive(data: ByteArray, len: Int, state: BrandState): Pair<List<ByteArray>, BrandState?> {
+        if (ble) {
+            // [vendor u16][command u16][payload]
+            if (len < 4 || len > data.size) return emptyList<ByteArray>() to null
+            val vendor = ((data[0].toInt() and 0xFF) shl 8) or (data[1].toInt() and 0xFF)
+            if (vendor != VENDOR_QTIL) return emptyList<ByteArray>() to null
+            val value = ((data[2].toInt() and 0xFF) shl 8) or (data[3].toInt() and 0xFF)
+            val out = ArrayList<ByteArray>()
+            val s = handle((value shr 9) and 0x7F, (value shr 7) and 0x03, value and 0x7F, data.copyOfRange(4, len), state.copy(protocol = name), out)
+            return wire(out) to s
+        }
         buf.append(data, len)
         val out = ArrayList<ByteArray>()
         var s = state
@@ -87,7 +102,7 @@ class QualcommGaia : BrandProtocol {
             if (!changed) { s = s.copy(protocol = name); changed = true }
             s = handle((value shr 9) and 0x7F, (value shr 7) and 0x03, value and 0x7F, payload, s, out)
         }
-        return out to (if (changed) s else null)
+        return wire(out) to (if (changed) s else null)
     }
 
     private fun handle(feature: Int, type: Int, cmd: Int, p: ByteArray, s: BrandState, out: MutableList<ByteArray>): BrandState {
@@ -161,6 +176,12 @@ class QualcommGaia : BrandProtocol {
 
     companion object {
         val UUID_GAIA: UUID = UUID.fromString("00001107-d102-11e1-9b23-00025b00a5a5")
+
+        private val LE_SERVICE: UUID = UUID.fromString("00001100-d102-11e1-9b23-00025b00a5a5")
+        private val LE_COMMAND: UUID = UUID.fromString("00001101-d102-11e1-9b23-00025b00a5a5")
+        private val LE_RESPONSE: UUID = UUID.fromString("00001102-d102-11e1-9b23-00025b00a5a5")
+        private val LE_DATA: UUID = UUID.fromString("00001103-d102-11e1-9b23-00025b00a5a5")
+        private const val HEADER = 4
 
         private const val SOF = 0xFF
         private const val VERSION = 0x04

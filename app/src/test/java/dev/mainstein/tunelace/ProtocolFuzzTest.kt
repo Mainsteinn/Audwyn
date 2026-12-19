@@ -6,6 +6,7 @@ import dev.mainstein.tunelace.bt.BrandProtocol
 import dev.mainstein.tunelace.bt.FastPairStream
 import dev.mainstein.tunelace.bt.HuaweiBuds
 import dev.mainstein.tunelace.bt.JabraHeadset
+import dev.mainstein.tunelace.bt.JblProtocol4
 import dev.mainstein.tunelace.bt.LegacyGaia
 import dev.mainstein.tunelace.bt.NoiseMode
 import dev.mainstein.tunelace.bt.NothingEar
@@ -35,11 +36,12 @@ class ProtocolFuzzTest {
         { SoundcoreBuds.forName("soundcore liberty 4 nc", emptyList()) }, { SoundcoreBuds.forName("soundcore a30i", emptyList()) },
         { OppoBuds() }, { HuaweiBuds() }, { SennheiserGaia() }, { BoseBmap() }, { JabraHeadset() },
         { BaseusBuds() }, { OneMoreSonoFlow() }, { UgreenHiTune() }, { LegacyGaia.earfun() }, { LegacyGaia.soundpeats() },
+        { JblProtocol4() }, { QualcommGaia(ble = true) },
     )
 
     private val heads = listOf(
         "", "55", "AA", "FF04", "FF03", "FF0400", "FF0300", "5A", "5A00", "FEDCBA", "FFFF09", "FF090000 01", "0904", "DDEEFF",
-        "858687", "010100", "3E", "FD", "0D", "BA", "AA02", "AA27", "0202", "0105", "0106", "0300",
+        "858687", "00DD", "00DD0300", "00DD030001", "001D", "001D1A", "001D10", "010100", "3E", "FD", "0D", "BA", "AA02", "AA27", "0202", "0105", "0106", "0300",
     ).map { h -> h.replace(" ", "").chunked(2).filter { it.isNotEmpty() }.map { it.toInt(16).toByte() }.toByteArray() }
 
     private fun chunk(r: Random): ByteArray {
