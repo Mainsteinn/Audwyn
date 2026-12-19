@@ -13,6 +13,7 @@ import android.content.pm.ServiceInfo
 import android.media.audiofx.AudioEffect
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -35,6 +36,7 @@ class TunelaceService : Service() {
     private lateinit var core: Core
     private var job: Job? = null
     private val lowBattery = LowBatteryWatch()
+    private val earPause = EarPause()
 
     private val sessions = object : BroadcastReceiver() {
         override fun onReceive(c: Context, intent: Intent) {
@@ -79,6 +81,8 @@ class TunelaceService : Service() {
                     val s = core.store.state.value
                     val warn = lowBattery.check(h, s.lowBatteryLevel.coerceIn(5, 50))
                     if (s.lowBatteryAlert && h != null) BatteryAlerts.show(this@TunelaceService, h.name, warn)
+                    val act = earPause.update(h?.address, h?.brand?.inEar, s.earPause, EarPause.isPlaying(this@TunelaceService), SystemClock.elapsedRealtime())
+                    EarPause.send(this@TunelaceService, act)
                 }
             }
         }

@@ -1,6 +1,7 @@
-Per-app noise control, microphone test, firmware and spatial audio.
+New icon, a detailed custom EQ, pause when the earbuds come out, and settings backup.
 
-- Per app: besides a preset, each app can switch the noise mode (Off, Transparency or ANC) while it plays; the previous mode comes back when it stops.
-- Microphone test on the Hearing tab: records five seconds through the headset microphone and plays them back. Nothing is saved; the microphone permission is asked only when you start it.
-- Firmware version in Settings › Headset details, for Qualcomm based, JBL and Fast Pair headsets.
-- Spatial audio card on Android 13 and later: shows whether Android's spatial audio and head tracking are on for the headset, with a shortcut to its Bluetooth settings.
+- New app icon.
+- Custom EQ: type exact values for frequency, gain and Q, or nudge them with − and + (1 Hz, 0.1 dB, 0.01 Q; hold to repeat). Turn single filters off without deleting them, set the preamp by hand or automatically, sort filters, undo, and switch the graph between ±6, ±12 and ±24 dB. Tap a point on the graph to edit that filter; its own shape is drawn on the graph.
+- Pause when taken out: music pauses when both earbuds come out and plays again when one goes back in, on headsets that report it (Galaxy Buds). Off by default, in Settings.
+- Back up and restore all settings to a file, so they survive a reinstall or a new phone.
+- Imported Equalizer APO filters marked OFF are kept, switched off.

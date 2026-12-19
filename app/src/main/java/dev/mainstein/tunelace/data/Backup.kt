@@ -1,0 +1,50 @@
+package dev.mainstein.tunelace.data
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/**
+ * Settings backup to a file the user picks. Android backup is off for this app, so this is how settings survive a
+ * reinstall or move to a new phone. A restored file is untrusted input: its size is capped and every value bounded.
+ */
+object Backup {
+    const val MAX_BYTES = 1024 * 1024
+    private const val FORMAT = "tunelace-settings"
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false; prettyPrint = true }
+
+    @Serializable
+    private data class File(val format: String = "", val version: Int = 1, val state: AppState = AppState())
+
+    fun export(state: AppState): String = json.encodeToString(File.serializer(), File(FORMAT, 1, state))
+
+    /** The settings in [text], or null when it isn't a Tunelace backup. */
+    fun restore(text: String): AppState? {
+        if (text.length > MAX_BYTES) return null
+        val f = runCatching { json.decodeFromString(File.serializer(), text) }.getOrNull() ?: return null
+        if (f.format != FORMAT) return null
+        return sanitize(f.state).copy(onboarded = true)
+    }
+
+    fun sanitize(s: AppState): AppState = s.copy(
+        devices = s.devices.entries.take(MAX_DEVICES).associate { (address, p) ->
+            address.take(64) to p.copy(
+                name = p.name.take(100),
+                preset = p.preset.copy(name = p.preset.name.take(200)),
+                custom = p.custom.sanitized(),
+                model = p.model?.take(200),
+                appPresets = p.appPresets.entries.take(MAX_APPS).associate { (k, v) -> k.take(255) to v.copy(name = v.name.take(200)) },
+                appNoise = p.appNoise.entries.take(MAX_APPS).associate { (k, v) -> k.take(255) to v },
+                bass = finite(p.bass).coerceIn(-6f, 6f),
+                treble = finite(p.treble).coerceIn(-6f, 6f),
+            )
+        },
+        hearing = s.hearing.takeIf { h ->
+            h.freqs.size <= 32 && (h.freqs + h.left + h.right).all { it.isFinite() } && h.freqs.all { it in 20f..20000f }
+        }?.let { h -> h.copy(left = h.left.map { it.coerceIn(-20f, 100f) }, right = h.right.map { it.coerceIn(-20f, 100f) }) } ?: HearingProfile(),
+        lowBatteryLevel = s.lowBatteryLevel.coerceIn(5, 50),
+    )
+
+    private fun finite(v: Float) = if (v.isFinite()) v else 0f
+    private const val MAX_DEVICES = 64
+    private const val MAX_APPS = 200
+}

@@ -23,15 +23,18 @@ class EqTextTest {
     @Test fun readsAutoEqParametric() {
         val c = EqText.parse(autoEq)!!
         assertEquals(-6.2f, c.preamp, 0.01f)
-        assertEquals(listOf(FilterType.LOW_SHELF, FilterType.PEAK, FilterType.HIGH_SHELF, FilterType.PEAK), c.filters.map { it.type })
-        assertEquals(105f, c.filters[0].freq); assertEquals(1f, c.filters[3].q)
+        assertEquals(listOf(FilterType.LOW_SHELF, FilterType.PEAK, FilterType.PEAK, FilterType.HIGH_SHELF, FilterType.PEAK), c.filters.map { it.type })
+        assertEquals(105f, c.filters[0].freq); assertEquals(1f, c.filters[4].q)
+        // An OFF filter is kept but bypassed, so it adds nothing to the response.
+        assertEquals(listOf(true, true, false, true, true), c.filters.map { it.on })
+        assertEquals(0.0, c.filters[2].responseDb(1000.0), 1e-9)
     }
 
     @Test fun roundTrips() {
         val c = EqText.parse(autoEq)!!
         val again = EqText.parse(EqText.toParametric(c))!!
         assertEquals(c.filters.size, again.filters.size)
-        c.filters.zip(again.filters).forEach { (a, b) -> assertEquals(a.type, b.type); assertEquals(a.gain, b.gain, 0.06f); assertEquals(a.q, b.q, 0.006f) }
+        c.filters.zip(again.filters).forEach { (a, b) -> assertEquals(a.type, b.type); assertEquals(a.on, b.on); assertEquals(a.gain, b.gain, 0.06f); assertEquals(a.q, b.q, 0.006f) }
     }
 
     @Test fun rejectsAndClampsHostileText() {

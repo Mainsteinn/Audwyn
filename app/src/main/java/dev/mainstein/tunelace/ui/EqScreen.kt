@@ -57,13 +57,40 @@ import dev.mainstein.tunelace.data.AutoEqEntry
 import dev.mainstein.tunelace.data.DeviceProfile
 import dev.mainstein.tunelace.data.PresetKind
 import dev.mainstein.tunelace.data.PresetRef
+import dev.mainstein.tunelace.audio.EqEdit
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.log10
 import kotlin.math.pow
 
-private const val RANGE = 12f
+private val RANGES = listOf(6f, 12f, 24f)
+private const val HISTORY = 30
 
 @Composable
 fun EqScreen(core: Core) {
@@ -83,6 +110,17 @@ fun EqScreen(core: Core) {
         fun update(t: (DeviceProfile) -> DeviceProfile) = core.store.updateDevice(address, t)
         val model = profile.model?.let { db?.find(it) }
         val shown = core.curveOf(profile.preset, profile)
+        var selected by remember(address) { mutableIntStateOf(-1) }
+        var range by rememberSaveable { mutableFloatStateOf(12f) }
+        val history = remember(address) { mutableStateListOf<EqCurve>() }
+        var lastPush by remember(address) { mutableStateOf(0L) }
+        // Every edit becomes the custom curve. Edits close together (a drag, a held stepper) share one undo step.
+        fun edit(c: EqCurve) {
+            val now = System.currentTimeMillis()
+            if (now - lastPush > 700) { history.add(shown); if (history.size > HISTORY) history.removeAt(0) }
+            lastPush = now
+            update { it.copy(custom = c.sanitized(), preset = PresetRef(PresetKind.CUSTOM)) }
+        }
 
         Header("Equalizer", h.name) { Toggle(profile.eqEnabled, { on -> update { it.copy(eqEnabled = on) } }) }
 
@@ -106,14 +144,21 @@ fun EqScreen(core: Core) {
             EditableGraph(
                 curve = shown,
                 compare = model?.curve?.takeIf { profile.preset.kind == PresetKind.CUSTOM },
-                onEdit = { edited -> update { it.copy(custom = edited, preset = PresetRef(PresetKind.CUSTOM)) } },
+                range = range,
+                selected = selected,
+                onSelect = { selected = it },
+                onEdit = ::edit,
             )
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 listOf("20", "100", "1k", "10k", "20k").forEach { Sub(it) }
             }
+            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Sub("Scale", Modifier.padding(end = 4.dp))
+                RANGES.forEach { r -> Chip("±${r.toInt()} dB", range == r) { range = r } }
+            }
             Spacer(Modifier.height(10.dp))
             PresetChips(profile) { ref -> update { it.copy(preset = ref, eqEnabled = true) } }
-            Sub("Drag a point to shape your own curve.", Modifier.padding(top = 8.dp))
+            Sub("Drag a point to shape your own curve. Tap one to fine-tune it below.", Modifier.padding(top = 8.dp), maxLines = 2)
         }
 
         if (state.hearing.isValid) {
@@ -126,7 +171,17 @@ fun EqScreen(core: Core) {
 
         ToneCard(profile) { bass, treble -> update { it.copy(bass = bass, treble = treble) } }
 
-        FilterList(shown) { edited -> update { it.copy(custom = edited, preset = PresetRef(PresetKind.CUSTOM)) } }
+        FilterList(
+            curve = shown,
+            range = range,
+            selected = selected,
+            onSelect = { selected = it },
+            canUndo = history.isNotEmpty(),
+            onUndo = {
+                history.removeLastOrNull()?.let { prev -> lastPush = 0L; selected = -1; update { it.copy(custom = prev, preset = PresetRef(PresetKind.CUSTOM)) } }
+            },
+            onEdit = ::edit,
+        )
 
         ShareCard(h.name, core.effectiveCurve(profile)) { imported -> update { it.copy(custom = imported, preset = PresetRef(PresetKind.CUSTOM), eqEnabled = true) } }
 
@@ -143,89 +198,249 @@ fun EqScreen(core: Core) {
     }
 }
 
-/** Response graph with a handle per filter. Dragging moves its frequency (x) and gain (y). */
+/** Response graph with a handle per filter. Tap a handle to select it; drag to move its frequency (x) and gain (y). */
 @Composable
-private fun EditableGraph(curve: EqCurve, compare: EqCurve?, onEdit: (EqCurve) -> Unit) {
+private fun EditableGraph(curve: EqCurve, compare: EqCurve?, range: Float, selected: Int, onSelect: (Int) -> Unit, onEdit: (EqCurve) -> Unit) {
     val p = LocalPalette.current
     val current by rememberUpdatedState(curve)
+    val rangeNow by rememberUpdatedState(range)
+    val select by rememberUpdatedState(onSelect)
     var active by remember { mutableIntStateOf(-1) }
-    Box(Modifier.fillMaxWidth().height(180.dp)) {
-        CurveGraph(curve, Modifier.matchParentSize(), compare = compare, range = RANGE, grid = true)
+    Box(Modifier.fillMaxWidth().height(200.dp)) {
+        CurveGraph(curve, Modifier.matchParentSize(), compare = compare, range = range, grid = true)
         Canvas(
-            Modifier.matchParentSize().pointerInput(Unit) {
-                fun fx(f: Float) = (log10(f / 20.0) / 3.0 * size.width).toFloat()
-                fun gy(g: Float) = size.height / 2 - g.coerceIn(-RANGE, RANGE) / RANGE * (size.height / 2) * 0.9f
-                detectDragGestures(
-                    onDragStart = { o ->
-                        active = current.filters.indices.minByOrNull { i -> val f = current.filters[i]; hypot(fx(f.freq) - o.x, gy(f.gain) - o.y) }
-                            ?.takeIf { i -> val f = current.filters[i]; hypot(fx(f.freq) - o.x, gy(f.gain) - o.y) < 48.dp.toPx() } ?: -1
-                    },
-                    onDragEnd = { active = -1 },
-                    onDragCancel = { active = -1 },
-                ) { change, _ ->
-                    val i = active
-                    if (i < 0 || i >= current.filters.size) return@detectDragGestures
-                    change.consume()
-                    val x = change.position.x.coerceIn(0f, size.width.toFloat())
-                    val y = change.position.y.coerceIn(0f, size.height.toFloat())
-                    val freq = (20.0 * 1000.0.pow(x / size.width.toDouble())).toFloat()
-                    val gain = ((size.height / 2 - y) / (size.height / 2 * 0.9f) * RANGE).coerceIn(-RANGE, RANGE)
-                    val f = current.filters[i]
-                    val g = if (f.type == FilterType.PEAK || abs(gain) > 0.05f) gain else f.gain
-                    onEdit(current.copy(filters = current.filters.toMutableList().also { it[i] = f.copy(freq = freq, gain = (g * 10).toInt() / 10f).sanitized() }))
+            Modifier.matchParentSize()
+                .pointerInput(Unit) {
+                    fun fx(f: Float) = (log10(f / 20.0) / 3.0 * size.width).toFloat()
+                    fun gy(g: Float) = size.height / 2 - g.coerceIn(-rangeNow, rangeNow) / rangeNow * (size.height / 2) * 0.9f
+                    detectTapGestures { o ->
+                        val hit = current.filters.indices.minByOrNull { i -> val f = current.filters[i]; hypot(fx(f.freq) - o.x, gy(f.gain) - o.y) }
+                            ?.takeIf { i -> val f = current.filters[i]; hypot(fx(f.freq) - o.x, gy(f.gain) - o.y) < 32.dp.toPx() } ?: -1
+                        select(hit)
+                    }
                 }
-            },
+                .pointerInput(Unit) {
+                    fun fx(f: Float) = (log10(f / 20.0) / 3.0 * size.width).toFloat()
+                    fun gy(g: Float) = size.height / 2 - g.coerceIn(-rangeNow, rangeNow) / rangeNow * (size.height / 2) * 0.9f
+                    detectDragGestures(
+                        onDragStart = { o ->
+                            active = current.filters.indices.minByOrNull { i -> val f = current.filters[i]; hypot(fx(f.freq) - o.x, gy(f.gain) - o.y) }
+                                ?.takeIf { i -> val f = current.filters[i]; hypot(fx(f.freq) - o.x, gy(f.gain) - o.y) < 48.dp.toPx() } ?: -1
+                            if (active >= 0) select(active)
+                        },
+                        onDragEnd = { active = -1 },
+                        onDragCancel = { active = -1 },
+                    ) { change, _ ->
+                        val i = active
+                        if (i < 0 || i >= current.filters.size) return@detectDragGestures
+                        change.consume()
+                        val r = rangeNow
+                        val x = change.position.x.coerceIn(0f, size.width.toFloat())
+                        val y = change.position.y.coerceIn(0f, size.height.toFloat())
+                        val freq = (20.0 * 1000.0.pow(x / size.width.toDouble())).toFloat()
+                        val gain = ((size.height / 2 - y) / (size.height / 2 * 0.9f) * r).coerceIn(-r, r)
+                        val f = current.filters[i]
+                        val g = if (f.type == FilterType.PEAK || abs(gain) > 0.05f) gain else f.gain
+                        onEdit(current.copy(filters = current.filters.toMutableList().also { it[i] = f.copy(freq = freq.roundToInt().toFloat(), gain = EqEdit.round1(g)).sanitized() }))
+                    }
+                },
         ) {
             fun fx(f: Float) = (log10(f / 20.0) / 3.0 * size.width).toFloat()
-            fun gy(g: Float) = size.height / 2 - g.coerceIn(-RANGE, RANGE) / RANGE * (size.height / 2) * 0.9f
+            fun gy(g: Float) = size.height / 2 - g.coerceIn(-range, range) / range * (size.height / 2) * 0.9f
+            // The selected filter's own contribution, so its shape is visible inside the sum.
+            curve.filters.getOrNull(selected)?.takeIf { it.on }?.let { f ->
+                val path = Path()
+                for (k in 0..96) {
+                    val hz = 20.0 * 1000.0.pow(k / 96.0)
+                    val x = k / 96f * size.width
+                    val y = gy(f.responseDb(hz).toFloat())
+                    if (k == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+                drawPath(path, p.primary.copy(alpha = 0.45f), style = Stroke(1.5.dp.toPx()))
+            }
             curve.filters.forEachIndexed { i, f ->
                 val c = Offset(fx(f.freq), gy(f.gain))
-                drawCircle(p.surface, (if (i == active) 11 else 8).dp.toPx(), c)
-                drawCircle(p.primary, (if (i == active) 8 else 6).dp.toPx(), c)
+                val big = i == active || i == selected
+                drawCircle(p.surface, (if (big) 11 else 8).dp.toPx(), c)
+                drawCircle(if (f.on) p.primary else p.muted, (if (big) 8 else 6).dp.toPx(), c)
+                if (i == selected) drawCircle(p.primary, 14.dp.toPx(), c, style = Stroke(1.5.dp.toPx()))
             }
         }
     }
 }
 
 @Composable
-private fun FilterList(curve: EqCurve, onEdit: (EqCurve) -> Unit) {
+private fun FilterList(
+    curve: EqCurve, range: Float, selected: Int, onSelect: (Int) -> Unit,
+    canUndo: Boolean, onUndo: () -> Unit, onEdit: (EqCurve) -> Unit,
+) {
     val p = LocalPalette.current
-    var open by remember { mutableIntStateOf(-1) }
     Card(padding = 0.dp) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Title("Filters (${curve.filters.size})", Modifier.weight(1f))
+        Row(Modifier.padding(start = 16.dp, end = 12.dp, top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Title("Custom EQ · ${curve.filters.size} filters", Modifier.weight(1f))
             if (curve.filters.size < EqCurve.MAX_FILTERS) {
                 Box(Modifier.clip(RoundedCornerShape(10.dp)).background(p.soft).clickable {
-                    onEdit(curve.copy(filters = curve.filters + EqFilter(FilterType.PEAK, 1000f, 0f, 1f)))
-                    open = curve.filters.size
+                    val f = EqFilter(FilterType.PEAK, 1000f, 0f, 1f)
+                    onEdit(curve.copy(filters = curve.filters + f))
+                    onSelect(curve.filters.size)
                 }.padding(6.dp)) { Icon(R.drawable.ic_add, p.primary, 18.dp, "Add filter") }
+            }
+        }
+        Row(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            TextAction("Undo", canUndo, onUndo)
+            TextAction("Sort by frequency", curve.filters.size > 1) { onSelect(-1); onEdit(EqEdit.sortByFreq(curve)) }
+            TextAction("Clear", curve.filters.isNotEmpty() || curve.preamp != 0f) { onSelect(-1); onEdit(EqCurve.FLAT) }
+        }
+        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 10.dp)) {
+            FineControl(
+                label = "Preamp", text = "%.1f".format(Locale.ROOT, curve.preamp), unit = "dB",
+                fraction = (curve.preamp + EqFilter.MAX_GAIN) / EqFilter.MAX_GAIN, signed = true,
+                onStep = { d -> onEdit(curve.copy(preamp = EqEdit.stepPreamp(curve.preamp, d))) },
+                onTyped = { v -> onEdit(curve.copy(preamp = EqEdit.round1(v).coerceIn(-EqFilter.MAX_GAIN, 0f))) },
+                onSlide = { v -> onEdit(curve.copy(preamp = EqEdit.round1(v * EqFilter.MAX_GAIN - EqFilter.MAX_GAIN))) },
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Sub("Tunelace adds more headroom on its own when a boost needs it.", Modifier.weight(1f), maxLines = 2)
+                TextAction("Auto", true) { onEdit(curve.copy(preamp = EqEdit.autoPreamp(curve))) }
             }
         }
         curve.filters.forEachIndexed { i, f ->
             fun set(nf: EqFilter) = onEdit(curve.copy(filters = curve.filters.toMutableList().also { it[i] = nf.sanitized() }))
-            Column(Modifier.fillMaxWidth().background(if (open == i) p.bg else p.surface)) {
-                Row(Modifier.fillMaxWidth().clickable { open = if (open == i) -1 else i }.padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+            val open = selected == i
+            Column(Modifier.fillMaxWidth().background(if (open) p.bg else p.surface)) {
+                Row(
+                    Modifier.fillMaxWidth().clickable { onSelect(if (open) -1 else i) }.padding(horizontal = 16.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Tag(when (f.type) { FilterType.PEAK -> "PK"; FilterType.LOW_SHELF -> "LS"; FilterType.HIGH_SHELF -> "HS" })
                     Spacer(Modifier.width(10.dp))
-                    Text("${hz(f.freq)}  ·  ${fmt(f.gain)} dB  ·  Q ${"%.2f".format(Locale.ROOT, f.q)}", Modifier.weight(1f), fontSize = 13.sp, color = p.text)
+                    Text(
+                        "${hz(f.freq)}  ·  ${fmt(f.gain)} dB  ·  Q ${"%.2f".format(Locale.ROOT, f.q)}" + if (f.on) "" else "  ·  off",
+                        Modifier.weight(1f), fontSize = 13.sp, color = if (f.on) p.text else p.muted,
+                    )
                     Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable {
-                        onEdit(curve.copy(filters = curve.filters.filterIndexed { j, _ -> j != i })); open = -1
+                        onSelect(-1); onEdit(curve.copy(filters = curve.filters.filterIndexed { j, _ -> j != i }))
                     }.padding(4.dp)) { Icon(R.drawable.ic_trash, p.muted, 18.dp, "Remove filter") }
                 }
-                if (open == i) {
-                    Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 10.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (open) {
+                    Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp)) {
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Chip("Peak", f.type == FilterType.PEAK) { set(f.copy(type = FilterType.PEAK)) }
                             Chip("Low shelf", f.type == FilterType.LOW_SHELF) { set(f.copy(type = FilterType.LOW_SHELF)) }
                             Chip("High shelf", f.type == FilterType.HIGH_SHELF) { set(f.copy(type = FilterType.HIGH_SHELF)) }
                         }
-                        LabeledSlider("Frequency", hz(f.freq), (log10(f.freq / 20.0) / 3.0).toFloat()) { set(f.copy(freq = (20.0 * 1000.0.pow(it.toDouble())).toFloat())) }
-                        LabeledSlider("Gain", "${fmt(f.gain)} dB", (f.gain + 12f) / 24f) { set(f.copy(gain = ((it * 24f - 12f) * 10).toInt() / 10f)) }
-                        LabeledSlider("Q", "%.2f".format(Locale.ROOT, f.q), (log10(f.q / 0.1) / log10(120.0)).toFloat()) { set(f.copy(q = (0.1 * 120.0.pow(it.toDouble())).toFloat())) }
+                        FineControl(
+                            label = "Frequency", text = f.freq.roundToInt().toString(), unit = "Hz",
+                            fraction = (log10(f.freq / 20.0) / 3.0).toFloat(), allowKilo = true,
+                            onStep = { d -> set(f.copy(freq = EqEdit.stepFreq(f.freq, d))) },
+                            onTyped = { v -> set(f.copy(freq = v.roundToInt().toFloat())) },
+                            onSlide = { v -> set(f.copy(freq = (20.0 * 1000.0.pow(v.toDouble())).roundToInt().toFloat())) },
+                        )
+                        FineControl(
+                            label = "Gain", text = "%.1f".format(Locale.ROOT, f.gain), unit = "dB",
+                            fraction = (f.gain + range) / (2 * range), signed = true,
+                            onStep = { d -> set(f.copy(gain = EqEdit.stepGain(f.gain, d))) },
+                            onTyped = { v -> set(f.copy(gain = EqEdit.round1(v))) },
+                            onSlide = { v -> set(f.copy(gain = EqEdit.round1(v * 2 * range - range))) },
+                        )
+                        FineControl(
+                            label = "Q", text = "%.2f".format(Locale.ROOT, f.q), unit = "",
+                            fraction = (log10(f.q / EqFilter.MIN_Q.toDouble()) / log10(EqFilter.MAX_Q / EqFilter.MIN_Q.toDouble())).toFloat(),
+                            onStep = { d -> set(f.copy(q = EqEdit.stepQ(f.q, d))) },
+                            onTyped = { v -> set(f.copy(q = v)) },
+                            onSlide = { v -> set(f.copy(q = ((EqFilter.MIN_Q * (EqFilter.MAX_Q / EqFilter.MIN_Q).toDouble().pow(v.toDouble())) * 100).roundToInt() / 100f)) },
+                        )
+                        Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Sub(if (f.type == FilterType.PEAK) "About ${"%.2f".format(Locale.ROOT, EqEdit.octaves(f.q))} octaves wide" else "Shelf slope from Q", Modifier.weight(1f))
+                            Sub("On", Modifier.padding(end = 8.dp))
+                            Toggle(f.on, { on -> set(f.copy(on = on)) })
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TextAction(text: String, enabled: Boolean, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Text(
+        text,
+        Modifier.clip(RoundedCornerShape(10.dp)).clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 8.dp, vertical = 8.dp),
+        fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (enabled) p.primary else p.line, maxLines = 1,
+    )
+}
+
+/** A value with a slider for coarse moves, −/+ for the smallest step (hold to repeat) and a field to type it exactly. */
+@Composable
+private fun FineControl(
+    label: String, text: String, unit: String, fraction: Float,
+    onStep: (Int) -> Unit, onTyped: (Float) -> Unit, onSlide: (Float) -> Unit,
+    allowKilo: Boolean = false, signed: Boolean = false,
+) {
+    val p = LocalPalette.current
+    Column(Modifier.padding(top = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Sub(label, Modifier.weight(1f))
+            StepButton("−", "Decrease $label") { onStep(-1) }
+            NumberField(text, unit, label, allowKilo, signed, onTyped)
+            StepButton("+", "Increase $label") { onStep(1) }
+        }
+        Slider(
+            fraction.coerceIn(0f, 1f), onSlide, Modifier.fillMaxWidth().height(30.dp),
+            colors = SliderDefaults.colors(thumbColor = p.primary, activeTrackColor = p.primary, inactiveTrackColor = p.line),
+        )
+    }
+}
+
+@Composable
+private fun StepButton(sign: String, description: String, onStep: () -> Unit) {
+    val p = LocalPalette.current
+    val step by rememberUpdatedState(onStep)
+    val scope = rememberCoroutineScope()
+    Box(
+        Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(p.soft)
+            .semantics { contentDescription = description; role = Role.Button; onClick { step(); true } }
+            .pointerInput(Unit) {
+                detectTapGestures(onPress = {
+                    step()
+                    val repeat = scope.launch { delay(450); while (isActive) { step(); delay(70) } }
+                    tryAwaitRelease()
+                    repeat.cancel()
+                })
+            },
+        contentAlignment = Alignment.Center,
+    ) { Text(sign, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = p.primary) }
+}
+
+@Composable
+private fun NumberField(text: String, unit: String, label: String, allowKilo: Boolean, signed: Boolean, onTyped: (Float) -> Unit) {
+    val p = LocalPalette.current
+    var draft by remember(text) { mutableStateOf(text) }
+    var focused by remember { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
+    fun commit() {
+        EqEdit.parse(draft, allowKilo)?.let(onTyped)
+        draft = text
+    }
+    val shape = RoundedCornerShape(10.dp)
+    Row(
+        Modifier.padding(horizontal = 6.dp).width(96.dp).clip(shape).border(1.dp, if (focused) p.primary else p.line, shape)
+            .background(p.surface).padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BasicTextField(
+            draft, { if (it.length <= 10) draft = it },
+            Modifier.weight(1f).onFocusChanged { if (focused && !it.isFocused) commit(); focused = it.isFocused }.semantics { contentDescription = label },
+            singleLine = true,
+            textStyle = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = p.text, textAlign = TextAlign.End),
+            // The decimal keypad has no minus sign on many keyboards, so signed values use the full keyboard.
+            keyboardOptions = KeyboardOptions(keyboardType = if (signed) KeyboardType.Text else KeyboardType.Decimal, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { commit(); focus.clearFocus() }),
+            cursorBrush = SolidColor(p.primary),
+        )
+        if (unit.isNotEmpty()) Text(" $unit", fontSize = 12.sp, color = p.muted)
     }
 }
 

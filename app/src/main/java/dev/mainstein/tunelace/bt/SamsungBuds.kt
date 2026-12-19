@@ -79,23 +79,38 @@ class SamsungBuds(private val model: Model) : BrandProtocol {
         return emptyList<ByteArray>() to (if (changed) s else null)
     }
 
+    /**
+     * Reads where each earbud is from byte [at]. Newer models send a placement per earbud (high nibble left, low nibble
+     * right: 1 wearing, 2 out, 3 open case, 4 closed case); the first Galaxy Buds send one wear byte (16 left, 1 right).
+     */
+    private fun wear(s: BrandState, p: ByteArray, at: Int): BrandState {
+        if (p.size <= at) return s
+        val v = p[at].toInt() and 0xFF
+        return if (model.legacy) {
+            if (v !in setOf(0, 1, 16, 17)) s else s.copy(leftInEar = v and 0x10 != 0, rightInEar = v and 0x01 != 0)
+        } else {
+            fun side(n: Int) = when (n) { 1 -> true; 2, 3, 4 -> false; else -> null }
+            s.copy(leftInEar = side(v shr 4), rightInEar = side(v and 0x0F))
+        }
+    }
+
     private fun handle(id: Int, p: ByteArray, s: BrandState): BrandState? {
         fun u(i: Int) = p[i].toInt() and 0xFF
         fun pct(v: Int) = v.takeIf { it in 0..100 }
         return when (id) {
             STATUS_UPDATED -> when {
-                model.legacy && p.size >= 3 -> s.copy(left = pct(u(1)), right = pct(u(2)))
-                !model.legacy && p.size >= 7 -> s.copy(
+                model.legacy && p.size >= 3 -> wear(s.copy(left = pct(u(1)), right = pct(u(2))), p, 5)
+                !model.legacy && p.size >= 7 -> wear(s.copy(
                     left = pct(u(1)), right = pct(u(2)), case = pct(u(6)),
                     leftCharging = p.size > 7 && u(7) and 0x10 != 0,
                     rightCharging = p.size > 7 && u(7) and 0x04 != 0,
                     caseCharging = p.size > 7 && u(7) and 0x01 != 0,
-                )
+                ), p, 5)
                 else -> null
             }
             EXTENDED_STATUS_UPDATED -> when {
-                model.legacy && p.size >= 4 -> s.copy(left = pct(u(2)), right = pct(u(3)))
-                !model.legacy && p.size >= 8 -> s.copy(left = pct(u(2)), right = pct(u(3)), case = pct(u(7)))
+                model.legacy && p.size >= 4 -> wear(s.copy(left = pct(u(2)), right = pct(u(3))), p, 6)
+                !model.legacy && p.size >= 8 -> wear(s.copy(left = pct(u(2)), right = pct(u(3)), case = pct(u(7))), p, 6)
                 else -> null
             }
             NOISE_CONTROLS_UPDATE -> if (p.isNotEmpty()) when (u(0)) {

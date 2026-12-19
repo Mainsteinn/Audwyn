@@ -80,6 +80,8 @@ data class AppState(
     val lockScreenBattery: Boolean = false,
     /** Colours from the wallpaper (Android 12+) instead of the navy theme. */
     val dynamicColor: Boolean = false,
+    /** Pauses playback when the earbuds come out and resumes it when one goes back in (headsets that report it). */
+    val earPause: Boolean = false,
 )
 
 object BuiltinPresets {

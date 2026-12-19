@@ -27,7 +27,17 @@ data class BrandState(
     val extras: List<Extra> = emptyList(),
     /** Firmware version as the headset reports it. */
     val firmware: String? = null,
+    /** Whether each earbud is in an ear, for headsets that report it; null when unknown. */
+    val leftInEar: Boolean? = null,
+    val rightInEar: Boolean? = null,
 ) {
+    /** True when an earbud is known to be in an ear, false when all known ones are out, null when not reported. */
+    val inEar: Boolean? get() = when {
+        leftInEar == true || rightInEar == true -> true
+        leftInEar == null && rightInEar == null -> null
+        else -> false
+    }
+
     fun withExtra(id: String, value: Int?) = copy(extras = extras.map { if (it.id == id) it.copy(value = value) else it })
 }
 

@@ -13,16 +13,18 @@ enum class FilterType { PEAK, LOW_SHELF, HIGH_SHELF }
 
 /** One parametric filter. Values are clamped on creation so stored or imported data can't produce NaNs. */
 @Serializable
-data class EqFilter(val type: FilterType, val freq: Float, val gain: Float, val q: Float) {
+data class EqFilter(val type: FilterType, val freq: Float, val gain: Float, val q: Float, val on: Boolean = true) {
     fun sanitized() = EqFilter(
         type,
-        freq.coerceIn(MIN_FREQ, MAX_FREQ),
-        gain.coerceIn(-MAX_GAIN, MAX_GAIN),
-        q.coerceIn(0.1f, 12f),
+        if (freq.isNaN()) 1000f else freq.coerceIn(MIN_FREQ, MAX_FREQ),
+        if (gain.isNaN()) 0f else gain.coerceIn(-MAX_GAIN, MAX_GAIN),
+        if (q.isNaN()) 1f else q.coerceIn(MIN_Q, MAX_Q),
+        on,
     )
 
     /** Gain in dB of this filter at [f] Hz (RBJ audio EQ cookbook, evaluated at [SAMPLE_RATE]). */
     fun responseDb(f: Double): Double {
+        if (!on) return 0.0
         val a = 10.0.pow(gain / 40.0)
         val w0 = 2 * PI * freq / SAMPLE_RATE
         val alpha = sin(w0) / (2 * q)
@@ -57,6 +59,8 @@ data class EqFilter(val type: FilterType, val freq: Float, val gain: Float, val 
         const val MIN_FREQ = 20f
         const val MAX_FREQ = 20000f
         const val MAX_GAIN = 24f
+        const val MIN_Q = 0.1f
+        const val MAX_Q = 12f
     }
 }
 
@@ -66,7 +70,7 @@ data class EqCurve(
     val preamp: Float = 0f,
     val filters: List<EqFilter> = emptyList(),
 ) {
-    fun sanitized() = EqCurve(preamp.coerceIn(-EqFilter.MAX_GAIN, EqFilter.MAX_GAIN), filters.take(MAX_FILTERS).map { it.sanitized() })
+    fun sanitized() = EqCurve((if (preamp.isNaN()) 0f else preamp).coerceIn(-EqFilter.MAX_GAIN, EqFilter.MAX_GAIN), filters.take(MAX_FILTERS).map { it.sanitized() })
 
     fun responseDb(f: Double): Double = filters.sumOf { it.responseDb(f) }
 

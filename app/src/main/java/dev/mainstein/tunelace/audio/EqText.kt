@@ -15,7 +15,7 @@ object EqText {
         append("Preamp: ").append(num(curve.preamp)).append(" dB\n")
         curve.filters.forEachIndexed { i, f ->
             val type = when (f.type) { FilterType.PEAK -> "PK"; FilterType.LOW_SHELF -> "LSC"; FilterType.HIGH_SHELF -> "HSC" }
-            append("Filter ").append(i + 1).append(": ON ").append(type)
+            append("Filter ").append(i + 1).append(if (f.on) ": ON " else ": OFF ").append(type)
                 .append(" Fc ").append(f.freq.toInt()).append(" Hz Gain ").append(num(f.gain)).append(" dB Q ")
                 .append(String.format(Locale.ROOT, "%.2f", f.q)).append('\n')
         }
@@ -42,7 +42,7 @@ object EqText {
                 continue
             }
             val m = FILTER.find(line) ?: continue
-            if (!m.groupValues[1].equals("ON", ignoreCase = true)) continue
+            val on = m.groupValues[1].equals("ON", ignoreCase = true)
             val type = when (m.groupValues[2].uppercase()) {
                 "PK", "PEQ" -> FilterType.PEAK
                 "LSC", "LS", "LSQ" -> FilterType.LOW_SHELF
@@ -53,7 +53,7 @@ object EqText {
             val gain = m.groupValues[4].toFloatOrNull() ?: continue
             val q = m.groupValues[5].takeIf { it.isNotEmpty() }?.toFloatOrNull() ?: if (type == FilterType.PEAK) 1f else 0.71f
             if (!fc.isFinite() || !gain.isFinite() || !q.isFinite() || q <= 0f) continue
-            filters += EqFilter(type, fc, gain, q).sanitized()
+            filters += EqFilter(type, fc, gain, q, on).sanitized()
             if (filters.size == EqCurve.MAX_FILTERS) break
         }
         if (filters.isEmpty()) return null

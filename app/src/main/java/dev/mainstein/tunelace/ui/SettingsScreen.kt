@@ -43,6 +43,11 @@ import dev.mainstein.tunelace.data.DeviceProfile
 import dev.mainstein.tunelace.data.PresetKind
 import dev.mainstein.tunelace.data.PresetRef
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.rememberCoroutineScope
+import dev.mainstein.tunelace.data.Backup
 import kotlinx.coroutines.withContext
 
 private class AppInfo(val pkg: String, val label: String)
@@ -124,6 +129,12 @@ fun SettingsScreen(core: Core) {
             }
         }
 
+        Card(padding = 0.dp) {
+            ListRow("Pause when taken out", "Pause music when both earbuds come out, and play again when one goes back in. Works with headsets that report it, such as Galaxy Buds.") {
+                Toggle(state.earPause, { on -> core.store.update { it.copy(earPause = on) } })
+            }
+        }
+
         if (android.os.Build.VERSION.SDK_INT >= 31) {
             Card(padding = 0.dp) {
                 ListRow("Wallpaper colours", "Use the colours of your wallpaper instead of the navy theme") {
@@ -183,6 +194,8 @@ fun SettingsScreen(core: Core) {
                 }
             }
         }
+
+        BackupCard(core)
 
         Card {
             Title("About")
@@ -261,5 +274,45 @@ private fun PickerDialog(title: String, onDismiss: () -> Unit, content: @Composa
             Spacer(Modifier.height(8.dp))
             content()
         }
+    }
+}
+
+/** Save all settings to a file of the user's choosing, or restore them from one. */
+@Composable
+private fun BackupCard(core: Core) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var message by remember { mutableStateOf<String?>(null) }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val text = Backup.export(core.store.state.value)
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching { context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.encodeToByteArray()) } != null }.getOrDefault(false)
+            }
+            message = if (ok) "Settings saved." else "Couldn't save the file."
+        }
+    }
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val restored = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        val buf = ByteArray(Backup.MAX_BYTES + 1)
+                        var n = 0
+                        while (n < buf.size) { val r = input.read(buf, n, buf.size - n); if (r < 0) break; n += r }
+                        if (n > Backup.MAX_BYTES) null else Backup.restore(buf.decodeToString(0, n))
+                    }
+                }.getOrNull()
+            }
+            if (restored != null) core.store.update { restored }
+            message = if (restored != null) "Settings restored for ${restored.devices.size} headsets." else "That file isn't a Tunelace settings backup."
+        }
+    }
+    Card(padding = 0.dp) {
+        ListRow("Back up settings", "Save EQ curves, profiles and preferences to a file", onClick = { save.launch("tunelace-settings.json") })
+        HorizontalDivider(color = LocalPalette.current.line)
+        ListRow("Restore settings", message ?: "Load a backup file. This replaces your current settings.", onClick = { open.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) })
     }
 }
