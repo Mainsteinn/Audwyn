@@ -42,7 +42,15 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import dev.mainstein.tunelace.Core
 import dev.mainstein.tunelace.R
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.platform.LocalContext
 import dev.mainstein.tunelace.audio.EqCurve
+import dev.mainstein.tunelace.audio.EqText
+import dev.mainstein.tunelace.audio.Tone
 import dev.mainstein.tunelace.audio.EqFilter
 import dev.mainstein.tunelace.audio.FilterType
 import dev.mainstein.tunelace.data.AutoEqEntry
@@ -116,7 +124,11 @@ fun EqScreen(core: Core) {
             }
         }
 
+        ToneCard(profile) { bass, treble -> update { it.copy(bass = bass, treble = treble) } }
+
         FilterList(shown) { edited -> update { it.copy(custom = edited, preset = PresetRef(PresetKind.CUSTOM)) } }
+
+        ShareCard(h.name, core.effectiveCurve(profile)) { imported -> update { it.copy(custom = imported, preset = PresetRef(PresetKind.CUSTOM), eqEnabled = true) } }
 
         if (model != null && profile.preset.kind == PresetKind.CUSTOM) {
             SecondaryButton("Reset custom curve to ${model.name}", Modifier.fillMaxWidth()) { update { it.copy(custom = model.curve) } }
@@ -214,6 +226,70 @@ private fun FilterList(curve: EqCurve, onEdit: (EqCurve) -> Unit) {
                 }
             }
         }
+    }
+}
+
+private val TONES = listOf("Neutral" to (0f to 0f), "Warm" to (3f to -2f), "Bright" to (0f to 3f), "Less bass" to (-4f to 0f), "More bass" to (4f to 0f))
+
+@Composable
+private fun ToneCard(profile: DeviceProfile, onChange: (Float, Float) -> Unit) {
+    Card {
+        Title("Bass and treble")
+        Sub("Added on top of the preset above.")
+        Spacer(Modifier.height(6.dp))
+        fun frac(v: Float) = (v + Tone.RANGE) / (2 * Tone.RANGE)
+        fun value(f: Float) = (Math.round((f * 2 * Tone.RANGE - Tone.RANGE) * 2) / 2f).coerceIn(-Tone.RANGE, Tone.RANGE)
+        LabeledSlider("Bass", "${fmt(profile.bass)} dB", frac(profile.bass)) { onChange(value(it), profile.treble) }
+        LabeledSlider("Treble", "${fmt(profile.treble)} dB", frac(profile.treble)) { onChange(profile.bass, value(it)) }
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            TONES.forEach { (name, v) -> Chip(name, profile.bass == v.first && profile.treble == v.second) { onChange(v.first, v.second) } }
+        }
+    }
+}
+
+@Composable
+private fun ShareCard(name: String, curve: EqCurve, onImport: (EqCurve) -> Unit) {
+    val context = LocalContext.current
+    var message by remember { mutableStateOf<String?>(null) }
+    fun import(text: String?) {
+        val c = text?.let { EqText.parse(it) }
+        message = if (c == null) "No parametric EQ found. Use an Equalizer APO / AutoEq ParametricEQ text." else "Imported ${c.filters.size} filters as your custom curve."
+        if (c != null) onImport(c)
+    }
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val text = runCatching {
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                val buf = ByteArray(EqText.MAX_CHARS + 1)
+                var n = 0
+                while (n < buf.size) { val r = input.read(buf, n, buf.size - n); if (r < 0) break; n += r }
+                if (n > EqText.MAX_CHARS) null else buf.decodeToString(0, n)
+            }
+        }.getOrNull()
+        import(text)
+    }
+    fun share(subject: String, text: String) {
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, subject).putExtra(Intent.EXTRA_TEXT, text)
+        runCatching { context.startActivity(Intent.createChooser(send, "Export EQ")) }
+    }
+    Card {
+        Title("Import and export")
+        Sub("Parametric EQ text works with Equalizer APO, Wavelet, Poweramp and others. GraphicEQ suits Wavelet's graphic import.", maxLines = 3)
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SecondaryButton("Parametric") { share("$name EQ (parametric)", EqText.toParametric(curve)) }
+            SecondaryButton("GraphicEQ") { share("$name EQ (GraphicEQ)", EqText.toGraphic(curve)) }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PrimaryButton("Import file") { runCatching { open.launch(arrayOf("text/*", "application/octet-stream")) } }
+            SecondaryButton("Paste") {
+                val clip = context.getSystemService(android.content.ClipboardManager::class.java)?.primaryClip
+                import(clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()?.take(EqText.MAX_CHARS + 1))
+            }
+        }
+        message?.let { Sub(it, Modifier.padding(top = 8.dp), maxLines = 2) }
     }
 }
 

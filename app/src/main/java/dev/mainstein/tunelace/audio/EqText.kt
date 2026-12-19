@@ -1,0 +1,87 @@
+package dev.mainstein.tunelace.audio
+
+import java.util.Locale
+import kotlin.math.pow
+
+/**
+ * Text formats other EQ apps use. Export: Equalizer APO / AutoEq "ParametricEQ" (also read by Peace, Poweramp,
+ * Wavelet's parametric import and many others) and AutoEq "GraphicEQ" (Wavelet, Equalizer APO's graphic EQ).
+ * Import: the parametric format. Input is untrusted text, so its size, line count and every value are bounded.
+ */
+object EqText {
+    const val MAX_CHARS = 64 * 1024
+
+    fun toParametric(curve: EqCurve): String = buildString {
+        append("Preamp: ").append(num(curve.preamp)).append(" dB\n")
+        curve.filters.forEachIndexed { i, f ->
+            val type = when (f.type) { FilterType.PEAK -> "PK"; FilterType.LOW_SHELF -> "LSC"; FilterType.HIGH_SHELF -> "HSC" }
+            append("Filter ").append(i + 1).append(": ON ").append(type)
+                .append(" Fc ").append(f.freq.toInt()).append(" Hz Gain ").append(num(f.gain)).append(" dB Q ")
+                .append(String.format(Locale.ROOT, "%.2f", f.q)).append('\n')
+        }
+    }
+
+    /** The curve (with its preamp) sampled at 127 log-spaced points, like AutoEq's GraphicEQ.txt. */
+    fun toGraphic(curve: EqCurve): String {
+        val n = 127
+        return "GraphicEQ: " + (0 until n).joinToString("; ") { i ->
+            val f = 20.0 * 1000.0.pow(i / (n - 1.0))
+            "${f.toInt()} ${num((curve.responseDb(f) + curve.preamp).toFloat())}"
+        }
+    }
+
+    /** Reads a parametric EQ; null when the text has no usable filter. Filters beyond the app's limit are dropped. */
+    fun parse(text: String): EqCurve? {
+        if (text.length > MAX_CHARS) return null
+        var preamp = 0f
+        val filters = ArrayList<EqFilter>()
+        for (raw in text.lineSequence().take(500)) {
+            val line = raw.trim()
+            if (line.startsWith("Preamp:", ignoreCase = true)) {
+                NUMBER.find(line.substringAfter(':'))?.value?.toFloatOrNull()?.let { if (it.isFinite()) preamp = it }
+                continue
+            }
+            val m = FILTER.find(line) ?: continue
+            if (!m.groupValues[1].equals("ON", ignoreCase = true)) continue
+            val type = when (m.groupValues[2].uppercase()) {
+                "PK", "PEQ" -> FilterType.PEAK
+                "LSC", "LS", "LSQ" -> FilterType.LOW_SHELF
+                "HSC", "HS", "HSQ" -> FilterType.HIGH_SHELF
+                else -> continue
+            }
+            val fc = m.groupValues[3].toFloatOrNull() ?: continue
+            val gain = m.groupValues[4].toFloatOrNull() ?: continue
+            val q = m.groupValues[5].takeIf { it.isNotEmpty() }?.toFloatOrNull() ?: if (type == FilterType.PEAK) 1f else 0.71f
+            if (!fc.isFinite() || !gain.isFinite() || !q.isFinite() || q <= 0f) continue
+            filters += EqFilter(type, fc, gain, q).sanitized()
+            if (filters.size == EqCurve.MAX_FILTERS) break
+        }
+        if (filters.isEmpty()) return null
+        return EqCurve(preamp, filters).sanitized()
+    }
+
+    private val NUMBER = Regex("[-+]?\\d+(?:\\.\\d+)?")
+    private val FILTER = Regex(
+        "^Filter\\s*\\d*\\s*:\\s*(ON|OFF)\\s+([A-Z]+)\\s+Fc\\s+([-+]?\\d+(?:\\.\\d+)?)\\s*Hz\\s+Gain\\s+([-+]?\\d+(?:\\.\\d+)?)\\s*dB(?:\\s+Q\\s+(\\d+(?:\\.\\d+)?))?",
+        RegexOption.IGNORE_CASE,
+    )
+
+    private fun num(v: Float) = String.format(Locale.ROOT, "%.1f", v)
+}
+
+/** Quick bass and treble on top of any preset: a low shelf at 105 Hz and a high shelf at 8 kHz. */
+object Tone {
+    const val RANGE = 6f
+
+    fun apply(curve: EqCurve, bass: Float, treble: Float): EqCurve {
+        val b = bass.coerceIn(-RANGE, RANGE)
+        val t = treble.coerceIn(-RANGE, RANGE)
+        if (b == 0f && t == 0f) return curve
+        val extra = listOfNotNull(
+            EqFilter(FilterType.LOW_SHELF, 105f, b, 0.71f).takeIf { b != 0f },
+            EqFilter(FilterType.HIGH_SHELF, 8000f, t, 0.71f).takeIf { t != 0f },
+        )
+        // Extra boost lowers the preamp to keep headroom.
+        return EqCurve(curve.preamp - maxOf(b, t, 0f), curve.filters + extra)
+    }
+}

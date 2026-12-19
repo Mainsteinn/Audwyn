@@ -139,7 +139,7 @@ fun ListRow(title: String, subtitle: String? = null, onClick: (() -> Unit)? = nu
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = LocalPalette.current.text)
-            if (subtitle != null) Sub(subtitle, maxLines = 2)
+            if (subtitle != null) Sub(subtitle, maxLines = 4)
         }
         Spacer(Modifier.width(8.dp))
         trailing()

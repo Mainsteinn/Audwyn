@@ -259,7 +259,7 @@ private fun NoiseCard(core: Core, h: Headset) {
 @Composable
 private fun EqCard(core: Core, address: String, profile: DeviceProfile, onOpen: (Tab) -> Unit) {
     val p = LocalPalette.current
-    val curve = core.curveOf(profile.preset, profile)
+    val curve = core.effectiveCurve(profile)
     Card(onClick = { onOpen(Tab.EQ) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {

@@ -96,13 +96,17 @@ class Core private constructor(val context: Context) {
         PresetKind.CUSTOM -> p.custom
     }
 
+    /** The curve a device actually plays: its preset plus the quick bass and treble. */
+    fun effectiveCurve(p: DeviceProfile, ref: PresetRef = p.preset): EqCurve =
+        dev.mainstein.tunelace.audio.Tone.apply(curveOf(ref, p), p.bass, p.treble)
+
     /** The EQ for a session owned by [pkg] (null for the global mix) on the connected headset. */
     fun resolve(pkg: String?): EqOutput {
         val state = store.state.value
         val (_, p) = profile(state) ?: return EqOutput.OFF
         if (!p.eqEnabled) return EqOutput.OFF
         val ref = (if (state.perAppEq && pkg != null) p.appPresets[pkg] else null) ?: p.preset
-        val curve = curveOf(ref, p)
+        val curve = dev.mainstein.tunelace.audio.Tone.apply(curveOf(ref, p), p.bass, p.treble)
         val hearing = state.hearing.takeIf { p.hearingCorrection && it.isValid }
         val left = Bands.gains(curve, hearing?.correction(hearing.left))
         val right = Bands.gains(curve, hearing?.correction(hearing.right))
