@@ -116,6 +116,28 @@ fun SettingsScreen(core: Core) {
             }
         }
 
+        if (h != null) {
+            val details = buildString {
+                append(h.name).append('\n')
+                append("Control: ").append(h.brand?.protocol ?: h.link ?: "none").append('\n')
+                h.codec?.let { append("Codec: ").append(it.label).append('\n') }
+                append("Services:")
+                h.services.forEach { append('\n').append(it) }
+            }
+            Card {
+                Title("Headset details")
+                Spacer(Modifier.height(6.dp))
+                Sub("If noise control or the case battery is missing for your model, copy these details and send them in, so support can be added.", maxLines = 4)
+                Spacer(Modifier.height(10.dp))
+                Text(details, fontSize = 12.sp, color = p.muted, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                Spacer(Modifier.height(10.dp))
+                SecondaryButton("Copy details") {
+                    context.getSystemService(android.content.ClipboardManager::class.java)
+                        ?.setPrimaryClip(android.content.ClipData.newPlainText("Headset details", details))
+                }
+            }
+        }
+
         Card {
             Title("About")
             Spacer(Modifier.height(6.dp))

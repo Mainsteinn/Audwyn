@@ -10,7 +10,8 @@ import java.util.UUID
  * don't touch (ambient level, voice focus, adaptive settings) keep their values.
  */
 class SonyMdr(private val v2: Boolean) : BrandProtocol {
-    override val uuid: UUID = if (v2) V2_UUID else V1_UUID
+    override val name = if (v2) "Sony (v2)" else "Sony"
+    override val uuids: List<UUID> = listOf(if (v2) V2_UUID else V1_UUID)
     override val initialState = BrandState()
 
     private val buf = FrameBuffer()

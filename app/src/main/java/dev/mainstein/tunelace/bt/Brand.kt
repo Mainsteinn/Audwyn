@@ -15,6 +15,10 @@ data class BrandState(
     val caseCharging: Boolean = false,
     val noise: NoiseMode? = null,
     val noiseModes: List<NoiseMode> = emptyList(),
+    /** False when the headset reports its noise mode but doesn't let other apps change it. */
+    val noiseSettable: Boolean = true,
+    /** Name of the protocol that answered, for the headset details screen. */
+    val protocol: String? = null,
 )
 
 /**
@@ -22,7 +26,10 @@ data class BrandState(
  * unit tested; [RfcommLink] owns the socket. All methods are called from the link's single I/O thread.
  */
 interface BrandProtocol {
-    val uuid: UUID
+    /** Shown in the headset details, e.g. "Qualcomm GAIA". */
+    val name: String
+    /** RFCOMM services to try, in order. */
+    val uuids: List<UUID>
     val initialState: BrandState
 
     /** Frames to send right after the socket connects. */
@@ -60,15 +67,19 @@ internal class FrameBuffer(private val cap: Int = 4096) {
 }
 
 object Brands {
-    /** Picks a protocol from the device's advertised service UUIDs and its name. */
-    fun detect(name: String, uuids: Collection<UUID>): BrandProtocol? {
+    /**
+     * The protocols worth trying for a headset, most specific first. Vendor protocols are picked by the service
+     * UUIDs the headset advertises or by its name; the chip-family and Google Fast Pair protocols are generic and
+     * cover many brands. [RfcommLink] tries each in turn and keeps the first one that answers.
+     */
+    fun candidates(name: String, uuids: Collection<UUID>): List<() -> BrandProtocol> = buildList {
         val n = name.lowercase()
-        if (SonyMdr.V2_UUID in uuids) return SonyMdr(v2 = true)
-        if (SonyMdr.V1_UUID in uuids) return SonyMdr(v2 = false)
-        if (n.contains("buds")) {
-            val model = SamsungBuds.modelFor(name) ?: return null
-            if (model.uuid in uuids || uuids.isEmpty()) return SamsungBuds(model)
+        if (SonyMdr.V2_UUID in uuids) add { SonyMdr(v2 = true) }
+        if (SonyMdr.V1_UUID in uuids) add { SonyMdr(v2 = false) }
+        if (n.contains("buds")) SamsungBuds.modelFor(name)?.let { model ->
+            if (model.uuid in uuids || uuids.isEmpty()) add { SamsungBuds(model) }
         }
-        return null
+        if (QualcommGaia.UUID_GAIA in uuids || QualcommGaia.likelyByName(n)) add { QualcommGaia() }
+        if (FastPairStream.UUID_STREAM in uuids) add { FastPairStream() }
     }
 }

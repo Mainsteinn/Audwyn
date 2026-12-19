@@ -1,4 +1,6 @@
-Fixes the crash at launch.
+Battery and noise control for many more headphones.
 
-- The widget's background scheduler lost its database setup in release builds, so the app closed before it could open. It now starts normally.
-- Widget library updated to Glance 1.2.0 with current WorkManager.
+- Qualcomm GAIA: earbud and case battery plus Off / Transparency / ANC on headphones built on Qualcomm chips (Moondrop Space Travel 2, EarFun, Sennheiser and many others).
+- Google Fast Pair: earbud and case battery, and the current noise mode, on any Fast Pair certified headset.
+- Tunelace tries each known protocol in turn and keeps the one that answers.
+- Settings › Headset details shows what a headset offers, so missing models can be added.

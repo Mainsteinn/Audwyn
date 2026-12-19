@@ -181,9 +181,14 @@ private fun NoiseCard(core: Core, h: Headset) {
     Card {
         Title("Noise control")
         Spacer(Modifier.height(12.dp))
+        val b = h.brand
         if (modes.isEmpty()) {
             Sub(
-                if (h.brand != null) "Waiting for the headset…" else "Not available for this model yet. Equalizer, battery and codec still work.",
+                when {
+                    b != null -> "This headset doesn't offer noise control to apps."
+                    h.link?.startsWith("Trying") == true -> "Connecting to the headset's controls…"
+                    else -> "Not available for this model yet. Equalizer, battery and codec still work. Settings › Headset details shows what it offers."
+                },
                 maxLines = 3,
             )
         } else {
@@ -192,7 +197,12 @@ private fun NoiseCard(core: Core, h: Headset) {
                 Segment("Transparency", R.drawable.ic_transparency, NoiseMode.TRANSPARENCY),
                 Segment("ANC", R.drawable.ic_anc, NoiseMode.ANC),
             ).filter { it.key in modes }
-            Segmented(all, h.brand?.noise) { core.monitor.setNoise(it as NoiseMode) }
+            val settable = b?.noiseSettable != false
+            Segmented(all, b?.noise, enabled = settable) { core.monitor.setNoise(it as NoiseMode) }
+            if (!settable) {
+                Spacer(Modifier.height(8.dp))
+                Sub("Shown from the headset. Switch it with a touch on the earbuds.", maxLines = 2)
+            }
         }
     }
 }

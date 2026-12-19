@@ -27,6 +27,10 @@ data class Headset(
     val battery: Int? = null,
     val codec: CodecInfo? = null,
     val brand: BrandState? = null,
+    /** RFCOMM services the headset advertises, shown in the headset details to help add new models. */
+    val services: List<String> = emptyList(),
+    /** What the control link is doing: the protocol in use, or why there is none. */
+    val link: String? = null,
 )
 
 /**
@@ -135,11 +139,18 @@ class HeadsetMonitor(private val context: Context) {
         if (linkAddress != device.address) {
             closeLink()
             val uuids = runCatching { device.uuids?.map { it.uuid } }.getOrNull().orEmpty()
-            val probe = Brands.detect(name, uuids) ?: return
+            val candidates = Brands.candidates(name, uuids)
             linkAddress = device.address
-            link = RfcommLink(device, { Brands.detect(name, uuids) ?: probe }) { state ->
-                main.post { _headset.update { h -> if (h != null && h.address == device.address) h.copy(brand = state) else h } }
-            }.also { it.start() }
+            _headset.update { h -> h?.copy(services = uuids.map { it.toString() }) }
+            if (candidates.isEmpty()) {
+                _headset.update { h -> h?.copy(link = "No control protocol known for this model") }
+                return
+            }
+            link = RfcommLink(
+                device, candidates,
+                onStatus = { status -> main.post { _headset.update { h -> if (h != null && h.address == device.address) h.copy(link = status) else h } } },
+                onState = { state -> main.post { _headset.update { h -> if (h != null && h.address == device.address) h.copy(brand = state) else h } } },
+            ).also { it.start() }
         }
     }
 

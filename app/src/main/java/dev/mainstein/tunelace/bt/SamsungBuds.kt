@@ -12,7 +12,8 @@ class SamsungBuds(private val model: Model) : BrandProtocol {
 
     data class Model(val legacy: Boolean, val uuid: UUID, val noise: Noise)
 
-    override val uuid: UUID get() = model.uuid
+    override val name = "Galaxy Buds"
+    override val uuids: List<UUID> get() = listOf(model.uuid)
     override val initialState = BrandState(
         noiseModes = when (model.noise) {
             Noise.CONTROLS -> listOf(NoiseMode.OFF, NoiseMode.TRANSPARENCY, NoiseMode.ANC)

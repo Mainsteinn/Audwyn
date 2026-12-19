@@ -42,8 +42,8 @@ class ProtocolTest {
         assertEquals(SamsungBuds.SPP_STANDARD, SamsungBuds.modelFor("Galaxy Buds Pro")!!.uuid)
         assertEquals(listOf(NoiseMode.OFF, NoiseMode.ANC), SamsungBuds(SamsungBuds.modelFor("Galaxy Buds Live")!!).initialState.noiseModes)
         assertNull(SamsungBuds.modelFor("WH-1000XM4"))
-        assertTrue(Brands.detect("Galaxy Buds FE", listOf(SamsungBuds.SPP_NEW)) is SamsungBuds)
-        assertNull(Brands.detect("Galaxy Buds Pro", listOf(SamsungBuds.SPP_NEW)))
+        assertTrue(Brands.candidates("Galaxy Buds FE", listOf(SamsungBuds.SPP_NEW)).first()() is SamsungBuds)
+        assertTrue(Brands.candidates("Galaxy Buds Pro", listOf(SamsungBuds.SPP_NEW)).isEmpty())
     }
 
     @Test fun sonyEscapingRoundTrips() {
