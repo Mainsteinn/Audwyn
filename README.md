@@ -75,4 +75,6 @@ Tunelace has no internet permission at all. The preset database ships inside the
 
 GPL-3.0-or-later. AutoEq presets are MIT licensed.
 
+Tunelace is an independent project and is not affiliated with, endorsed by or sponsored by any headphone maker. Product and brand names are used only to say which devices work with the app and belong to their owners. Headset control protocols were implemented from public interoperability documentation; no vendor code or firmware is included.
+
 © 2026 Mainstein
