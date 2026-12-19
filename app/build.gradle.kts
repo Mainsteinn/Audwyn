@@ -18,8 +18,8 @@ android {
         minSdk = 28
         targetSdk = 36
         // versionCode = major * 10000 + minor * 100 + patch; CI checks that the two agree.
-        versionCode = 10002
-        versionName = "1.0.2"
+        versionCode = 10003
+        versionName = "1.0.3"
     }
 
     signingConfigs {
@@ -65,7 +65,9 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
-    implementation("androidx.glance:glance-appwidget:1.1.1")
+    implementation("androidx.glance:glance-appwidget:1.2.0")
+    // Glance pulls an old WorkManager (Room 2.2) whose shrinker rules lose the database constructor; pin current ones.
+    implementation("androidx.work:work-runtime:2.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
 

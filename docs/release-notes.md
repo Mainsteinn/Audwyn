@@ -1,4 +1,4 @@
-Crash report screen.
+Fixes the crash at launch.
 
-- If Tunelace can't start, it now opens a simple report screen instead of closing, so the error can be copied and fixed.
-- More start-up paths fail safely.
+- The widget's background scheduler lost its database setup in release builds, so the app closed before it could open. It now starts normally.
+- Widget library updated to Glance 1.2.0 with current WorkManager.

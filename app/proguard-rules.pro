@@ -14,3 +14,6 @@
     public static int d(...);
     public static int i(...);
 }
+
+# WorkManager (used by the widget) creates its Room database by reflection.
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
