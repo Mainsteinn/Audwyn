@@ -78,13 +78,15 @@ class TunelaceWidget : GlanceAppWidget() {
                             contentAlignment = Alignment.Center,
                         ) {
                             Box(
-                                GlanceModifier.fillMaxSize().cornerRadius(12.dp).background(if (on) Navy else Soft)
-                                    .clickable(actionRunCallback<SetNoise>(actionParametersOf(ModeKey to m.name))),
+                                GlanceModifier.fillMaxSize().cornerRadius(12.dp).background(if (on) Navy else Soft).let {
+                                    // Headsets that only report their mode get a display, not buttons that do nothing.
+                                    if (b.noiseSettable) it.clickable(actionRunCallback<SetNoise>(actionParametersOf(ModeKey to m.name))) else it
+                                },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    when (m) { NoiseMode.OFF -> "Off"; NoiseMode.TRANSPARENCY -> "Ambient"; NoiseMode.ANC -> "ANC" },
-                                    style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = ColorProvider(if (on) Surface else Navy)),
+                                    when (m) { NoiseMode.OFF -> "Off"; NoiseMode.TRANSPARENCY -> "Transparency"; NoiseMode.ANC -> "ANC" },
+                                    style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = ColorProvider(if (on) Surface else Navy)),
                                 )
                             }
                         }

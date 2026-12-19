@@ -143,12 +143,12 @@ fun SettingsScreen(core: Core) {
             Spacer(Modifier.height(6.dp))
             Sub("Tunelace ${BuildConfig.VERSION_NAME} · GPL-3.0-or-later", maxLines = 2)
             Sub("Presets: AutoEq by Jaakko Pasanen (MIT), from measurements by oratory1990, crinacle, Rtings and others.", maxLines = 3)
-            Sub("Headset protocols documented by Galaxy Buds Client and SonyHeadphonesClient.", maxLines = 3)
+            Sub("Headset protocols implemented from public documentation by Galaxy Buds Client, SonyHeadphonesClient, Gadgetbridge, OpenFreebuds and MiuixMoondrop. Not affiliated with any headphone maker; brand names belong to their owners.", maxLines = 6)
             Sub("Works offline. No internet permission, no tracking.", maxLines = 2)
             Spacer(Modifier.height(10.dp))
             Text(
                 "Source code", Modifier.clip(RoundedCornerShape(8.dp)).clickable {
-                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Mainsteinn/tunelace"))) }
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Mainsteinn/Tunelace"))) }
                 }.padding(vertical = 4.dp),
                 color = p.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
             )

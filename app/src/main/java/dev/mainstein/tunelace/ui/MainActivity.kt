@@ -33,7 +33,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -100,6 +106,12 @@ fun App(core: Core, askPermissions: () -> Unit, initial: Tab = Tab.DEVICE) {
                 Tab.SETTINGS -> SettingsScreen(core)
             }
         }
+        // Content fades out under the menu instead of showing hard edges through it.
+        Box(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().height(84.dp)
+                .background(Brush.verticalGradient(listOf(p.bg.copy(alpha = 0f), p.bg.copy(alpha = 0.92f), p.bg)))
+        )
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()).background(p.bg))
         FloatingNav(tab, Modifier.align(Alignment.BottomCenter)) { tab = it }
     }
 }
@@ -109,14 +121,15 @@ private fun FloatingNav(selected: Tab, modifier: Modifier, onSelect: (Tab) -> Un
     val p = LocalPalette.current
     Row(
         modifier.navigationBarsPadding().padding(bottom = 14.dp)
-            .shadow(14.dp, RoundedCornerShape(30.dp), ambientColor = p.primary, spotColor = p.primary)
-            .clip(RoundedCornerShape(30.dp)).background(p.surface).padding(6.dp),
+            .clip(RoundedCornerShape(30.dp)).background(p.surface)
+            .border(1.dp, p.line, RoundedCornerShape(30.dp)).padding(6.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Tab.entries.forEach { t ->
             val on = t == selected
+            val bg by animateColorAsState(if (on) p.primary else p.surface, tween(180), label = "nav")
             Row(
-                Modifier.height(42.dp).clip(RoundedCornerShape(22.dp)).background(if (on) p.primary else p.surface)
+                Modifier.animateContentSize(tween(180)).height(42.dp).clip(RoundedCornerShape(22.dp)).background(bg)
                     .clickable(role = Role.Tab) { onSelect(t) }
                     .semantics { contentDescription = t.label }
                     .padding(horizontal = if (on) 16.dp else 13.dp),

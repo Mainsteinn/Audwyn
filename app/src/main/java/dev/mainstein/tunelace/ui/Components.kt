@@ -185,7 +185,8 @@ fun CurveGraph(curve: EqCurve, modifier: Modifier = Modifier, compare: EqCurve? 
         }
         if (compare != null) drawPath(path(compare), p.accent, style = Stroke(2.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f, 10f))))
         val main = path(curve)
-        val fill = Path().apply { addPath(main); lineTo(w, h); lineTo(0f, h); close() }
+        // Shade between the curve and 0 dB, so a flat curve draws only its line.
+        val fill = Path().apply { addPath(main); lineTo(w, h / 2); lineTo(0f, h / 2); close() }
         drawPath(fill, p.accent.copy(alpha = 0.13f))
         drawPath(main, p.primary, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
     }

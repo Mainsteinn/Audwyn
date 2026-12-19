@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,7 +48,9 @@ import dev.mainstein.tunelace.data.PresetRef
 @Composable
 fun Screen(content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 14.dp).padding(bottom = 110.dp),
+        // The status bar stays clear of scrolled content; the bottom space leaves room for the floating menu.
+        Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())
+            .padding(horizontal = 14.dp).navigationBarsPadding().padding(bottom = 92.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) { content() }
 }
@@ -185,7 +188,7 @@ private fun NoiseCard(core: Core, h: Headset) {
         if (modes.isEmpty()) {
             Sub(
                 when {
-                    b != null -> "This headset doesn't offer noise control to apps."
+                    b != null -> "The headset hasn't reported noise control. If it has ANC, use its buttons or the maker's app."
                     h.link?.startsWith("Trying") == true -> "Connecting to the headset's controls…"
                     else -> "Not available for this model yet. Equalizer, battery and codec still work. Settings › Headset details shows what it offers."
                 },

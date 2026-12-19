@@ -26,7 +26,7 @@ class RfcommLink(
 ) {
     private val lock = Any()
     @Volatile private var closed = false
-    private var socket: BluetoothSocket? = null
+    @Volatile private var socket: BluetoothSocket? = null
     private var out: OutputStream? = null
     private var protocol: BrandProtocol? = null
     private var state = BrandState()
@@ -45,7 +45,8 @@ class RfcommLink(
     fun setNoise(mode: NoiseMode) {
         synchronized(lock) {
             val p = protocol ?: return
-            if (out == null || !state.noiseSettable) return
+            // Only modes the headset reported, and only when it lets apps switch them.
+            if (out == null || !state.noiseSettable || mode !in state.noiseModes) return
             val frames = runCatching { p.setNoise(mode, state) }.getOrDefault(emptyList())
             if (frames.isNotEmpty()) {
                 write(frames)

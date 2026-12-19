@@ -37,7 +37,7 @@ class NoiseTileService : TileService() {
     override fun onClick() {
         val core = Core.get(this)
         val b = core.monitor.headset.value?.brand ?: return
-        if (b.noiseModes.isEmpty()) return
+        if (b.noiseModes.isEmpty() || !b.noiseSettable) return
         val i = b.noiseModes.indexOf(b.noise)
         core.monitor.setNoise(b.noiseModes[(i + 1) % b.noiseModes.size])
         render()
@@ -50,7 +50,7 @@ class NoiseTileService : TileService() {
         tile.label = getString(R.string.tile_noise)
         if (android.os.Build.VERSION.SDK_INT >= 29) tile.subtitle = when (mode) { NoiseMode.ANC -> "ANC"; NoiseMode.TRANSPARENCY -> getString(R.string.transparency); NoiseMode.OFF -> getString(R.string.off); null -> "" }
         tile.icon = Icon.createWithResource(this, when (mode) { NoiseMode.TRANSPARENCY -> R.drawable.ic_transparency; NoiseMode.OFF -> R.drawable.ic_noise_off; else -> R.drawable.ic_anc })
-        tile.state = when { b == null || b.noiseModes.isEmpty() -> Tile.STATE_UNAVAILABLE; mode == NoiseMode.ANC || mode == NoiseMode.TRANSPARENCY -> Tile.STATE_ACTIVE; else -> Tile.STATE_INACTIVE }
+        tile.state = when { b == null || b.noiseModes.isEmpty() || !b.noiseSettable -> Tile.STATE_UNAVAILABLE; mode == NoiseMode.ANC || mode == NoiseMode.TRANSPARENCY -> Tile.STATE_ACTIVE; else -> Tile.STATE_INACTIVE }
         tile.updateTile()
     }
 }
