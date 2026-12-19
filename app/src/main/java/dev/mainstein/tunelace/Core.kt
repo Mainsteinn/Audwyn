@@ -42,6 +42,24 @@ class Core private constructor(val context: Context) {
     private val _db = MutableStateFlow<AutoEqDb?>(null)
     val db: StateFlow<AutoEqDb?> = _db.asStateFlow()
 
+    private val appNoise = dev.mainstein.tunelace.audio.AppNoise(
+        apply = { monitor.setNoise(it) },
+        current = { monitor.headset.value?.brand?.noise },
+    )
+
+    /** A player opened or closed an audio session: attach the EQ and run the app's noise rule. Main thread. */
+    fun onSession(session: Int, pkg: String?, opened: Boolean) {
+        if (opened) {
+            engine.open(session, pkg)
+            val state = store.state.value
+            val mode = if (state.perAppEq && pkg != null) profile(state)?.second?.appNoise?.get(pkg) else null
+            appNoise.opened(session, mode)
+        } else {
+            engine.close(session)
+            appNoise.closed(session)
+        }
+    }
+
     /** Called whenever what the widget or tiles show may have changed. */
     var onSurfacesChanged: (() -> Unit)? = null
 
@@ -59,6 +77,9 @@ class Core private constructor(val context: Context) {
                 .distinctUntilChanged()
                 .debounce(400)
                 .collect { runCatching { onSurfacesChanged?.invoke() } }
+        }
+        scope.launch {
+            monitor.headset.map { it?.address }.distinctUntilChanged().collect { appNoise.reset() }
         }
         scope.launch {
             monitor.headset.collect { h ->

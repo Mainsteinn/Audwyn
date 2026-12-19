@@ -25,6 +25,8 @@ data class DeviceProfile(
     val hearingCorrection: Boolean = false,
     /** Package name to preset, used when per-app EQ is on. */
     val appPresets: Map<String, PresetRef> = emptyMap(),
+    /** Package name to the noise mode to use while that app plays, when per-app EQ is on. */
+    val appNoise: Map<String, dev.mainstein.tunelace.bt.NoiseMode> = emptyMap(),
     /** Quick tone on top of every preset, in dB (see Tone). */
     val bass: Float = 0f,
     val treble: Float = 0f,

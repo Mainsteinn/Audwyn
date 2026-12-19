@@ -35,6 +35,7 @@ class QualcommGaia(private val ble: Boolean = false) : BrandProtocol {
 
     override fun hello(): List<ByteArray> = wire(listOf(
         frame(F_BATTERY, C_BATTERY_SUPPORTED),
+        frame(F_CORE, C_APP_VERSION),
         frame(F_CORE, C_REGISTER, F_BATTERY),
         frame(F_CORE, C_REGISTER, F_CURATION),
         frame(F_CORE, C_REGISTER, F_ANC_V2),
@@ -115,6 +116,7 @@ class QualcommGaia(private val ble: Boolean = false) : BrandProtocol {
 
     private fun handle(feature: Int, type: Int, cmd: Int, p: ByteArray, s: BrandState, out: MutableList<ByteArray>): BrandState {
         when (feature) {
+            F_CORE -> if (cmd == C_APP_VERSION && type == T_RESPONSE) return s.copy(firmware = firmwareText(p) ?: s.firmware)
             F_BATTERY -> when {
                 cmd == C_BATTERY_SUPPORTED && type == T_RESPONSE -> {
                     batteries = p.filter { it in 0..3 }.toByteArray()
@@ -215,6 +217,7 @@ class QualcommGaia(private val ble: Boolean = false) : BrandProtocol {
         const val F_ANC_V2 = 32
 
         const val C_REGISTER = 7
+        const val C_APP_VERSION = 5
         const val C_GET_MODE = 3
         const val C_SET_MODE = 4
         const val C_V1_GET_STATE = 1

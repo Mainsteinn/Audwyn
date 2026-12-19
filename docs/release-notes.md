@@ -1,7 +1,6 @@
-Headset controls, wallpaper colours and tablet layout.
+Per-app noise control, microphone test, firmware and spatial audio.
 
-- New Headset controls card for models that offer more settings:
-  - Galaxy Buds: ring the earbuds to find them, the earbuds' own EQ presets, and touch lock (Buds, Buds+ and Buds Live).
-  - Qualcomm based earbuds with ANC v2 (several Moondrop and others): choose standard, adaptive or wind noise cancelling.
-- Wallpaper colours: an option on Android 12 and later to use Material You colours instead of the navy theme.
-- Tablets, foldables and landscape: cards keep a readable width and stay centred.
+- Per app: besides a preset, each app can switch the noise mode (Off, Transparency or ANC) while it plays; the previous mode comes back when it stops.
+- Microphone test on the Hearing tab: records five seconds through the headset microphone and plays them back. Nothing is saved; the microphone permission is asked only when you start it.
+- Firmware version in Settings › Headset details, for Qualcomm based, JBL and Fast Pair headsets.
+- Spatial audio card on Android 13 and later: shows whether Android's spatial audio and head tracking are on for the headset, with a shortcut to its Bluetooth settings.

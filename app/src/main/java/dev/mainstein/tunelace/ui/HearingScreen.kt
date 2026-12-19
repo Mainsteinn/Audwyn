@@ -1,5 +1,11 @@
 package dev.mainstein.tunelace.ui
 
+import dev.mainstein.tunelace.audio.MicTest
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -85,6 +91,47 @@ fun HearingScreen(core: Core) {
             )
             Spacer(Modifier.height(12.dp))
             PrimaryButton("Start", Modifier.fillMaxWidth()) { testing = true }
+        }
+        MicTestCard(headset != null)
+    }
+}
+
+@Composable
+private fun MicTestCard(connected: Boolean) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val p = LocalPalette.current
+    val test = remember { dev.mainstein.tunelace.audio.MicTest(context) }
+    val step by test.step.collectAsState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { job?.cancel() } }
+    fun start() { job?.cancel(); job = scope.launch { test.run() } }
+    val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) start()
+    }
+    Card {
+        Title("Microphone test")
+        Spacer(Modifier.height(4.dp))
+        when (val s = step) {
+            MicTest.Step.Idle -> Sub("Records five seconds through the headset's microphone and plays them back, so you hear what callers hear. Nothing is saved.", maxLines = 4)
+            MicTest.Step.Connecting -> Sub("Switching to the headset microphone…")
+            is MicTest.Step.Recording -> {
+                Sub("Speak now · ${s.left} s")
+                Spacer(Modifier.height(8.dp))
+                Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(p.line)) {
+                    Box(Modifier.fillMaxWidth(s.level.coerceIn(0.02f, 1f)).height(8.dp).clip(RoundedCornerShape(4.dp)).background(p.primary))
+                }
+            }
+            MicTest.Step.Playing -> Sub("Playing back…")
+            is MicTest.Step.Done -> Sub(if (s.peakDb < -40) "Very quiet. Check that the headset microphone isn't muted or covered." else "Done. Loudest point ${s.peakDb} dBFS.", maxLines = 2)
+            is MicTest.Step.Failed -> Sub(s.why, maxLines = 3)
+        }
+        Spacer(Modifier.height(12.dp))
+        val busy = step is MicTest.Step.Connecting || step is MicTest.Step.Recording || step is MicTest.Step.Playing
+        if (busy) SecondaryButton("Stop", Modifier.fillMaxWidth()) { job?.cancel() }
+        else PrimaryButton(if (step is MicTest.Step.Done) "Test again" else "Start", Modifier.fillMaxWidth(), enabled = connected) {
+            if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) start()
+            else ask.launch(android.Manifest.permission.RECORD_AUDIO)
         }
     }
 }

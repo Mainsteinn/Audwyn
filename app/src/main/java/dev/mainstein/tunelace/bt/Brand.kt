@@ -25,6 +25,8 @@ data class BrandState(
     /** Name of the protocol that answered, for the headset details screen. */
     val protocol: String? = null,
     val extras: List<Extra> = emptyList(),
+    /** Firmware version as the headset reports it. */
+    val firmware: String? = null,
 ) {
     fun withExtra(id: String, value: Int?) = copy(extras = extras.map { if (it.id == id) it.copy(value = value) else it })
 }
@@ -61,6 +63,10 @@ interface BrandProtocol {
     /** Called about once a second, for protocols that retry or poll. */
     fun tick(now: Long): List<ByteArray> = emptyList()
 }
+
+/** Firmware strings come from the headset: keep printable ASCII only, short. */
+internal fun firmwareText(b: ByteArray): String? =
+    b.takeWhile { it != 0.toByte() }.filter { it in 0x20..0x7E }.take(32).map { it.toInt().toChar() }.joinToString("").trim().ifEmpty { null }
 
 /** Collects stream bytes up to a hard cap, so a misbehaving device can't make us buffer without limit. */
 internal class FrameBuffer(private val cap: Int = 4096) {

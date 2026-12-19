@@ -44,6 +44,7 @@ class FastPairStream : BrandProtocol {
             left = level(d[0]), right = level(d[1]), case = level(d[2]),
             leftCharging = charging(d[0]), rightCharging = charging(d[1]), caseCharging = charging(d[2]),
         )
+        group == G_DEVICE_INFO && code == C_FIRMWARE -> s.copy(firmware = firmwareText(d) ?: s.firmware)
         group == G_HEARABLE && code == C_NOTIFY_ANC && d.size >= 4 -> {
             val supported = d[1].toInt() and 0xFF
             val modes = buildList {
@@ -71,6 +72,7 @@ class FastPairStream : BrandProtocol {
 
         const val G_DEVICE_INFO = 0x03
         const val C_BATTERY = 0x03
+        const val C_FIRMWARE = 0x09
         const val G_HEARABLE = 0x08
         const val C_GET_ANC = 0x11
         const val C_NOTIFY_ANC = 0x13

@@ -1,5 +1,7 @@
 package dev.mainstein.tunelace.ui
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -72,18 +74,20 @@ fun SettingsScreen(core: Core) {
         Header("Tunelace", "Settings")
 
         Card(padding = 0.dp) {
-            ListRow("EQ per app", "Different presets for music, podcasts and video on the connected headset") {
+            ListRow("Per app", "Different presets and noise control for music, podcasts and video on the connected headset") {
                 Toggle(state.perAppEq, { on -> core.store.update { it.copy(perAppEq = on) } })
             }
             if (state.perAppEq) {
                 if (h == null || profile == null) {
                     Sub("Connect a headset to set app presets.", Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 } else {
-                    profile.appPresets.forEach { (pkg, ref) ->
+                    (profile.appPresets.keys + profile.appNoise.keys).forEach { pkg ->
+                        val ref = profile.appPresets[pkg]
                         HorizontalDivider(color = p.line)
-                        ListRow(label(pkg), presetLabel(ref, profile), onClick = { presetFor = pkg }) {
+                        val noise = profile.appNoise[pkg]?.let { " · " + noiseLabel(it) } ?: ""
+                        ListRow(label(pkg), (ref?.let { presetLabel(it, profile) } ?: "Headset preset") + noise, onClick = { presetFor = pkg }) {
                             Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable {
-                                core.store.updateDevice(h.address) { it.copy(appPresets = it.appPresets - pkg) }
+                                core.store.updateDevice(h.address) { it.copy(appPresets = it.appPresets - pkg, appNoise = it.appNoise - pkg) }
                             }.padding(4.dp)) { Icon(R.drawable.ic_trash, p.muted, 18.dp, "Remove") }
                         }
                     }
@@ -148,6 +152,7 @@ fun SettingsScreen(core: Core) {
             val details = buildString {
                 append(h.name).append('\n')
                 append("Control: ").append(h.brand?.protocol ?: h.link ?: "none").append('\n')
+                h.brand?.firmware?.let { append("Firmware: ").append(it).append('\n') }
                 h.codec?.let { append("Codec: ").append(it.label).append('\n') }
                 append("Services:")
                 h.services.forEach { append('\n').append(it) }
@@ -216,7 +221,18 @@ fun SettingsScreen(core: Core) {
             BuiltinPresets.all.keys.forEach { add(PresetRef(PresetKind.BUILTIN, it)) }
             add(PresetRef(PresetKind.CUSTOM))
         }
-        PickerDialog("Preset for ${label(pkg)}", onDismiss = { presetFor = null }) {
+        PickerDialog("Settings for ${label(pkg)}", onDismiss = { presetFor = null }) {
+            Sub("Noise control while it plays")
+            Spacer(Modifier.height(6.dp))
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                val current = profile.appNoise[pkg]
+                Chip("Keep", current == null) { core.store.updateDevice(h.address) { it.copy(appNoise = it.appNoise - pkg) } }
+                dev.mainstein.tunelace.bt.NoiseMode.entries.forEach { m ->
+                    Chip(noiseLabel(m), current == m) { core.store.updateDevice(h.address) { it.copy(appNoise = it.appNoise + (pkg to m)) } }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Sub("Preset")
             refs.forEach { r ->
                 Text(
                     presetLabel(r, profile), Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
@@ -228,6 +244,12 @@ fun SettingsScreen(core: Core) {
             }
         }
     }
+}
+
+private fun noiseLabel(m: dev.mainstein.tunelace.bt.NoiseMode) = when (m) {
+    dev.mainstein.tunelace.bt.NoiseMode.OFF -> "Off"
+    dev.mainstein.tunelace.bt.NoiseMode.TRANSPARENCY -> "Transparency"
+    dev.mainstein.tunelace.bt.NoiseMode.ANC -> "ANC"
 }
 
 @Composable

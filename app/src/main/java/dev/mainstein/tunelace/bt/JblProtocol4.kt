@@ -20,7 +20,7 @@ class JblProtocol4 : BrandProtocol {
 
     override fun hello(): List<ByteArray> = listOf(
         set(T_HOST_TYPE, 0x01),
-        get(T_BATTERY_LEFT, T_BATTERY_RIGHT, T_ANC, T_AMBIENT, T_TALK_THRU),
+        get(T_BATTERY_LEFT, T_BATTERY_RIGHT, T_ANC, T_AMBIENT, T_TALK_THRU, T_FIRMWARE),
     )
 
     override fun tick(now: Long): List<ByteArray> {
@@ -59,6 +59,7 @@ class JblProtocol4 : BrandProtocol {
         if (size < 2 || u16(data, 8) != 0) return emptyList<ByteArray>() to state.copy(protocol = name)
 
         val values = HashMap<Int, Int>()
+        var firmware: String? = null
         var i = 10
         val end = 8 + size
         while (i + 4 <= end) {
@@ -66,10 +67,12 @@ class JblProtocol4 : BrandProtocol {
             val l = u16(data, i + 2)
             if (i + 4 + l > end) break
             if (l >= 1) values[tag] = data[i + 4].toInt() and 0xFF
+            // Three bytes; shown as dotted numbers since the app's own formatting isn't known.
+            if (tag == T_FIRMWARE && l == 3) firmware = (0 until 3).joinToString(".") { (data[i + 4 + it].toInt() and 0xFF).toString() }
             i += 4 + l
         }
 
-        var s = state.copy(protocol = name)
+        var s = state.copy(protocol = name, firmware = firmware ?: state.firmware)
         val left = values[T_BATTERY_LEFT]
         val right = values[T_BATTERY_RIGHT]
         if (left != null && right != null) {
@@ -121,6 +124,7 @@ class JblProtocol4 : BrandProtocol {
         const val T_AMBIENT = 0x0019
         const val T_TALK_THRU = 0x001A
         const val T_HOST_TYPE = 0x002F
+        const val T_FIRMWARE = 0x000C
         private const val ON = 0xFF
         private const val OFF = 0x7F
 

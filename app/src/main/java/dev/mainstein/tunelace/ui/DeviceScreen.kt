@@ -132,6 +132,7 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit) 
         BatteryCard(core, h)
         NoiseCard(core, h)
         h.brand?.extras?.takeIf { it.isNotEmpty() }?.let { ControlsCard(core, it) }
+        if (android.os.Build.VERSION.SDK_INT >= 33) SpatialCard(h.address)
         EqCard(core, h.address, profile, onOpen)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Card(Modifier.weight(1f), padding = 14.dp, onClick = { onOpen(Tab.EQ) }) {
@@ -259,6 +260,43 @@ private fun NoiseCard(core: Core, h: Headset) {
                 Sub("Shown from the headset. Switch it with a touch on the earbuds.", maxLines = 2)
             }
         }
+    }
+}
+
+/**
+ * Android's own spatial audio (13 and later) for the connected headset. Apps can only read it; the switch lives in the
+ * system's Bluetooth settings for the device, so this links there.
+ */
+@androidx.annotation.RequiresApi(33)
+@Composable
+private fun SpatialCard(address: String) {
+    val context = LocalContext.current
+    val sp = remember { context.getSystemService(android.media.AudioManager::class.java)?.spatializer } ?: return
+    if (sp.immersiveAudioLevel == android.media.Spatializer.SPATIALIZER_IMMERSIVE_LEVEL_NONE) return
+    var tick by remember { mutableStateOf(0) }
+    androidx.compose.runtime.DisposableEffect(sp) {
+        val l = object : android.media.Spatializer.OnSpatializerStateChangedListener {
+            override fun onSpatializerEnabledChanged(s: android.media.Spatializer, enabled: Boolean) { tick++ }
+            override fun onSpatializerAvailableChanged(s: android.media.Spatializer, available: Boolean) { tick++ }
+        }
+        runCatching { sp.addOnSpatializerStateChangedListener(context.mainExecutor, l) }
+        onDispose { runCatching { sp.removeOnSpatializerStateChangedListener(l) } }
+    }
+    val t = tick + address.length // re-read when either changes
+    val available = remember(t) { runCatching { sp.isAvailable }.getOrDefault(false) }
+    val enabled = remember(t) { runCatching { sp.isEnabled }.getOrDefault(false) }
+    val tracker = remember(t) { runCatching { sp.isHeadTrackerAvailable }.getOrDefault(false) }
+    Card(padding = 0.dp) {
+        ListRow(
+            "Spatial audio",
+            when {
+                !available -> "Not offered for this headset by your phone"
+                enabled && tracker -> "On, with head tracking available. Change it in the headset's Bluetooth settings."
+                enabled -> "On. Change it in the headset's Bluetooth settings."
+                else -> "Off. Turn it on in the headset's Bluetooth settings."
+            },
+            onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
+        ) { Icon(R.drawable.ic_chevron, LocalPalette.current.muted, 18.dp) }
     }
 }
 

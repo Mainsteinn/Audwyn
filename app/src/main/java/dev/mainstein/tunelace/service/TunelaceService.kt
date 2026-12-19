@@ -42,8 +42,8 @@ class TunelaceService : Service() {
             if (session <= 0) return
             val pkg = intent.getStringExtra(AudioEffect.EXTRA_PACKAGE_NAME)?.takeIf { it.length in 1..255 && PKG.matches(it) }
             when (intent.action) {
-                AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION -> core.engine.open(session, pkg)
-                AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION -> core.engine.close(session)
+                AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION -> core.onSession(session, pkg, true)
+                AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION -> core.onSession(session, pkg, false)
             }
         }
     }
