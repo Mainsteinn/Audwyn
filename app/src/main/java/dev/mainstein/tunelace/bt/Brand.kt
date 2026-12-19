@@ -76,9 +76,26 @@ object Brands {
         val n = name.lowercase()
         if (SonyMdr.V2_UUID in uuids) add { SonyMdr(v2 = true) }
         if (SonyMdr.V1_UUID in uuids) add { SonyMdr(v2 = false) }
-        if (n.contains("buds")) SamsungBuds.modelFor(name)?.let { model ->
+        // Many brands call their earbuds "Buds", so the Samsung protocol needs the Galaxy name or Samsung's own service.
+        if (n.contains("galaxy") || SamsungBuds.SPP_NEW in uuids) SamsungBuds.modelFor(name)?.let { model ->
             if (model.uuid in uuids || uuids.isEmpty()) add { SamsungBuds(model) }
         }
+        if (XiaomiBuds.UUID_CTRL in uuids || n.contains("redmi buds") || n.contains("xiaomi buds")) add { XiaomiBuds() }
+        if (NothingEar.UUID_NOTHING in uuids || NothingEar.matches(n)) {
+            val counter = NothingEar.usesCounter(n)
+            add { NothingEar(counter) }
+        }
+        if (uuids.any(SoundcoreBuds::isControlService) || SoundcoreBuds.matches(n)) add { SoundcoreBuds.forName(n, uuids) }
+        if (OppoBuds.UUID_VENDOR in uuids || OppoBuds.matches(n)) add { OppoBuds() }
+        if (HuaweiBuds.matches(n)) add { HuaweiBuds() }
+        if (SennheiserGaia.UUID_SENNHEISER in uuids || SennheiserGaia.matches(n)) add { SennheiserGaia() }
+        if (BoseBmap.matches(n)) add { BoseBmap() }
+        if (JabraHeadset.matches(n)) add { JabraHeadset() }
+        if (BaseusBuds.matches(n)) add { BaseusBuds() }
+        if (OneMoreSonoFlow.matches(n)) add { OneMoreSonoFlow() }
+        if (UgreenHiTune.matches(n)) add { UgreenHiTune() }
+        if (n.contains("soundpeats")) add { LegacyGaia.soundpeats() }
+        if (n.contains("earfun")) add { LegacyGaia.earfun() }
         if (QualcommGaia.UUID_GAIA in uuids || QualcommGaia.likelyByName(n)) add { QualcommGaia() }
         if (FastPairStream.UUID_STREAM in uuids) add { FastPairStream() }
     }

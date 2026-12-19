@@ -146,7 +146,6 @@ class QualcommGaia : BrandProtocol {
 
     companion object {
         val UUID_GAIA: UUID = UUID.fromString("00001107-d102-11e1-9b23-00025b00a5a5")
-        val UUID_SPP: UUID = UUID.fromString("00001101-0000-1000-8000-00805f9b34fb")
 
         private const val SOF = 0xFF
         private const val VERSION = 0x04

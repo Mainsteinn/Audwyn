@@ -1,6 +1,6 @@
-Battery and noise control for many more headphones.
+Earbud and case battery plus noise control for most headphone brands.
 
-- Qualcomm GAIA: earbud and case battery plus Off / Transparency / ANC on headphones built on Qualcomm chips (Moondrop Space Travel 2, EarFun, Sennheiser and many others).
-- Google Fast Pair: earbud and case battery, and the current noise mode, on any Fast Pair certified headset.
-- Tunelace tries each known protocol in turn and keeps the one that answers.
-- Settings › Headset details shows what a headset offers, so missing models can be added.
+- New brand protocols: Xiaomi / Redmi, Nothing / CMF, Soundcore, OPPO / OnePlus / realme, Huawei / Honor, Sennheiser, Bose, Jabra, EarFun, Soundpeats, Ugreen, Baseus and 1MORE.
+- Case battery is shown wherever the headset reports it.
+- Off / Transparency / ANC works on every model that lets apps change it; modes a headset lacks are left out.
+- Brands that name their earbuds "Buds" are no longer mistaken for Samsung.
