@@ -28,6 +28,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -37,8 +38,18 @@ class Core private constructor(val context: Context) {
     val store = Store.get(context)
     val monitor = HeadsetMonitor(context)
     val engine = EqEngine()
+    val wired = dev.mainstein.tunelace.audio.WiredWatch(context)
+    val volume = dev.mainstein.tunelace.audio.VolumeWatch(context)
     val batteryHistory = dev.mainstein.tunelace.data.BatteryHistory.get(context)
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, e -> Log.w("Core", "Background task failed", e) })
+
+    /** What the EQ plays for: the connected Bluetooth headset, else wired headphones, else nothing. */
+    val target: StateFlow<dev.mainstein.tunelace.audio.Target?> = combine(monitor.headset, wired.current) { h, w ->
+        h?.let { dev.mainstein.tunelace.audio.Target(it.address, it.name, false) } ?: w
+    }.stateIn(
+        scope, kotlinx.coroutines.flow.SharingStarted.Eagerly,
+        monitor.headset.value?.let { dev.mainstein.tunelace.audio.Target(it.address, it.name, false) } ?: wired.current.value,
+    )
 
     private val _db = MutableStateFlow<AutoEqDb?>(null)
     val db: StateFlow<AutoEqDb?> = _db.asStateFlow()
@@ -76,11 +87,10 @@ class Core private constructor(val context: Context) {
         scope.launch { _db.value = withContext(Dispatchers.IO) { runCatching { AutoEqDb.get(context) }.onFailure { Log.w("Core", "Preset database unreadable", it) }.getOrNull() } }
         scope.launch {
             // Battery and noise updates arrive every few seconds; only the settings, the headset and the presets change the EQ.
-            combine(store.state, monitor.headset.map { it?.address }.distinctUntilChanged(), db) { s, a, d -> Triple(s, a, d) }
+            combine(store.state, target, db) { s, t, d -> Triple(s, t, d) }
                 .distinctUntilChanged()
-                .collect { (s, a, d) ->
-                    val h = monitor.headset.value
-                    if (h != null && h.address == a && d != null && s.devices[a] == null) adopt(h, d)
+                .collect { (s, t, d) ->
+                    if (t != null && d != null && s.devices[t.key] == null) adopt(t, d)
                     engine.refresh()
                 }
         }
@@ -89,6 +99,12 @@ class Core private constructor(val context: Context) {
                 .distinctUntilChanged()
                 .debounce(400)
                 .collect { runCatching { onSurfacesChanged?.invoke() } }
+        }
+        scope.launch {
+            // Dynamic loudness follows the volume; Loudness rounds its steps, so only real changes rebuild the EQ.
+            volume.level.map { dev.mainstein.tunelace.audio.Loudness.gains(it) }.distinctUntilChanged().collect {
+                if (profile()?.second?.loudness == true) engine.refresh()
+            }
         }
         scope.launch {
             monitor.headset.map { it?.address }.distinctUntilChanged().collect { appNoise.reset() }
@@ -106,13 +122,13 @@ class Core private constructor(val context: Context) {
     }
 
     /** First connection of a headset: find its AutoEq model by name and start from that preset. */
-    private suspend fun adopt(h: Headset, db: AutoEqDb) {
-        // Matching scans every preset: off the main thread.
-        val match = withContext(Dispatchers.Default) { runCatching { db.match(h.name) }.getOrNull() }
-        if (store.state.value.devices[h.address] != null) return
-        store.updateDevice(h.address) {
+    private suspend fun adopt(t: dev.mainstein.tunelace.audio.Target, db: AutoEqDb) {
+        // Matching scans every preset: off the main thread. A plain jack has no name to match.
+        val match = if (t.key == "wired:jack") null else withContext(Dispatchers.Default) { runCatching { db.match(t.name) }.getOrNull() }
+        if (store.state.value.devices[t.key] != null) return
+        store.updateDevice(t.key) {
             DeviceProfile(
-                name = h.name,
+                name = t.name,
                 model = match?.name,
                 preset = if (match != null) PresetRef(PresetKind.AUTOEQ, match.name) else PresetRef(),
                 custom = match?.curve ?: EqCurve.FLAT,
@@ -121,8 +137,8 @@ class Core private constructor(val context: Context) {
     }
 
     fun profile(state: AppState = store.state.value): Pair<String, DeviceProfile>? {
-        val h = monitor.headset.value ?: return null
-        return h.address to (state.devices[h.address] ?: DeviceProfile(name = h.name))
+        val t = target.value ?: return null
+        return t.key to (state.devices[t.key] ?: DeviceProfile(name = t.name))
     }
 
     fun curveOf(ref: PresetRef, p: DeviceProfile): EqCurve = when (ref.kind) {
@@ -144,7 +160,8 @@ class Core private constructor(val context: Context) {
         if (!p.eqEnabled || bypass) return EqOutput.OFF
         val ref = (if (state.perAppEq && pkg != null) p.appPresets[pkg] else null) ?: p.preset
         val base = curveOf(ref, p)
-        val curve = dev.mainstein.tunelace.audio.Tone.apply(base, p.bass, p.treble)
+        val toned = dev.mainstein.tunelace.audio.Tone.apply(base, p.bass, p.treble)
+        val curve = if (p.loudness) dev.mainstein.tunelace.audio.Loudness.apply(toned, volume.level.value) else toned
         val hearing = (p.hearing ?: state.hearing).takeIf { p.hearingCorrection && it.isValid }
         val left = Bands.gains(curve, hearing?.correction(hearing.left))
         val right = Bands.gains(curve, hearing?.correction(hearing.right))

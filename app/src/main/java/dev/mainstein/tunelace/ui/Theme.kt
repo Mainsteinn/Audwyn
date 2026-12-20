@@ -20,6 +20,8 @@ import androidx.compose.ui.graphics.Color
 data class Palette(
     val primary: Color, val onPrimary: Color, val accent: Color, val bg: Color, val surface: Color,
     val text: Color, val muted: Color, val line: Color, val soft: Color, val track: Color,
+    /** Low battery and destructive actions. */
+    val danger: Color = Color(0xFFD0483B), val warn: Color = Color(0xFFE09A2B),
 )
 
 val LightPalette = Palette(
@@ -31,7 +33,7 @@ val LightPalette = Palette(
 val DarkPalette = Palette(
     primary = Color(0xFF8FB6EC), onPrimary = Color(0xFF0F1620), accent = Color(0xFF6FA3EC), bg = Color(0xFF0F1620),
     surface = Color(0xFF172131), text = Color(0xFFE6ECF4), muted = Color(0xFF93A0B2), line = Color(0xFF26334A),
-    soft = Color(0xFF22344F), track = Color(0xFF34445C),
+    soft = Color(0xFF22344F), track = Color(0xFF34445C), danger = Color(0xFFF08A7E), warn = Color(0xFFF2B85C),
 )
 
 val LocalPalette = staticCompositionLocalOf { LightPalette }
@@ -45,7 +47,7 @@ fun dynamicPalette(context: Context, dark: Boolean): Palette {
         bg = if (dark) c.surface else c.surfaceContainer,
         surface = if (dark) c.surfaceContainerHigh else c.surfaceContainerLowest,
         text = c.onSurface, muted = c.onSurfaceVariant, line = c.outlineVariant, soft = c.secondaryContainer,
-        track = c.outline.copy(alpha = 0.55f),
+        track = c.outline.copy(alpha = 0.55f), danger = c.error,
     )
 }
 

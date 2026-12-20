@@ -1,5 +1,7 @@
 package dev.mainstein.tunelace.ui
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.shadow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.runtime.remember
@@ -130,6 +132,7 @@ private fun FloatingNav(selected: Tab, modifier: Modifier, onSelect: (Tab) -> Un
     val p = LocalPalette.current
     Row(
         modifier.navigationBarsPadding().padding(bottom = 14.dp)
+            .shadow(10.dp, RoundedCornerShape(30.dp), ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.16f))
             .clip(RoundedCornerShape(30.dp)).background(p.surface)
             .border(1.dp, p.line, RoundedCornerShape(30.dp)).padding(6.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),

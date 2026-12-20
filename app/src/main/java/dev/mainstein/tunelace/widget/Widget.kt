@@ -47,6 +47,10 @@ private val OnNavy = androidx.glance.color.ColorProvider(day = Color(0xFFFFFFFF)
 private val Muted = androidx.glance.color.ColorProvider(day = Color(0xFF6B7686), night = Color(0xFF9AA6B5))
 private val Soft = androidx.glance.color.ColorProvider(day = Color(0xFFDCE7F5), night = Color(0xFF26354A))
 
+/** The widget's colours: the navy theme, or the wallpaper colours when the app uses Material You. */
+private class Pal(val accent: ColorProvider, val surface: ColorProvider, val onAccent: ColorProvider, val muted: ColorProvider, val soft: ColorProvider)
+private val NavyPal = Pal(Navy, Surface, OnNavy, Muted, Soft)
+
 class TunelaceWidget : GlanceAppWidget() {
     // One row when the widget is resized low; the full card otherwise.
     override val sizeMode = androidx.glance.appwidget.SizeMode.Responsive(setOf(androidx.compose.ui.unit.DpSize(180.dp, 48.dp), androidx.compose.ui.unit.DpSize(180.dp, 120.dp)))
@@ -55,23 +59,41 @@ class TunelaceWidget : GlanceAppWidget() {
         val core = Core.get(context)
         provideContent {
             val h by core.monitor.headset.collectAsState()
-            if (androidx.glance.LocalSize.current.height < 100.dp) Compact(h) else Content(h)
+            val state by core.store.state.collectAsState()
+            val target by core.target.collectAsState()
+            val eq = target?.let { state.devices[it.key]?.eqEnabled ?: true }
+            androidx.glance.GlanceTheme {
+                val c = androidx.glance.GlanceTheme.colors
+                val pal = if (state.dynamicColor && android.os.Build.VERSION.SDK_INT >= 31) {
+                    Pal(c.primary, c.widgetBackground, c.onPrimary, c.onSurfaceVariant, c.secondaryContainer)
+                } else NavyPal
+                if (androidx.glance.LocalSize.current.height < 100.dp) Compact(h, pal) else Content(h, pal, eq)
+            }
         }
     }
 
     @Composable
-    private fun Content(h: Headset?) {
+    private fun Content(h: Headset?, pal: Pal, eq: Boolean?) {
         Column(
-            GlanceModifier.fillMaxSize().background(Surface).cornerRadius(24.dp).padding(14.dp)
+            GlanceModifier.fillMaxSize().background(pal.surface).cornerRadius(24.dp).padding(14.dp)
                 .clickable(actionStartActivity<MainActivity>()),
         ) {
-            Text(h?.name ?: "No headset", style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Navy), maxLines = 1)
+            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(h?.name ?: "No headset", GlanceModifier.defaultWeight(), style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 15.sp, color = pal.accent), maxLines = 1)
+                // EQ on/off for whatever is playing now (Bluetooth or wired).
+                if (eq != null) Box(
+                    GlanceModifier.cornerRadius(12.dp).background(if (eq) pal.accent else pal.soft).padding(horizontal = 10.dp, vertical = 5.dp)
+                        .clickable(actionRunCallback<ToggleEq>()),
+                ) {
+                    Text(if (eq) "EQ on" else "EQ off", style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = if (eq) pal.onAccent else pal.accent))
+                }
+            }
             Spacer(GlanceModifier.height(8.dp))
             val b = h?.brand
             Row(GlanceModifier.fillMaxWidth()) {
                 if (b?.left != null || b?.right != null) {
-                    Level("L", b.left, b.leftCharging); Level("R", b.right, b.rightCharging); Level("Case", b.case, b.caseCharging)
-                } else Level("Battery", b?.single ?: h?.battery, b?.leftCharging == true)
+                    Level("L", b.left, b.leftCharging, pal); Level("R", b.right, b.rightCharging, pal); Level("Case", b.case, b.caseCharging, pal)
+                } else Level("Battery", b?.single ?: h?.battery, b?.leftCharging == true, pal)
             }
             if (b != null && b.noiseModes.isNotEmpty()) {
                 Spacer(GlanceModifier.height(10.dp))
@@ -83,7 +105,7 @@ class TunelaceWidget : GlanceAppWidget() {
                             contentAlignment = Alignment.Center,
                         ) {
                             Box(
-                                GlanceModifier.fillMaxSize().cornerRadius(12.dp).background(if (on) Navy else Soft).let {
+                                GlanceModifier.fillMaxSize().cornerRadius(12.dp).background(if (on) pal.accent else pal.soft).let {
                                     // Headsets that only report their mode get a display, not buttons that do nothing.
                                     if (b.noiseSettable) it.clickable(actionRunCallback<SetNoise>(actionParametersOf(ModeKey to m.name))) else it
                                 },
@@ -91,7 +113,7 @@ class TunelaceWidget : GlanceAppWidget() {
                             ) {
                                 Text(
                                     when (m) { NoiseMode.OFF -> "Off"; NoiseMode.TRANSPARENCY -> "Transparency"; NoiseMode.ANC -> "ANC" },
-                                    style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = if (on) OnNavy else Navy),
+                                    style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = if (on) pal.onAccent else pal.accent),
                                 )
                             }
                         }
@@ -102,28 +124,28 @@ class TunelaceWidget : GlanceAppWidget() {
     }
 
     @Composable
-    private fun androidx.glance.layout.RowScope.Level(label: String, value: Int?, charging: Boolean) {
+    private fun androidx.glance.layout.RowScope.Level(label: String, value: Int?, charging: Boolean, pal: Pal) {
         Column(GlanceModifier.defaultWeight()) {
-            Text((value?.let { "$it%" } ?: "–") + if (charging) " ⚡" else "", style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Navy))
-            Text(label, style = TextStyle(fontSize = 11.sp, color = Muted))
+            Text((value?.let { "$it%" } ?: "–") + if (charging) " ⚡" else "", style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 18.sp, color = pal.accent))
+            Text(label, style = TextStyle(fontSize = 11.sp, color = pal.muted))
         }
         Spacer(GlanceModifier.width(4.dp))
     }
 
     /** A single row: name, battery and the noise mode, for a one-cell-high widget. */
     @Composable
-    private fun Compact(h: Headset?) {
+    private fun Compact(h: Headset?, pal: Pal) {
         val b = h?.brand
         val level = listOfNotNull(b?.left, b?.right).minOrNull() ?: b?.single ?: h?.battery
         Row(
-            GlanceModifier.fillMaxSize().background(Surface).cornerRadius(20.dp).padding(horizontal = 14.dp)
+            GlanceModifier.fillMaxSize().background(pal.surface).cornerRadius(20.dp).padding(horizontal = 14.dp)
                 .clickable(actionStartActivity<MainActivity>()),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(h?.name ?: "No headset", GlanceModifier.defaultWeight(), style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Navy), maxLines = 1)
+            Text(h?.name ?: "No headset", GlanceModifier.defaultWeight(), style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 14.sp, color = pal.accent), maxLines = 1)
             if (h != null) Text(
                 listOfNotNull(level?.let { "$it%" }, b?.noise?.let { when (it) { NoiseMode.OFF -> "Off"; NoiseMode.TRANSPARENCY -> "Transparency"; NoiseMode.ANC -> "ANC" } }).joinToString(" · "),
-                style = TextStyle(fontSize = 13.sp, color = Muted),
+                style = TextStyle(fontSize = 13.sp, color = pal.muted),
             )
         }
     }
@@ -138,6 +160,15 @@ class SetNoise : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val mode = NoiseMode.entries.firstOrNull { it.name == parameters[TunelaceWidget.ModeKey] } ?: return
         Core.get(context).monitor.setNoise(mode)
+    }
+}
+
+class ToggleEq : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val core = Core.get(context)
+        val t = core.target.value ?: return
+        core.store.updateDevice(t.key) { it.copy(eqEnabled = !it.eqEnabled) }
+        TunelaceWidget.update(context)
     }
 }
 

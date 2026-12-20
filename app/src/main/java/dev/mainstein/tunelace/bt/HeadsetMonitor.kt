@@ -59,7 +59,8 @@ class HeadsetMonitor(private val context: Context) {
                 BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED -> {
                     val st = intent.getIntExtra(BluetoothProfile.EXTRA_STATE, -1)
                     // refresh() also rebuilds the list of connected headsets, for whichever one came or went.
-                    if (st == BluetoothProfile.STATE_CONNECTED) { select(device); refresh() }
+                    // A headset that just connected becomes the one shown, and stays so: refresh() won't switch back.
+                    if (st == BluetoothProfile.STATE_CONNECTED) { preferred = device.address; select(device); updateList(device) }
                     else if (st == BluetoothProfile.STATE_DISCONNECTED) refresh()
                 }
                 ACTION_BATTERY_LEVEL_CHANGED -> {
@@ -136,9 +137,17 @@ class HeadsetMonitor(private val context: Context) {
     /** Shows and controls [address] instead of the current headset, while both stay connected. */
     fun choose(address: String) { preferred = address; refresh() }
 
+    /** Rebuilds the list of connected headsets; [joining] is counted even if the profile doesn't list it yet. */
+    private fun updateList(joining: BluetoothDevice? = null) {
+        val connected = runCatching { a2dp?.connectedDevices }.getOrNull().orEmpty().let { l ->
+            if (joining != null && l.none { it.address == joining.address }) l + joining else l
+        }
+        _connected.value = if (hasPermission()) connected.map { it.address to runCatching { nameOf(it) }.getOrDefault(it.address) } else emptyList()
+    }
+
     fun refresh() {
         val connected = runCatching { a2dp?.connectedDevices }.getOrNull().orEmpty()
-        _connected.value = if (hasPermission()) connected.map { it.address to runCatching { nameOf(it) }.getOrDefault(it.address) } else emptyList()
+        updateList()
         val current = _headset.value?.address
         val pick = connected.firstOrNull { it.address == preferred } ?: connected.firstOrNull { it.address == current } ?: connected.firstOrNull()
         if (pick == null) { closeLink(); _headset.value = null } else select(pick)

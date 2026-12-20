@@ -61,6 +61,7 @@ fun SettingsScreen(core: Core) {
     val headset by core.monitor.headset.collectAsState()
     var picking by remember { mutableStateOf(false) }
     var presetFor by remember { mutableStateOf<String?>(null) }
+    var forgetting by remember { mutableStateOf<String?>(null) }
     var apps by remember { mutableStateOf<List<AppInfo>>(emptyList()) }
     LaunchedEffect(Unit) {
         apps = withContext(Dispatchers.IO) {
@@ -123,6 +124,9 @@ fun SettingsScreen(core: Core) {
                         Chip("$v%", state.lowBatteryLevel == v) { core.store.update { it.copy(lowBatteryLevel = v) } }
                     }
                 }
+                ListRow("Include the case", "Warn when the charging case runs low too") {
+                    Toggle(state.caseAlert, { on -> core.store.update { it.copy(caseAlert = on) } })
+                }
             }
             HorizontalDivider(color = p.line)
             ListRow("Battery on lock screen", "Show the headset battery in the status bar and on the lock screen") {
@@ -151,10 +155,9 @@ fun SettingsScreen(core: Core) {
                 state.devices.forEach { (address, d) ->
                     HorizontalDivider(color = p.line, modifier = Modifier.padding(top = 8.dp))
                     ListRow(d.name.ifEmpty { "Headset" }, d.model ?: "No model") {
-                        Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable {
-                            core.store.update { it.copy(devices = it.devices - address) }
-                            core.batteryHistory.forget(address)
-                        }.padding(4.dp)) { Icon(R.drawable.ic_trash, p.muted, 18.dp, "Forget") }
+                        Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable { forgetting = address }.padding(4.dp)) {
+                            Icon(R.drawable.ic_trash, p.muted, 18.dp, "Forget")
+                        }
                     }
                 }
             }
@@ -201,8 +204,7 @@ fun SettingsScreen(core: Core) {
                         runCatching { context.startActivity(Intent.createChooser(send, "Share report")) }
                     }
                     SecondaryButton("Copy") {
-                        context.getSystemService(android.content.ClipboardManager::class.java)
-                            ?.setPrimaryClip(android.content.ClipData.newPlainText("Headset report", report()))
+                        copyText(context, "Headset report", report())
                     }
                 }
             }
@@ -227,10 +229,31 @@ fun SettingsScreen(core: Core) {
         }
     }
 
+    forgetting?.let { address ->
+        val d = state.devices[address]
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { forgetting = null },
+            title = { Text("Forget ${d?.name?.ifEmpty { null } ?: "this headset"}?") },
+            text = { Text("Its EQ, app rules, hearing test and battery history are deleted. This can't be undone.") },
+            confirmButton = {
+                androidx.compose.material3.TextButton({
+                    core.store.update { it.copy(devices = it.devices - address) }
+                    core.batteryHistory.forget(address)
+                    forgetting = null
+                }) { Text("Forget", color = p.danger) }
+            },
+            dismissButton = { androidx.compose.material3.TextButton({ forgetting = null }) { Text("Cancel") } },
+        )
+    }
+
     if (picking) {
         PickerDialog("Choose an app", onDismiss = { picking = false }) {
+            var filter by remember { mutableStateOf("") }
+            SearchField(filter, "Search apps") { filter = it.take(40) }
+            Spacer(Modifier.height(8.dp))
+            val shown = remember(apps, filter) { apps.filter { filter.isBlank() || it.label.contains(filter.trim(), ignoreCase = true) || it.pkg.contains(filter.trim(), ignoreCase = true) } }
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 460.dp)) {
-                items(apps, key = { it.pkg }) { a ->
+                items(shown, key = { it.pkg }) { a ->
                     Text(
                         a.label, Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { picking = false; presetFor = a.pkg }.padding(12.dp),
                         fontSize = 14.sp, color = p.text,
@@ -282,12 +305,10 @@ private fun noiseLabel(m: dev.mainstein.tunelace.bt.NoiseMode) = when (m) {
 @Composable
 private fun PickerDialog(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
     val p = LocalPalette.current
-    Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(p.surface).padding(16.dp)) {
-            Title(title)
-            Spacer(Modifier.height(8.dp))
-            content()
-        }
+    Sheet(onDismiss) {
+        Title(title)
+        Spacer(Modifier.height(8.dp))
+        content()
     }
 }
 

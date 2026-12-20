@@ -34,6 +34,8 @@ data class DeviceProfile(
     val balance: Float = 0f,
     /** This headset's own hearing test; null uses the shared one. */
     val hearing: HearingProfile? = null,
+    /** Adds bass and a little treble as the media volume goes down (see Loudness). */
+    val loudness: Boolean = false,
 )
 
 /**
@@ -90,6 +92,8 @@ data class AppState(
     val saved: Map<String, EqCurve> = emptyMap(),
     /** Plays the hearing test tone in short beeps instead of a steady tone. */
     val pulsedTone: Boolean = true,
+    /** Also warns when the charging case runs low, so it gets charged before the earbuds need it. */
+    val caseAlert: Boolean = false,
     /** Layout version of this file, for upgrades of older settings and backups. Files from before 1.10 have none. */
     val schema: Int = 1,
 ) {

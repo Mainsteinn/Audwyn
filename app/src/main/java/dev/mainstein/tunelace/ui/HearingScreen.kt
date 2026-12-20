@@ -55,7 +55,7 @@ fun HearingScreen(core: Core) {
             Test(core, state.pulsedTone, onCancel = { testing = false }) { result ->
                 core.store.update { it.copy(hearing = result) }
                 // Each headset sounds different at the same level: keep the result with the headset it was taken on too.
-                headset?.address?.let { a -> core.store.updateDevice(a) { it.copy(hearingCorrection = true, hearing = result) } }
+                core.target.value?.key?.let { a -> core.store.updateDevice(a) { it.copy(hearingCorrection = true, hearing = result) } }
                 testing = false
             }
             return@Screen
@@ -155,12 +155,43 @@ private fun Test(core: Core, pulsed: Boolean, onCancel: () -> Unit, onDone: (Hea
     var step by remember { mutableIntStateOf(0) }
     var level by remember { mutableFloatStateOf(MIN_DB) }
     val heard = remember { mutableStateListOf<Float>() }
+    var result by remember { mutableStateOf<HearingProfile?>(null) }
     val total = freqs.size * 2
     val left = step < freqs.size
     val freq = freqs[step % freqs.size]
 
     DisposableEffect(Unit) { core.hearingTest.value = true; synth.pulsed = pulsed; synth.start(); onDispose { synth.stop(); core.hearingTest.value = false } }
     LaunchedEffect(step) { synth.leftEar = left; synth.freq = freq.toDouble(); level = MIN_DB; synth.levelDb = MIN_DB.toDouble() }
+    LaunchedEffect(result) { if (result != null) synth.levelDb = -200.0 }
+
+    result?.let { hp ->
+        // Before saving: the thresholds, and what the EQ will play with the correction on top of the current curve.
+        val base = remember { core.profile()?.second?.let { core.effectiveCurve(it) } ?: dev.mainstein.tunelace.audio.EqCurve.FLAT }
+        Card {
+            Title("Your result")
+            Spacer(Modifier.height(8.dp))
+            ThresholdGraph(hp)
+            Spacer(Modifier.height(12.dp))
+            Sub("Your EQ with the correction")
+            Spacer(Modifier.height(4.dp))
+            GainsGraph(
+                dev.mainstein.tunelace.audio.Bands.gains(base, hp.correction(hp.left)),
+                dev.mainstein.tunelace.audio.Bands.gains(base, hp.correction(hp.right)),
+                dev.mainstein.tunelace.audio.Bands.gains(base),
+            )
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text("━ Left", color = p.primary, fontSize = 12.sp)
+                Text("━ Right", color = p.accent, fontSize = 12.sp)
+                Text("━ Now", color = p.muted, fontSize = 12.sp)
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SecondaryButton("Discard", Modifier.weight(1f), onClick = onCancel)
+                PrimaryButton("Save and apply", Modifier.weight(2f)) { onDone(hp) }
+            }
+        }
+        return
+    }
 
     Card {
         Sub("${if (left) "Left" else "Right"} ear · tone ${step + 1} of $total")
@@ -176,7 +207,9 @@ private fun Test(core: Core, pulsed: Boolean, onCancel: () -> Unit, onDone: (Hea
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SecondaryButton("Cancel", Modifier.weight(1f), onClick = onCancel)
-            PrimaryButton("I hear it", Modifier.weight(2f), enabled = level > MIN_DB) {
+            // Back undoes the last answer, for a tap that came too early.
+            SecondaryButton("Back", Modifier.weight(1f), enabled = step > 0) { heard.removeLastOrNull(); step-- }
+            PrimaryButton("I hear it", Modifier.weight(1.4f), enabled = level > MIN_DB) {
                 heard += level
                 if (step + 1 < total) step++ else {
                     // Relative to the best 1 kHz threshold of either ear.
@@ -185,7 +218,7 @@ private fun Test(core: Core, pulsed: Boolean, onCancel: () -> Unit, onDone: (Hea
                     val ref = minOf(l[k], r[k])
                     // Normal ears are less sensitive in the bass and more around 3 kHz (ISO 226): count only loss beyond that.
                     fun loss(ear: List<Float>) = ear.mapIndexed { i, v -> (v - ref - ToneSynth.normalThreshold(freqs[i])).coerceAtLeast(0f) }
-                    onDone(HearingProfile(freqs, loss(l), loss(r), System.currentTimeMillis()))
+                    result = HearingProfile(freqs, loss(l), loss(r), System.currentTimeMillis())
                 }
             }
         }
@@ -208,3 +241,20 @@ private fun ThresholdGraph(hp: HearingProfile) {
         }
     }
 }
+
+/** The 40 bands the EQ plays for each ear, over the curve without the correction. */
+@Composable
+private fun GainsGraph(left: FloatArray, right: FloatArray, base: FloatArray) {
+    val p = LocalPalette.current
+    Canvas(Modifier.fillMaxWidth().height(110.dp)) {
+        val r = maxOf(6f, (left + right + base).maxOf { kotlin.math.abs(it) })
+        fun pt(i: Int, v: Float, n: Int) = Offset(i / (n - 1f) * size.width, size.height / 2 - v / r * (size.height / 2 - 4f))
+        drawLine(p.line, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), 1.dp.toPx())
+        listOf(base to p.muted, left to p.primary, right to p.accent).forEach { (g, color) ->
+            val path = Path()
+            g.forEachIndexed { i, v -> val o = pt(i, v, g.size); if (i == 0) path.moveTo(o.x, o.y) else path.lineTo(o.x, o.y) }
+            drawPath(path, color, style = Stroke(if (color == p.muted) 1.5.dp.toPx() else 2.5.dp.toPx()))
+        }
+    }
+}
+

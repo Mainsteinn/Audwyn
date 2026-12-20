@@ -28,19 +28,19 @@
 |---|---|
 | **Knows your model** | When headphones connect, Tunelace reads their name, finds the model among 6,032 measured headphones and loads its EQ. You can search and pick another one at any time. |
 | **Measured EQ** | Presets come from the [AutoEq](https://github.com/jaakkopasanen/AutoEq) project, built from measurements by oratory1990, crinacle, Rtings and others, so the sound moves toward a neutral, research-based target. |
-| **Easy custom EQ** | Simple mode gives you ten band sliders and ready templates (Bass boost, V-shape, Vocal, Bright, Warm, Podcast, Low volume, Less harsh, Gaming). Save your own curves by name (Home, Bus, Gym) and switch between them. Advanced mode lets you drag points or type each filter's frequency, gain and Q, and shows the 40 bands the processor really plays. Hold A/B to hear the music without EQ. Bass, treble and left/right balance sit on top of any curve. |
-| **Import and export** | Share your EQ as Equalizer APO parametric text or GraphicEQ, and import either from a file or the clipboard. |
-| **Hearing test** | A three-minute test plays tones (steady or beeping) in each ear and adds a gentle correction for what you hear less well, compared with normal hearing. Each headset keeps its own result. |
-| **Battery** | Headset battery on every model that reports it, and each earbud plus the case on supported brands. A 24-hour graph, an estimate of the time left, low battery alerts and, if you like, the battery on the lock screen. |
+| **Easy custom EQ** | Simple mode gives you ten band sliders and ready templates (Bass boost, V-shape, Vocal, Bright, Warm, Podcast, Low volume, Less harsh, Gaming). Save your own curves by name (Home, Bus, Gym) and switch between them. Advanced mode lets you drag points or type each filter's frequency, gain and Q, and shows the 40 bands the processor really plays. Hold A/B to hear the music without EQ. Bass, treble and left/right balance sit on top of any curve, and dynamic loudness adds bass back as you turn the volume down. A small graph stays pinned at the top while you edit. |
+| **Import and export** | Share your EQ as Equalizer APO parametric text or GraphicEQ, or a headset's whole sound profile as readable text, and import any of them from a file or the clipboard. |
+| **Hearing test** | A three-minute test plays tones (steady or beeping) in each ear and adds a gentle correction for what you hear less well, compared with normal hearing. Each headset keeps its own result; you can step back a tone and preview the corrected EQ before saving. |
+| **Battery** | Headset battery on every model that reports it, and each earbud plus the case on supported brands. A 24-hour graph, an estimate of the time left, low battery alerts (for the case too, if you like), colour-coded levels and, if you like, the battery on the lock screen. |
 | **Noise control** | Off, Transparency and ANC with one tap, from the app, the widget or a Quick Settings tile, over classic Bluetooth or Bluetooth LE. |
 | **Codec** | Shows the Bluetooth codec, sample rate and bit rate in use: SBC, AAC, aptX, aptX HD, LDAC, LC3. |
-| **A profile per headset** | Every headset keeps its own EQ and switches automatically when it connects. With two headsets connected, pick which one to control. |
+| **A profile per headset** | Every headset keeps its own EQ and switches automatically when it connects. With two headsets connected, pick which one to control. Wired headphones and USB-C DACs get profiles too, and saved headsets can be edited while they're away. |
 | **Per app** | Different presets and noise control for your music player, podcasts and video; the noise mode goes back when the app stops. |
 | **Headset controls** | Extra settings where the headset offers them: find my earbuds, the earbuds' own EQ and touch lock on Galaxy Buds, standard, adaptive or wind ANC on Qualcomm based earbuds. Firmware version and Android's spatial audio state are shown too. |
 | **Pause when taken out** | Music pauses when both earbuds come out and resumes when one goes back in, on headsets that report it (Galaxy Buds). |
 | **Backup** | Save every setting to a file and restore it after a reinstall or on a new phone. |
 | **Microphone test** | Records five seconds through the headset microphone and plays them back, as often as you like, so you hear what callers hear. Nothing is saved. |
-| **Widget and tiles** | Battery, charging and noise control on the home screen in light or dark, also as a one-row widget; EQ and noise control in Quick Settings. |
+| **Widget and tiles** | Battery, charging, noise control and an EQ switch on the home screen in light, dark or your wallpaper colours, also as a one-row widget; EQ and noise control in Quick Settings. |
 
 ## Screenshots
 

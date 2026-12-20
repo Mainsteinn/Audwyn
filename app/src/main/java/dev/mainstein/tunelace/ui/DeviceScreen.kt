@@ -1,6 +1,7 @@
 package dev.mainstein.tunelace.ui
 
 
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.semantics.clearAndSetSemantics
 
 import androidx.compose.ui.semantics.contentDescription
@@ -55,10 +56,14 @@ import dev.mainstein.tunelace.data.PresetKind
 import dev.mainstein.tunelace.data.PresetRef
 
 @Composable
-fun Screen(content: @Composable () -> Unit) {
+fun Screen(
+    scroll: androidx.compose.foundation.ScrollState = rememberScrollState(),
+    overlay: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {},
+    content: @Composable () -> Unit,
+) = Box(Modifier.fillMaxSize()) {
     // On tablets and in landscape the cards keep a readable width, centred.
     // imePadding keeps a focused text field (EQ values) above the keyboard in edge-to-edge mode.
-    Box(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.fillMaxSize().imePadding().verticalScroll(scroll), contentAlignment = Alignment.TopCenter) {
         Column(
             // The status bar stays clear of scrolled content; the bottom space leaves room for the floating menu.
             Modifier.widthIn(max = 640.dp).fillMaxWidth().statusBarsPadding().displayCutoutPadding()
@@ -66,6 +71,7 @@ fun Screen(content: @Composable () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) { content() }
     }
+    overlay()
 }
 
 @Composable
@@ -108,8 +114,7 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit) 
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     PrimaryButton("Copy report") {
-                        val cm = context.getSystemService(android.content.ClipboardManager::class.java)
-                        cm?.setPrimaryClip(android.content.ClipData.newPlainText("Tunelace crash report", report))
+                        copyText(context, "Tunelace crash report", report)
                     }
                     SecondaryButton("Dismiss") { CrashLog.clear(context); crash = null }
                 }
@@ -127,7 +132,20 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit) 
             return@Screen
         }
         if (h == null) {
+            val wired by core.target.collectAsState()
+            val w = wired?.takeIf { it.wired }
+            if (w != null) {
+                // Wired headphones have no battery or controls, but get their own EQ like any headset.
+                Header("Wired", w.name)
+                EqCard(core, w.key, state.devices[w.key] ?: DeviceProfile(name = w.name), onOpen)
+                return@Screen
+            }
             Header("Not connected", "No headset")
+            if (state.devices.isNotEmpty()) Card(onClick = { onOpen(Tab.EQ) }) {
+                Title("Saved headsets")
+                Sub(state.devices.values.joinToString(" · ") { it.name.ifEmpty { "Headset" } }, maxLines = 2)
+                Sub("Tap to look at or change their EQ while they're away.", maxLines = 2)
+            }
             Card {
                 Title("Connect your headphones")
                 Spacer(Modifier.height(4.dp))
@@ -189,17 +207,19 @@ private fun BatteryCard(core: Core, h: Headset) {
     val b = h.brand
     val history by core.batteryHistory.all.collectAsState()
     val samples = history[h.address].orEmpty()
+    val settings by core.store.state.collectAsState()
+    val low = settings.lowBatteryLevel
     Card {
         if (b?.left != null || b?.right != null || b?.case != null) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                Battery("Left", b.left, b.leftCharging) { Text("L", fontWeight = FontWeight.Bold, color = p.text) }
-                Battery("Right", b.right, b.rightCharging) { Text("R", fontWeight = FontWeight.Bold, color = p.text) }
-                Battery("Case", b.case, b.caseCharging, p.accent) { Icon(R.drawable.ic_case, p.text, 22.dp) }
+                Battery("Left", b.left, b.leftCharging, low = low) { Text("L", fontWeight = FontWeight.Bold, color = p.text) }
+                Battery("Right", b.right, b.rightCharging, low = low) { Text("R", fontWeight = FontWeight.Bold, color = p.text) }
+                Battery("Case", b.case, b.caseCharging, p.accent, low = low) { Icon(R.drawable.ic_case, p.text, 22.dp) }
             }
         } else {
             val level = b?.single ?: h.battery
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Ring(level, p.primary) { Icon(R.drawable.ic_device, p.text, 22.dp) }
+                Ring(level, levelColor(level, low, p.primary)) { Icon(R.drawable.ic_device, p.text, 22.dp) }
                 Column(Modifier.padding(start = 16.dp)) {
                     Text(level?.let { "$it%" } ?: "–", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = p.text)
                     Sub(if (level == null) "This headset doesn't report its battery" else "Battery")
@@ -257,13 +277,22 @@ private fun BatteryGraph(samples: List<dev.mainstein.tunelace.data.BatterySample
 }
 
 @Composable
-private fun Battery(label: String, value: Int?, charging: Boolean, color: androidx.compose.ui.graphics.Color = LocalPalette.current.primary, icon: @Composable () -> Unit) {
+private fun Battery(label: String, value: Int?, charging: Boolean, color: androidx.compose.ui.graphics.Color = LocalPalette.current.primary, low: Int = 20, icon: @Composable () -> Unit) {
     val p = LocalPalette.current
     // Read as one item: "Left, 80 percent, charging".
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clearAndSetSemantics {
         contentDescription = listOfNotNull(label, value?.let { "$it percent" } ?: "unknown", "charging".takeIf { charging }).joinToString(", ")
     }) {
-        Ring(value, color) { icon() }
+        // Charging: the ring breathes and a bolt sits under the icon.
+        val pulse = if (charging) androidx.compose.animation.core.rememberInfiniteTransition(label = "charge").animateFloat(
+            0.45f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900), androidx.compose.animation.core.RepeatMode.Reverse), label = "a",
+        ).value else 1f
+        Ring(value, levelColor(value, low, color).copy(alpha = pulse)) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                icon()
+                if (charging) Text("⚡", fontSize = 10.sp, color = p.warn)
+            }
+        }
         Spacer(Modifier.height(6.dp))
         Text(value?.let { "$it%" } ?: "–", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = p.text)
         Sub(if (charging) "$label · charging" else label)
@@ -293,7 +322,11 @@ private fun NoiseCard(core: Core, h: Headset) {
                 Segment("ANC", R.drawable.ic_anc, NoiseMode.ANC),
             ).filter { it.key in modes }
             val settable = b?.noiseSettable != false
-            Segmented(all, b?.noise, enabled = settable) { core.monitor.setNoise(it as NoiseMode) }
+            val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+            Segmented(all, b?.noise, enabled = settable) {
+                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                core.monitor.setNoise(it as NoiseMode)
+            }
             if (!settable) {
                 Spacer(Modifier.height(8.dp))
                 Sub("Shown from the headset. Switch it with a touch on the earbuds.", maxLines = 2)
@@ -408,12 +441,12 @@ fun PrimaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean 
 }
 
 @Composable
-fun SecondaryButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun SecondaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val p = LocalPalette.current
     Box(
-        modifier.clip(RoundedCornerShape(16.dp)).background(p.soft).clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 13.dp),
+        modifier.clip(RoundedCornerShape(16.dp)).background(p.soft).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 18.dp, vertical = 13.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(text, color = p.primary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+    ) { Text(text, color = if (enabled) p.primary else p.muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
 }
 
 /**
@@ -441,6 +474,18 @@ private fun WelcomeCard(core: Core) {
             }
             PrimaryButton("Got it") { core.store.update { it.copy(onboarded = true) } }
         }
+    }
+}
+
+/** Red at or below the low battery level, amber up to 30%, otherwise [normal]. */
+@Composable
+fun levelColor(value: Int?, low: Int, normal: androidx.compose.ui.graphics.Color): androidx.compose.ui.graphics.Color {
+    val p = LocalPalette.current
+    return when {
+        value == null -> normal
+        value <= low -> p.danger
+        value <= 30 -> p.warn
+        else -> normal
     }
 }
 

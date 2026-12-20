@@ -11,6 +11,21 @@ import kotlin.math.pow
 object EqText {
     const val MAX_CHARS = 64 * 1024
 
+    /**
+     * One headset's sound as readable text: '#' lines describe it, the rest is the parametric curve (bass and treble
+     * included), so the text imports anywhere Equalizer APO text does, Tunelace too.
+     */
+    fun profileText(name: String, model: String?, preset: String, bass: Float, treble: Float, balance: Float, curve: EqCurve): String = buildString {
+        append("# Tunelace sound profile\n")
+        append("# Headset: ").append(name.replace('\n', ' ')).append('\n')
+        model?.let { append("# Model: ").append(it.replace('\n', ' ')).append('\n') }
+        append("# Preset: ").append(preset.replace('\n', ' ')).append('\n')
+        append("# Bass ").append(num(bass)).append(" dB, treble ").append(num(treble)).append(" dB")
+        if (balance != 0f) append(", balance ").append(if (balance > 0) "right " else "left ").append(num(kotlin.math.abs(balance))).append(" dB")
+        append('\n')
+        append(toParametric(curve))
+    }
+
     fun toParametric(curve: EqCurve): String = buildString {
         append("Preamp: ").append(num(curve.preamp)).append(" dB\n")
         curve.filters.forEachIndexed { i, f ->

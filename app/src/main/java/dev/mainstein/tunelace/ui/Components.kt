@@ -1,5 +1,7 @@
 package dev.mainstein.tunelace.ui
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.semantics.semantics
 
 import androidx.annotation.DrawableRes
@@ -27,6 +29,10 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -201,3 +207,56 @@ fun CurveGraph(curve: EqCurve, modifier: Modifier = Modifier, compare: EqCurve? 
         }
     }
 }
+
+/** A rounded search box, as in the model search. */
+@Composable
+fun SearchField(value: String, hint: String, onChange: (String) -> Unit) {
+    val p = LocalPalette.current
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.bg).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(dev.mainstein.tunelace.R.drawable.ic_search, p.muted, 18.dp)
+        Spacer(Modifier.width(8.dp))
+        Box(Modifier.weight(1f)) {
+            if (value.isEmpty()) Text(hint, color = p.muted, fontSize = 15.sp)
+            androidx.compose.foundation.text.BasicTextField(
+                value, onChange, Modifier.fillMaxWidth(), singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(color = p.text, fontSize = 15.sp),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(p.primary),
+            )
+        }
+    }
+}
+
+/** A bottom sheet in the app's colours: easier to reach with one hand than a centred dialog. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun Sheet(onDismiss: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    val p = LocalPalette.current
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = p.surface,
+    ) {
+        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp).navigationBarsPadding().imePadding(), content = content)
+    }
+}
+
+/** A light tick when [value] lands on zero (a band's centre, balance centre), so it can be found without looking. */
+@Composable
+fun TickAtZero(value: Float) {
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    var last by remember { mutableStateOf(value) }
+    LaunchedEffect(value) {
+        if (value == 0f && last != 0f) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+        last = value
+    }
+}
+
+/** Copies [text]; below Android 13 the system shows no confirmation, so a short toast does. */
+fun copyText(context: android.content.Context, label: String, text: String) {
+    val cm = context.getSystemService(android.content.ClipboardManager::class.java) ?: return
+    cm.setPrimaryClip(android.content.ClipData.newPlainText(label, text))
+    if (android.os.Build.VERSION.SDK_INT < 33) {
+        android.widget.Toast.makeText(context, "Copied", android.widget.Toast.LENGTH_SHORT).show()
+    }
+}
+

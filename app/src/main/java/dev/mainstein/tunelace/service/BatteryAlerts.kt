@@ -19,7 +19,7 @@ class LowBatteryWatch {
     private var address: String? = null
 
     /** Returns the parts to warn about now, as (label, level), e.g. ("Left earbud", 18). */
-    fun check(h: Headset?, threshold: Int): List<Pair<String, Int>> {
+    fun check(h: Headset?, threshold: Int, case: Boolean = false): List<Pair<String, Int>> {
         if (h == null) return emptyList()
         if (h.address != address) { address = h.address; alerted.clear() }
         val b = h.brand
@@ -27,6 +27,7 @@ class LowBatteryWatch {
             if (b?.left != null || b?.right != null) {
                 b.left?.let { add(Triple("left", "Left earbud", it to b.leftCharging)) }
                 b.right?.let { add(Triple("right", "Right earbud", it to b.rightCharging)) }
+                if (case) b.case?.let { add(Triple("case", "Case", it to b.caseCharging)) }
             } else (b?.single ?: h.battery)?.let { add(Triple("main", "Headset", it to (b?.leftCharging == true))) }
         }
         val out = ArrayList<Pair<String, Int>>()
