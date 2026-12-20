@@ -52,7 +52,7 @@ fun HearingScreen(core: Core) {
     Screen {
         Header("Personal sound", "Hearing test")
         if (testing) {
-            Test(onCancel = { testing = false }) { result ->
+            Test(core, onCancel = { testing = false }) { result ->
                 core.store.update { it.copy(hearing = result) }
                 headset?.address?.let { a -> core.store.updateDevice(a) { it.copy(hearingCorrection = true) } }
                 testing = false
@@ -137,7 +137,7 @@ private fun MicTestCard(connected: Boolean) {
 }
 
 @Composable
-private fun Test(onCancel: () -> Unit, onDone: (HearingProfile) -> Unit) {
+private fun Test(core: Core, onCancel: () -> Unit, onDone: (HearingProfile) -> Unit) {
     val p = LocalPalette.current
     val freqs = ToneSynth.TEST_FREQS
     val synth = remember { ToneSynth() }
@@ -148,7 +148,7 @@ private fun Test(onCancel: () -> Unit, onDone: (HearingProfile) -> Unit) {
     val left = step < freqs.size
     val freq = freqs[step % freqs.size]
 
-    DisposableEffect(Unit) { synth.start(); onDispose { synth.stop() } }
+    DisposableEffect(Unit) { core.hearingTest.value = true; synth.start(); onDispose { synth.stop(); core.hearingTest.value = false } }
     LaunchedEffect(step) { synth.leftEar = left; synth.freq = freq.toDouble(); level = MIN_DB; synth.levelDb = MIN_DB.toDouble() }
 
     Card {
@@ -172,7 +172,9 @@ private fun Test(onCancel: () -> Unit, onDone: (HearingProfile) -> Unit) {
                     val l = heard.take(freqs.size); val r = heard.drop(freqs.size)
                     val k = freqs.indexOf(1000f)
                     val ref = minOf(l[k], r[k])
-                    onDone(HearingProfile(freqs, l.map { (it - ref).coerceAtLeast(0f) }, r.map { (it - ref).coerceAtLeast(0f) }, System.currentTimeMillis()))
+                    // Normal ears are less sensitive in the bass and more around 3 kHz (ISO 226): count only loss beyond that.
+                    fun loss(ear: List<Float>) = ear.mapIndexed { i, v -> (v - ref - ToneSynth.normalThreshold(freqs[i])).coerceAtLeast(0f) }
+                    onDone(HearingProfile(freqs, loss(l), loss(r), System.currentTimeMillis()))
                 }
             }
         }

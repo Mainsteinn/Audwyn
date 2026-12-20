@@ -183,6 +183,9 @@ class RfcommLink(
             val s = runCatching {
                 if (secure) device.createRfcommSocketToServiceRecord(uuid) else device.createInsecureRfcommSocketToServiceRecord(uuid)
             }.getOrNull() ?: continue
+            // Published before connect() so close() can abort a connection attempt that is still waiting.
+            socket = s
+            if (closed) { runCatching { s.close() }; return null }
             try {
                 s.connect()
                 return s

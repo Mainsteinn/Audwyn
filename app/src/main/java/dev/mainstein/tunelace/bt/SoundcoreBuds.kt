@@ -53,10 +53,10 @@ class SoundcoreBuds(
             if (total < HEADER || total > MAX_FRAME) { buf.drop(1); continue }
             if (buf.size < total) break
             val frame = buf.bytes.copyOfRange(0, total)
-            buf.drop(total)
             var sum = 0
             for (i in 0 until total - 1) sum += frame[i]
-            if ((sum and 0xFF) != (frame[total - 1].toInt() and 0xFF)) continue
+            if ((sum and 0xFF) != (frame[total - 1].toInt() and 0xFF)) { buf.drop(1); continue }
+            buf.drop(total)
             val command = (frame[5].toInt() and 0xFF) or ((frame[6].toInt() and 0xFF) shl 8)
             val p = frame.copyOfRange(9, total - 1)
             s = when (command) {

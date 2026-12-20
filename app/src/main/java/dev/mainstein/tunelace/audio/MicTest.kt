@@ -77,7 +77,10 @@ class MicTest(context: Context) {
                 it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || it.type == AudioDeviceInfo.TYPE_BLE_HEADSET
             } ?: return false.also { am.mode = AudioManager.MODE_NORMAL }
             if (!am.setCommunicationDevice(sco)) { am.mode = AudioManager.MODE_NORMAL; return false }
-            delay(800)
+            // Some headsets take a few seconds to open the call link: wait for it rather than record silence.
+            var waited = 0
+            while (am.communicationDevice?.id != sco.id && waited < 4000) { delay(100); waited += 100 }
+            delay(400)
             return true
         }
         @Suppress("DEPRECATION")

@@ -59,6 +59,10 @@ class NothingEar(private val counter: Boolean) : BrandProtocol {
             if (size > MAX_PAYLOAD) { buf.drop(1); continue }
             val total = HEADER + size + if (control and CTRL_CRC != 0) 2 else 0
             if (buf.size < total) break
+            if (control and CTRL_CRC != 0) {
+                val crc = buf[HEADER + size] or (buf[HEADER + size + 1] shl 8)
+                if (crc != crc16(buf.bytes, HEADER + size)) { buf.drop(1); continue }
+            }
             val payload = buf.bytes.copyOfRange(HEADER, HEADER + size)
             buf.drop(total)
             if (control and RESULT_MASK != 0) continue

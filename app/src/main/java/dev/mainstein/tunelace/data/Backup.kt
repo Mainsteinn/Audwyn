@@ -39,7 +39,7 @@ object Backup {
             )
         },
         hearing = s.hearing.takeIf { h ->
-            h.freqs.size <= 32 && (h.freqs + h.left + h.right).all { it.isFinite() } && h.freqs.all { it in 20f..20000f }
+            h.freqs.size <= 32 && h.left.size <= 32 && h.right.size <= 32 && (h.freqs + h.left + h.right).all { it.isFinite() } && h.freqs.all { it in 20f..20000f }
         }?.let { h -> h.copy(left = h.left.map { it.coerceIn(-20f, 100f) }, right = h.right.map { it.coerceIn(-20f, 100f) }) } ?: HearingProfile(),
         lowBatteryLevel = s.lowBatteryLevel.coerceIn(5, 50),
     )

@@ -60,6 +60,9 @@ class Core private constructor(val context: Context) {
         }
     }
 
+    /** True while the hearing test plays: the system-wide EQ steps aside so it doesn't colour the test tones. */
+    val hearingTest = kotlinx.coroutines.flow.MutableStateFlow(false)
+
     /** Called whenever what the widget or tiles show may have changed. */
     var onSurfacesChanged: (() -> Unit)? = null
 
@@ -92,7 +95,8 @@ class Core private constructor(val context: Context) {
             }
         }
         scope.launch {
-            store.state.map { it.globalMode }.distinctUntilChanged().collect { on -> if (on) engine.open(0, null) else engine.close(0) }
+            combine(store.state.map { it.globalMode }, hearingTest) { on, testing -> on && !testing }.distinctUntilChanged()
+                .collect { on -> if (on) engine.open(0, null) else engine.close(0) }
         }
     }
 
@@ -133,13 +137,15 @@ class Core private constructor(val context: Context) {
         val (_, p) = profile(state) ?: return EqOutput.OFF
         if (!p.eqEnabled) return EqOutput.OFF
         val ref = (if (state.perAppEq && pkg != null) p.appPresets[pkg] else null) ?: p.preset
-        val curve = dev.mainstein.tunelace.audio.Tone.apply(curveOf(ref, p), p.bass, p.treble)
+        val base = curveOf(ref, p)
+        val curve = dev.mainstein.tunelace.audio.Tone.apply(base, p.bass, p.treble)
         val hearing = state.hearing.takeIf { p.hearingCorrection && it.isValid }
         val left = Bands.gains(curve, hearing?.correction(hearing.left))
         val right = Bands.gains(curve, hearing?.correction(hearing.right))
         val boost = maxOf(left.max(), right.max(), 0f)
-        // Keep headroom for the largest boost; the limiter only has to catch what's left.
-        val preamp = minOf(curve.preamp, -boost).coerceAtLeast(-24f)
+        // Keep headroom for the largest boost; the limiter only has to catch what's left. The tone controls' own
+        // preamp cut (meant for exported curves) is left out: the real boost already covers them.
+        val preamp = minOf(base.preamp, -boost).coerceAtLeast(-24f)
         return EqOutput(true, preamp, left, right)
     }
 

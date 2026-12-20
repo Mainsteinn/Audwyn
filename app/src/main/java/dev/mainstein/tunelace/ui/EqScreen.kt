@@ -121,12 +121,12 @@ fun EqScreen(core: Core) {
         val shown = core.curveOf(profile.preset, profile)
         var selected by remember(address) { mutableIntStateOf(-1) }
         var range by rememberSaveable { mutableFloatStateOf(12f) }
-        val history = remember(address) { mutableStateListOf<EqCurve>() }
+        val history = remember(address) { mutableStateListOf<Pair<EqCurve, PresetRef>>() }
         var lastPush by remember(address) { mutableStateOf(0L) }
         // Every edit becomes the custom curve. Edits close together (a drag, a held stepper) share one undo step.
         fun edit(c: EqCurve) {
             val now = System.currentTimeMillis()
-            if (now - lastPush > 700) { history.add(shown); if (history.size > HISTORY) history.removeAt(0) }
+            if (now - lastPush > 700) { history.add(profile.custom to profile.preset); if (history.size > HISTORY) history.removeAt(0) }
             lastPush = now
             update { it.copy(custom = c.sanitized(), preset = PresetRef(PresetKind.CUSTOM)) }
         }
@@ -146,7 +146,7 @@ fun EqScreen(core: Core) {
 
         var advanced by rememberSaveable(address) { mutableStateOf(profile.preset.kind == PresetKind.CUSTOM && GraphicEq.exact(profile.custom) == null) }
         val undo = {
-            history.removeLastOrNull()?.let { prev -> lastPush = 0L; selected = -1; update { it.copy(custom = prev, preset = PresetRef(PresetKind.CUSTOM)) } }
+            history.removeLastOrNull()?.let { (custom, preset) -> lastPush = 0L; selected = -1; update { it.copy(custom = custom, preset = preset) } }
             Unit
         }
 
@@ -499,17 +499,19 @@ private fun ShareCard(name: String, curve: EqCurve, onImport: (EqCurve) -> Unit)
         message = if (c == null) "No parametric EQ found. Use an Equalizer APO / AutoEq ParametricEQ text." else "Imported ${c.filters.size} filters as your custom curve."
         if (c != null) onImport(c)
     }
+    val scope = rememberCoroutineScope()
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        val text = runCatching {
+        // Cloud providers can be slow: read off the main thread.
+        scope.launch { val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching {
             context.contentResolver.openInputStream(uri)?.use { input ->
                 val buf = ByteArray(EqText.MAX_CHARS + 1)
                 var n = 0
                 while (n < buf.size) { val r = input.read(buf, n, buf.size - n); if (r < 0) break; n += r }
                 if (n > EqText.MAX_CHARS) null else buf.decodeToString(0, n)
             }
-        }.getOrNull()
-        import(text)
+        }.getOrNull() }
+        import(text) }
     }
     fun share(subject: String, text: String) {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, subject).putExtra(Intent.EXTRA_TEXT, text)

@@ -39,14 +39,15 @@ class NoiseTileService : TileService() {
         val b = core.monitor.headset.value?.brand ?: return
         if (b.noiseModes.isEmpty() || !b.noiseSettable) return
         val i = b.noiseModes.indexOf(b.noise)
-        core.monitor.setNoise(b.noiseModes[(i + 1) % b.noiseModes.size])
-        render()
+        val target = b.noiseModes[(i + 1) % b.noiseModes.size]
+        core.monitor.setNoise(target)
+        render(target) // show the pick now; the headset's answer arrives a moment later
     }
 
-    private fun render() {
+    private fun render(pick: NoiseMode? = null) {
         val tile = qsTile ?: return
         val b = Core.get(this).monitor.headset.value?.brand
-        val mode = b?.noise
+        val mode = pick ?: b?.noise
         tile.label = getString(R.string.tile_noise)
         if (android.os.Build.VERSION.SDK_INT >= 29) tile.subtitle = when (mode) { NoiseMode.ANC -> "ANC"; NoiseMode.TRANSPARENCY -> getString(R.string.transparency); NoiseMode.OFF -> getString(R.string.off); null -> "" }
         tile.icon = Icon.createWithResource(this, when (mode) { NoiseMode.TRANSPARENCY -> R.drawable.ic_transparency; NoiseMode.OFF -> R.drawable.ic_noise_off; else -> R.drawable.ic_anc })

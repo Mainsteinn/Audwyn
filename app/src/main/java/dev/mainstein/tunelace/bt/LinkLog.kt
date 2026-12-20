@@ -35,14 +35,15 @@ class LinkLog(private val cap: Int = 300) {
 
     @Synchronized private fun add(kind: String, text: String) {
         val t = SystemClock.elapsedRealtime() - start
-        lines.addLast("%6.1f %s%s".format(t / 1000.0, kind, text))
+        lines.addLast(String.format(java.util.Locale.ROOT, "%6.1f %s%s", t / 1000.0, kind, text))
         while (lines.size > cap) lines.removeFirst()
     }
 
     private fun hex(b: ByteArray, len: Int): String {
         val n = len.coerceIn(0, b.size)
         val shown = minOf(n, MAX_BYTES)
-        val masked = maskAddress(b.copyOf(shown))
+        // Mask the whole message before cutting it, so an address across the cut is still hidden.
+        val masked = maskAddress(b.copyOf(n))
         val sb = StringBuilder(shown * 3 + 12)
         for (i in 0 until shown) {
             if (i > 0) sb.append(' ')
@@ -61,6 +62,13 @@ class LinkLog(private val cap: Int = 300) {
             var i = 0
             while (i + 6 <= b.size) {
                 if ((0 until 6).all { b[i + it] == pattern[it] }) { for (k in 0 until 6) out[i + k] = null; i += 6 } else i++
+            }
+            // An address split over two reads: hide a partial copy at either edge of this one.
+            for (k in 5 downTo 2) {
+                if (k <= b.size && (0 until k).all { b[b.size - k + it] == pattern[it] }) { for (j in 0 until k) out[b.size - k + j] = null; break }
+            }
+            for (k in 5 downTo 2) {
+                if (k <= b.size && (0 until k).all { b[it] == pattern[6 - k + it] }) { for (j in 0 until k) out[j] = null; break }
             }
         }
         return out

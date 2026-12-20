@@ -70,7 +70,6 @@ data class HearingProfile(
 data class AppState(
     val devices: Map<String, DeviceProfile> = emptyMap(),
     val perAppEq: Boolean = false,
-    val autoSwitch: Boolean = true,
     val globalMode: Boolean = false,
     val hearing: HearingProfile = HearingProfile(),
     val onboarded: Boolean = false,

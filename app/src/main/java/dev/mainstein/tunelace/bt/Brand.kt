@@ -97,6 +97,9 @@ internal class FrameBuffer(private val cap: Int = 4096) {
     }
 
     operator fun get(i: Int): Int = bytes[i].toInt() and 0xFF
+
+    /** XOR of bytes [from, to). */
+    fun xor(from: Int, to: Int): Int { var x = 0; for (i in from until to) x = x xor bytes[i].toInt(); return x and 0xFF }
 }
 
 object Brands {

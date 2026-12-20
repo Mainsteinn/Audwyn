@@ -29,6 +29,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -178,7 +179,10 @@ private fun BatteryCard(core: Core, h: Headset) {
                 }
             }
         }
-        val now = System.currentTimeMillis() / 1000
+        // Ticks once a minute so the 24-hour chart and time left move even when the headset sends nothing new.
+        val now by produceState(System.currentTimeMillis() / 1000) {
+            while (true) { kotlinx.coroutines.delay(60_000); value = System.currentTimeMillis() / 1000 }
+        }
         val recent = samples.filter { now - it.t <= 24 * 3600 }
         if (recent.size >= 2) {
             Spacer(Modifier.height(14.dp))

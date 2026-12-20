@@ -131,4 +131,4 @@ private fun stripNoise(s: String): String = s
 private val LE_PREFIX = Regex("^(LE[-_ ])", RegexOption.IGNORE_CASE)
 private val FILLER_WORDS = Regex("\\b(hands[- ]?free|stereo|audio|tws)\\b", RegexOption.IGNORE_CASE)
 private val PARENS = Regex("\\s*\\(.*\\)\\s*$")
-private val HEX_ID = Regex("[-_ ]\\(?(?=[0-9A-F]*[A-F])[0-9A-F]{4}\\)?$")
+private val HEX_ID = Regex("[-_ ]\\(?(?=[0-9A-Fa-f]*[A-Fa-f])[0-9A-Fa-f]{4}\\)?$")

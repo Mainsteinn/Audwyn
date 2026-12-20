@@ -15,22 +15,23 @@ class ToneSynth {
     @Volatile var freq = 1000.0
     @Volatile var levelDb = -90.0
     @Volatile var leftEar = true
-    @Volatile private var running = false
-    private var thread: Thread? = null
+    // Each run owns its flag, so stop() never waits on the audio thread and a quick restart can't revive an old run.
+    private var running: java.util.concurrent.atomic.AtomicBoolean? = null
 
     fun start() {
-        if (running) return
-        running = true
-        thread = Thread(::loop, "tone").apply { priority = Thread.MAX_PRIORITY; start() }
+        if (running?.get() == true) return
+        val flag = java.util.concurrent.atomic.AtomicBoolean(true)
+        running = flag
+        Thread({ loop(flag) }, "tone").apply { priority = Thread.MAX_PRIORITY; start() }
     }
 
+    /** Returns at once; the tone fades out over a few milliseconds on its own thread. */
     fun stop() {
-        running = false
-        thread?.join(500)
-        thread = null
+        running?.set(false)
+        running = null
     }
 
-    private fun loop() {
+    private fun loop(running: java.util.concurrent.atomic.AtomicBoolean) {
         val chunk = RATE / 100
         val track = AudioTrack.Builder()
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
@@ -44,7 +45,7 @@ class ToneSynth {
         var left = leftEar
         try {
             track.play()
-            while (running) {
+            while (running.get()) {
                 val target = if (levelDb <= -90) 0.0 else 10.0.pow(levelDb / 20)
                 val step = 2 * PI * freq / RATE
                 for (i in 0 until chunk) {
@@ -78,5 +79,10 @@ class ToneSynth {
     companion object {
         const val RATE = 48000
         val TEST_FREQS = listOf(250f, 500f, 1000f, 2000f, 3000f, 4000f, 6000f, 8000f)
+
+        /** Typical threshold of normal hearing relative to 1 kHz, in dB (ISO 226:2003 hearing threshold, interpolated). */
+        private val NORMAL = mapOf(250f to 9.0f, 500f to 2.0f, 1000f to 0f, 2000f to -3.7f, 3000f to -8.0f, 4000f to -7.8f, 6000f to 1.9f, 8000f to 10.2f)
+
+        fun normalThreshold(freq: Float): Float = NORMAL[freq] ?: 0f
     }
 }

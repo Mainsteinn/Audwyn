@@ -71,8 +71,13 @@ class TunelaceService : Service() {
         core.monitor.start()
         job = core.scope.launch {
             launch {
-                combine(core.monitor.headset, core.store.state.map { it.lockScreenBattery }.distinctUntilChanged()) { h, lock ->
-                    h?.let { Triple(it.name, it.brand?.let { b -> listOf(b.left, b.right, b.case, b.single) }, it.battery) } to lock
+                combine(
+                    core.monitor.headset,
+                    core.store.state.map { it.lockScreenBattery }.distinctUntilChanged(),
+                    core.batteryHistory.all,
+                ) { h, lock, history ->
+                    // The history counts too: the time-left estimate appears once enough samples exist.
+                    listOf(h?.let { Triple(it.name, it.brand?.let { b -> listOf(b.left, b.right, b.case, b.single) }, it.battery) }, lock, h?.let { history[it.address]?.size })
                 }.distinctUntilChanged()
                     .collect { getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(core.monitor.headset.value)) }
             }

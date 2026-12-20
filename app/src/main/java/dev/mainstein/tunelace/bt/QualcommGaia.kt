@@ -113,6 +113,8 @@ class QualcommGaia(private val ble: Boolean = false) : BrandProtocol {
             val vendor = (buf[header] shl 8) or buf[header + 1]
             val value = (buf[header + 2] shl 8) or buf[header + 3]
             if (vendor != VENDOR_QTIL) { buf.drop(1); continue }
+            // The optional checksum is the XOR of every byte before it, start of frame included.
+            if (flags and FLAG_CHECKSUM != 0 && buf.xor(0, total - 1) != buf[total - 1]) { buf.drop(1); continue }
             val payload = buf.bytes.copyOfRange(header + 4, header + 4 + payloadLen)
             buf.drop(total)
             if (!changed) { s = s.copy(protocol = name); changed = true }
@@ -151,10 +153,14 @@ class QualcommGaia(private val ble: Boolean = false) : BrandProtocol {
                         // A stale echo keeps waiting for the real answer; anything else settles the switch.
                         if (!stale) { pending = null; rawBefore = null }
                         lastRaw = raw
-                        val noise = if (asked != null && !stale) {
+                        val known = learned[raw]
+                        val noise = if (asked != null && !stale && (known == null || known == asked)) {
                             learned.values.remove(asked)
                             learned[raw] = asked
                             asked
+                        } else if (asked != null && !stale) {
+                            // Already learned as another mode: likely a button press during the switch, so the table stays.
+                            known
                         } else learned[raw] ?: modeOf(p0, raw) ?: s.noise
                         // ANC v2 firmware also has adaptive and wind modes; offer them as a choice of noise cancelling.
                         val extras = if (p0 == Path.ANC_V2) listOf(

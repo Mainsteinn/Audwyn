@@ -62,10 +62,10 @@ class OppoBuds : BrandProtocol {
             if (total < 7 || total > MAX_FRAME) { buf.drop(1); continue }
             if (buf.size < at + total) break
             val packet = buf.bytes.copyOfRange(at, at + total)
-            buf.drop(at + total)
             val command = (packet[2].toInt() and 0xFF) or ((packet[3].toInt() and 0xFF) shl 8)
             val size = (packet[5].toInt() and 0xFF) or ((packet[6].toInt() and 0xFF) shl 8)
-            if (size != total - 7) continue
+            if (size != total - 7) { buf.drop(1); continue }
+            buf.drop(at + total)
             val p = packet.copyOfRange(7, total)
             val next = when (command) {
                 CMD_BATTERY or RESPONSE -> battery(p, s)

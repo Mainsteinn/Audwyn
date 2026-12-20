@@ -50,9 +50,10 @@ class HuaweiBuds : BrandProtocol {
             val total = 3 + length + 2
             if (buf.size < total) break
             val frame = buf.bytes.copyOfRange(0, total)
-            buf.drop(total)
             val crc = ((frame[total - 2].toInt() and 0xFF) shl 8) or (frame[total - 1].toInt() and 0xFF)
-            if (crc != crc16(frame, total - 2)) continue
+            // A false start: skip one byte so a real frame inside it is not lost.
+            if (crc != crc16(frame, total - 2)) { buf.drop(1); continue }
+            buf.drop(total)
             val command = ((frame[4].toInt() and 0xFF) shl 8) or (frame[5].toInt() and 0xFF)
             val params = HashMap<Int, ByteArray>()
             var at = 6

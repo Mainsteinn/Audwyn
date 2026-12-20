@@ -18,6 +18,8 @@ class SonyMdr(private val v2: Boolean) : BrandProtocol {
     private val queue = ArrayDeque<ByteArray>()
     private var seq = 0
     private var waitingSince = 0L
+    private var inFlight: ByteArray? = null
+    private var retried = false
     private var ncParam: ByteArray? = null
 
     override fun hello(): List<ByteArray> {
@@ -31,12 +33,20 @@ class SonyMdr(private val v2: Boolean) : BrandProtocol {
     }
 
     /** Sends the next queued command when nothing is in flight, or when the last one went unanswered. */
-    override fun tick(now: Long): List<ByteArray> =
-        if (waitingSince != 0L && now - waitingSince > 1500) { waitingSince = 0; next() } else emptyList()
+    override fun tick(now: Long): List<ByteArray> {
+        if (waitingSince == 0L || now - waitingSince <= 1500) return emptyList()
+        val cmd = inFlight
+        // Resend an unanswered command once with the same sequence number, then move on.
+        if (cmd != null && !retried) { retried = true; waitingSince = now; return listOf(pack(DATA_MDR, seq, cmd)) }
+        waitingSince = 0
+        return next()
+    }
 
     private fun next(): List<ByteArray> {
         if (waitingSince != 0L) return emptyList()
-        val cmd = queue.removeFirstOrNull() ?: return emptyList()
+        val cmd = queue.removeFirstOrNull() ?: run { inFlight = null; return emptyList() }
+        inFlight = cmd
+        retried = false
         waitingSince = System.currentTimeMillis()
         return listOf(pack(DATA_MDR, seq, cmd))
     }

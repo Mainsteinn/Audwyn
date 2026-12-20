@@ -252,13 +252,15 @@ class LegacyGaia private constructor(
         var changed = false
         while (buf.size >= 8) {
             if (buf[0] != 0xFF || (buf[1] != 0x04 && buf[1] != 0x03)) { buf.drop(1); continue }
-            val total = 8 + buf[3]
+            val checked = buf[2] and 0x01 != 0
+            val total = 8 + buf[3] + if (checked) 1 else 0
             if (buf.size < total) break
             val vendor = (buf[4] shl 8) or buf[5]
+            if (vendor != VENDOR || (checked && buf.xor(0, total - 1) != buf[total - 1])) { buf.drop(1); continue }
             val command = ((buf[6] shl 8) or buf[7]) and 0x7FFF
-            val p = buf.bytes.copyOfRange(8, total)
+            val p = buf.bytes.copyOfRange(8, 8 + buf[3])
             buf.drop(total)
-            if (vendor != VENDOR || p.size < 2 || p[0].toInt() != 0) continue
+            if (p.size < 2 || p[0].toInt() != 0) continue
             val v = p[1].toInt() and 0xFF
             val level = v.takeIf { it in 1..100 }
             s = when (command) {
@@ -354,7 +356,7 @@ class BoseBmap : BrandProtocol {
                     cnc = true
                     val level = 10 - (p[1].toInt() and 0xFF)
                     s = s.copy(
-                        noise = if (p[2].toInt() == 0) NoiseMode.OFF else if (level >= 5) NoiseMode.ANC else NoiseMode.TRANSPARENCY,
+                        noise = if (p[2].toInt() != 0 && level >= 5) NoiseMode.ANC else NoiseMode.TRANSPARENCY, // these models have no Off: disabled CNC is full awareness
                         noiseModes = listOf(NoiseMode.TRANSPARENCY, NoiseMode.ANC),
                     )
                 }
