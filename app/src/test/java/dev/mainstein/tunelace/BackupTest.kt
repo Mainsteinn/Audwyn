@@ -18,7 +18,7 @@ class BackupTest {
             lowBatteryLevel = 15, earPause = true,
         )
         val back = Backup.restore(Backup.export(s))!!
-        assertEquals(s.copy(onboarded = true), back)
+        assertEquals(s.copy(onboarded = true, schema = dev.mainstein.tunelace.data.AppState.SCHEMA), back)
     }
 
     @Test fun rejectsForeignAndHostileFiles() {

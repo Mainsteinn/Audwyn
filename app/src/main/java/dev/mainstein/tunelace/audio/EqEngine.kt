@@ -24,6 +24,12 @@ class EqEngine {
     private val sessions = HashMap<Int, Attached>()
     @Volatile var resolver: (String?) -> EqOutput = { EqOutput.OFF }
 
+    private val _attached = kotlinx.coroutines.flow.MutableStateFlow<List<String?>>(emptyList())
+    /** Who the EQ is attached to right now: app package names, null for the system-wide mix. */
+    val attached: kotlinx.coroutines.flow.StateFlow<List<String?>> = _attached
+
+    private fun publish() { _attached.value = sessions.values.map { it.pkg }.distinct() }
+
     fun open(session: Int, pkg: String?) = handler.post {
         if (session < 0 || sessions.containsKey(session)) return@post
         if (sessions.size >= MAX_SESSIONS) sessions.keys.firstOrNull { it != 0 }?.let(::release)
@@ -31,6 +37,7 @@ class EqEngine {
             val dp = DynamicsProcessing(PRIORITY, session, config())
             sessions[session] = Attached(pkg, dp)
             apply(dp, resolver(pkg))
+            publish()
         } catch (e: Exception) {
             // Thrown when the session is already gone or the device doesn't allow effects on it.
             Log.i(TAG, "Can't attach to session $session: ${e.message}")
@@ -58,6 +65,7 @@ class EqEngine {
 
     private fun release(session: Int) {
         sessions.remove(session)?.let { runCatching { it.dp.enabled = false; it.dp.release() } }
+        publish()
     }
 
     private fun apply(dp: DynamicsProcessing, out: EqOutput): Boolean = try {

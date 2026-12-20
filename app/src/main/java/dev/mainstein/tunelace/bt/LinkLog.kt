@@ -27,7 +27,13 @@ class LinkLog(private val cap: Int = 300) {
         }
     }
 
+    /** Keeps whole messages (up to 1 KB) instead of the first 64 bytes, for reports on new models. */
+    @Volatile var full = false
+
     fun event(text: String) = add("  ", text)
+
+    /** A note from the user about what they just did, so the messages around it can be matched to it. */
+    fun mark(text: String) = add("# ", "MARK: " + text.take(60))
     fun sent(bytes: ByteArray) = add("> ", hex(bytes, bytes.size))
     fun received(bytes: ByteArray, len: Int) = add("< ", hex(bytes, len))
 
@@ -41,7 +47,7 @@ class LinkLog(private val cap: Int = 300) {
 
     private fun hex(b: ByteArray, len: Int): String {
         val n = len.coerceIn(0, b.size)
-        val shown = minOf(n, MAX_BYTES)
+        val shown = minOf(n, if (full) FULL_BYTES else MAX_BYTES)
         // Mask the whole message before cutting it, so an address across the cut is still hidden.
         val masked = maskAddress(b.copyOf(n))
         val sb = StringBuilder(shown * 3 + 12)
@@ -76,6 +82,7 @@ class LinkLog(private val cap: Int = 300) {
 
     private companion object {
         const val MAX_BYTES = 64
+        const val FULL_BYTES = 1024
         const val HEX = "0123456789ABCDEF"
     }
 }

@@ -1,5 +1,7 @@
 package dev.mainstein.tunelace.ui
 
+import androidx.compose.ui.semantics.semantics
+
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
@@ -132,9 +134,11 @@ fun Toggle(checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = tru
 }
 
 @Composable
-fun ListRow(title: String, subtitle: String? = null, onClick: (() -> Unit)? = null, trailing: @Composable RowScope.() -> Unit = {}) {
+fun ListRow(title: String, subtitle: String? = null, onClick: (() -> Unit)? = null, padding: androidx.compose.ui.unit.Dp = 16.dp, trailing: @Composable RowScope.() -> Unit = {}) {
     Row(
-        Modifier.fillMaxWidth().let { if (onClick != null) it.clickable(onClick = onClick) else it }.padding(horizontal = 16.dp, vertical = 12.dp),
+        // One TalkBack item: the label is read together with the switch or value beside it.
+        Modifier.fillMaxWidth().let { if (onClick != null) it.clickable(onClick = onClick) else it }
+            .semantics(mergeDescendants = true) {}.padding(horizontal = padding, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -163,7 +167,7 @@ fun Ring(value: Int?, color: Color, modifier: Modifier = Modifier, content: @Com
 
 /** Frequency response graph. [compare] draws a second, dashed curve (the AutoEq target, or the original). */
 @Composable
-fun CurveGraph(curve: EqCurve, modifier: Modifier = Modifier, compare: EqCurve? = null, range: Float = 12f, grid: Boolean = false) {
+fun CurveGraph(curve: EqCurve, modifier: Modifier = Modifier, compare: EqCurve? = null, range: Float = 12f, grid: Boolean = false, applied: FloatArray? = null) {
     val p = LocalPalette.current
     Canvas(modifier) {
         val w = size.width
@@ -190,5 +194,10 @@ fun CurveGraph(curve: EqCurve, modifier: Modifier = Modifier, compare: EqCurve? 
         val fill = Path().apply { addPath(main); lineTo(w, h / 2); lineTo(0f, h / 2); close() }
         drawPath(fill, p.accent.copy(alpha = 0.13f))
         drawPath(main, p.primary, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+        // What the 40-band processor really plays, as dots: very narrow filters can fall between its bands.
+        applied?.forEachIndexed { i, db ->
+            val c = dev.mainstein.tunelace.audio.Bands.centers.getOrNull(i) ?: return@forEachIndexed
+            drawCircle(p.text.copy(alpha = 0.55f), 2.2.dp.toPx(), Offset(x(c), y(db.toDouble())))
+        }
     }
 }

@@ -49,6 +49,7 @@ class MicTest(context: Context) {
             routed = route()
             if (!routed) { _step.value = Step.Failed("No headset microphone available. Connect the headset and try again."); return@withContext }
             val pcm = record() ?: return@withContext
+            last = pcm
             _step.value = Step.Playing
             play(pcm)
             var peak = 0
@@ -68,6 +69,20 @@ class MicTest(context: Context) {
     }
 
     fun reset() { _step.value = Step.Idle }
+
+    /** The last recording, kept in memory only while this test object lives (the screen stays open). */
+    @Volatile private var last: ShortArray? = null
+    val canReplay get() = last != null
+
+    /** Plays the last recording again. */
+    suspend fun replay() = withContext(Dispatchers.IO) {
+        val pcm = last ?: return@withContext
+        val before = _step.value
+        try { _step.value = Step.Playing; play(pcm) } finally { _step.value = before }
+    }
+
+    /** Forgets the recording. */
+    fun clear() { last = null }
 
     /** Sends call audio to the Bluetooth headset and waits until the link is up. */
     private suspend fun route(): Boolean {

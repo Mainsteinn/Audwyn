@@ -15,6 +15,8 @@ class ToneSynth {
     @Volatile var freq = 1000.0
     @Volatile var levelDb = -90.0
     @Volatile var leftEar = true
+    /** Short beeps (250 ms on, 250 ms off) are easier to tell apart from tinnitus and less tiring than a steady tone. */
+    @Volatile var pulsed = false
     // Each run owns its flag, so stop() never waits on the audio thread and a quick restart can't revive an old run.
     private var running: java.util.concurrent.atomic.AtomicBoolean? = null
 
@@ -43,6 +45,7 @@ class ToneSynth {
         var phase = 0.0
         var amp = 0.0
         var left = leftEar
+        var n = 0L
         try {
             track.play()
             while (running.get()) {
@@ -50,7 +53,8 @@ class ToneSynth {
                 val step = 2 * PI * freq / RATE
                 for (i in 0 until chunk) {
                     // Fade out before switching ears so the other side never gets a burst.
-                    val goal = if (left != leftEar) 0.0 else target
+                    val gate = !pulsed || (n++ / (RATE / 4)) % 2 == 0L
+                    val goal = if (left != leftEar || !gate) 0.0 else target
                     amp += (goal - amp) * 0.002
                     if (left != leftEar && amp < 1e-5) left = leftEar
                     val v = (sin(phase) * amp).toFloat()

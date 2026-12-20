@@ -176,6 +176,18 @@ fun SettingsScreen(core: Core) {
                 Spacer(Modifier.height(10.dp))
                 Text(details, fontSize = 12.sp, color = p.muted, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
                 Spacer(Modifier.height(10.dp))
+                Sub("Do something on the headset, then tap what you did. It marks the moment in the report.", maxLines = 3)
+                Spacer(Modifier.height(6.dp))
+                var marked by remember { mutableStateOf<String?>(null) }
+                Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Opened the case", "Closed the case", "Took one out", "Put it back", "Changed noise mode on the headset", "Pressed a button")
+                        .forEach { m -> Chip(m, marked == m) { core.monitor.log.mark(m); marked = m } }
+                }
+                var full by remember { mutableStateOf(core.monitor.log.full) }
+                ListRow("Keep whole messages", "Up to 1 KB each instead of the first 64 bytes", padding = 0.dp) {
+                    Toggle(full, { v -> full = v; core.monitor.log.full = v })
+                }
+                Spacer(Modifier.height(6.dp))
                 fun report() = buildString {
                     append("Tunelace ").append(BuildConfig.VERSION_NAME).append(" · Android ").append(android.os.Build.VERSION.RELEASE).append('\n')
                     append(details).append("\n\nTraffic (oldest first):\n")

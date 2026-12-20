@@ -27,11 +27,12 @@ class AutoEqDb(val entries: List<AutoEqEntry>) {
 
     fun find(name: String): AutoEqEntry? = byName[name]
 
-    fun search(query: String, limit: Int = 60): List<AutoEqEntry> {
+    fun search(query: String, limit: Int = 60, form: Form? = null): List<AutoEqEntry> {
         val q = normalize(query)
-        if (q.isEmpty()) return entries.take(limit)
+        val pool = entries.asSequence().filter { form == null || it.form == form }
+        if (q.isEmpty()) return pool.take(limit).toList()
         val words = query.lowercase(Locale.ROOT).split(' ', '-', '_').map(::normalize).filter { it.isNotEmpty() }
-        return entries.asSequence()
+        return pool
             .filter { e -> e.key.contains(q) || words.all { e.key.contains(it) } }
             .sortedBy { if (it.key.startsWith(q) || it.key.endsWith(q)) 0 else 1 }
             .take(limit)
@@ -120,6 +121,9 @@ internal fun normalize(s: String): String = buildString(s.length) {
 }
 
 /** Drops words that Bluetooth names add but measurement names don't ("LE-", "Hands-Free", trailing ids). */
+/** A Bluetooth name without the parts measurement names never have, for the search box. */
+internal fun cleanName(s: String): String = stripNoise(s)
+
 private fun stripNoise(s: String): String = s
     .replace(LE_PREFIX, "")
     .replace(FILLER_WORDS, "")

@@ -60,6 +60,10 @@ class Core private constructor(val context: Context) {
         }
     }
 
+    /** Held by the A/B button: everything plays without EQ while it is down. */
+    @Volatile var bypass = false
+        set(v) { field = v; engine.refresh() }
+
     /** True while the hearing test plays: the system-wide EQ steps aside so it doesn't colour the test tones. */
     val hearingTest = kotlinx.coroutines.flow.MutableStateFlow(false)
 
@@ -125,6 +129,7 @@ class Core private constructor(val context: Context) {
         PresetKind.AUTOEQ -> _db.value?.find(ref.name)?.curve ?: EqCurve.FLAT
         PresetKind.BUILTIN -> BuiltinPresets.all[ref.name] ?: EqCurve.FLAT
         PresetKind.CUSTOM -> p.custom
+        PresetKind.SAVED -> store.state.value.saved[ref.name] ?: p.custom
     }
 
     /** The curve a device actually plays: its preset plus the quick bass and treble. */
@@ -135,14 +140,18 @@ class Core private constructor(val context: Context) {
     fun resolve(pkg: String?): EqOutput {
         val state = store.state.value
         val (_, p) = profile(state) ?: return EqOutput.OFF
-        if (!p.eqEnabled) return EqOutput.OFF
+        if (!p.eqEnabled || bypass) return EqOutput.OFF
         val ref = (if (state.perAppEq && pkg != null) p.appPresets[pkg] else null) ?: p.preset
         val base = curveOf(ref, p)
         val curve = dev.mainstein.tunelace.audio.Tone.apply(base, p.bass, p.treble)
-        val hearing = state.hearing.takeIf { p.hearingCorrection && it.isValid }
+        val hearing = (p.hearing ?: state.hearing).takeIf { p.hearingCorrection && it.isValid }
         val left = Bands.gains(curve, hearing?.correction(hearing.left))
         val right = Bands.gains(curve, hearing?.correction(hearing.right))
         val boost = maxOf(left.max(), right.max(), 0f)
+        // Balance only turns one side down, so it never needs headroom.
+        val bal = p.balance.takeIf { it.isFinite() }?.coerceIn(-AppState.BALANCE, AppState.BALANCE) ?: 0f
+        if (bal > 0f) for (i in left.indices) left[i] -= bal
+        if (bal < 0f) for (i in right.indices) right[i] += bal
         // Keep headroom for the largest boost; the limiter only has to catch what's left. The tone controls' own
         // preamp cut (meant for exported curves) is left out: the real boost already covers them.
         val preamp = minOf(base.preamp, -boost).coerceAtLeast(-24f)

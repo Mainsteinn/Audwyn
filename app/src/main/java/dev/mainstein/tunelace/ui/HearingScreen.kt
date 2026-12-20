@@ -52,18 +52,20 @@ fun HearingScreen(core: Core) {
     Screen {
         Header("Personal sound", "Hearing test")
         if (testing) {
-            Test(core, onCancel = { testing = false }) { result ->
+            Test(core, state.pulsedTone, onCancel = { testing = false }) { result ->
                 core.store.update { it.copy(hearing = result) }
-                headset?.address?.let { a -> core.store.updateDevice(a) { it.copy(hearingCorrection = true) } }
+                // Each headset sounds different at the same level: keep the result with the headset it was taken on too.
+                headset?.address?.let { a -> core.store.updateDevice(a) { it.copy(hearingCorrection = true, hearing = result) } }
                 testing = false
             }
             return@Screen
         }
-        val hp = state.hearing
+        val own = headset?.let { state.devices[it.address]?.hearing }?.takeIf { it.isValid }
+        val hp = own ?: state.hearing
         if (hp.isValid) {
             Card {
                 Title("Your result")
-                Sub("Taken ${DateFormat.getDateInstance().format(Date(hp.takenAt))}")
+                Sub("Taken ${DateFormat.getDateInstance().format(Date(hp.takenAt))}" + if (own != null) " with this headset" else "")
                 Spacer(Modifier.height(10.dp))
                 ThresholdGraph(hp)
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -89,7 +91,11 @@ fun HearingScreen(core: Core) {
                     "For each tone, raise the slider until you can just hear it. This is not a medical test.",
                 maxLines = 6,
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(4.dp))
+            ListRow("Beeping tone", "Short beeps are easier to tell apart from ringing in the ears", padding = 0.dp) {
+                Toggle(state.pulsedTone, { v -> core.store.update { it.copy(pulsedTone = v) } })
+            }
+            Spacer(Modifier.height(8.dp))
             PrimaryButton("Start", Modifier.fillMaxWidth()) { testing = true }
         }
         MicTestCard(headset != null)
@@ -104,7 +110,7 @@ private fun MicTestCard(connected: Boolean) {
     val step by test.step.collectAsState()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
-    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { job?.cancel() } }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { job?.cancel(); test.clear() } }
     fun start() { job?.cancel(); job = scope.launch { test.run() } }
     val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) start()
@@ -129,15 +135,20 @@ private fun MicTestCard(connected: Boolean) {
         Spacer(Modifier.height(12.dp))
         val busy = step is MicTest.Step.Connecting || step is MicTest.Step.Recording || step is MicTest.Step.Playing
         if (busy) SecondaryButton("Stop", Modifier.fillMaxWidth()) { job?.cancel() }
-        else PrimaryButton(if (step is MicTest.Step.Done) "Test again" else "Start", Modifier.fillMaxWidth(), enabled = connected) {
-            if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) start()
-            else ask.launch(android.Manifest.permission.RECORD_AUDIO)
+        else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (step is MicTest.Step.Done && test.canReplay) SecondaryButton("Play again", Modifier.weight(1f)) {
+                job?.cancel(); job = scope.launch { test.replay() }
+            }
+            PrimaryButton(if (step is MicTest.Step.Done) "Test again" else "Start", Modifier.weight(1f), enabled = connected) {
+                if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) start()
+                else ask.launch(android.Manifest.permission.RECORD_AUDIO)
+            }
         }
     }
 }
 
 @Composable
-private fun Test(core: Core, onCancel: () -> Unit, onDone: (HearingProfile) -> Unit) {
+private fun Test(core: Core, pulsed: Boolean, onCancel: () -> Unit, onDone: (HearingProfile) -> Unit) {
     val p = LocalPalette.current
     val freqs = ToneSynth.TEST_FREQS
     val synth = remember { ToneSynth() }
@@ -148,7 +159,7 @@ private fun Test(core: Core, onCancel: () -> Unit, onDone: (HearingProfile) -> U
     val left = step < freqs.size
     val freq = freqs[step % freqs.size]
 
-    DisposableEffect(Unit) { core.hearingTest.value = true; synth.start(); onDispose { synth.stop(); core.hearingTest.value = false } }
+    DisposableEffect(Unit) { core.hearingTest.value = true; synth.pulsed = pulsed; synth.start(); onDispose { synth.stop(); core.hearingTest.value = false } }
     LaunchedEffect(step) { synth.leftEar = left; synth.freq = freq.toDouble(); level = MIN_DB; synth.levelDb = MIN_DB.toDouble() }
 
     Card {

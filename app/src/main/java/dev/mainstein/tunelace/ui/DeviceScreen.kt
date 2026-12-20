@@ -1,5 +1,10 @@
 package dev.mainstein.tunelace.ui
 
+
+import androidx.compose.ui.semantics.clearAndSetSemantics
+
+import androidx.compose.ui.semantics.contentDescription
+
 import androidx.compose.foundation.layout.imePadding
 import android.content.Intent
 import android.provider.Settings
@@ -80,6 +85,7 @@ fun presetLabel(ref: PresetRef, p: DeviceProfile): String = when (ref.kind) {
     PresetKind.AUTOEQ -> if (ref.name == p.model) "Recommended" else ref.name
     PresetKind.BUILTIN -> ref.name
     PresetKind.CUSTOM -> "Custom"
+    PresetKind.SAVED -> ref.name
 }
 
 @Composable
@@ -132,8 +138,29 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit) 
             return@Screen
         }
         val profile = state.devices[h.address] ?: DeviceProfile(name = h.name)
+        if (!state.onboarded) WelcomeCard(core)
+        var codecInfo by remember { mutableStateOf(false) }
         Header("Connected", h.name) {
-            h.codec?.let { c -> Column(horizontalAlignment = Alignment.End) { Tag(c.label); if (c.detail.isNotEmpty()) Sub(c.detail) } }
+            h.codec?.let { c ->
+                Column(
+                    Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = "About this codec") { codecInfo = true },
+                    horizontalAlignment = Alignment.End,
+                ) { Tag(c.label); if (c.detail.isNotEmpty()) Sub(c.detail) }
+            }
+        }
+        if (codecInfo) h.codec?.let { c ->
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { codecInfo = false },
+                confirmButton = { androidx.compose.material3.TextButton({ codecInfo = false }) { Text("OK") } },
+                title = { Text(c.name) },
+                text = { Text(c.about + if (c.detail.isNotEmpty()) "\n\nNow: ${c.detail}." else "") },
+            )
+        }
+        val others by core.monitor.connected.collectAsState()
+        if (others.size > 1) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                others.forEach { (address, name) -> Chip(name, address == h.address) { core.monitor.choose(address) } }
+            }
         }
         BatteryCard(core, h)
         NoiseCard(core, h)
@@ -232,7 +259,10 @@ private fun BatteryGraph(samples: List<dev.mainstein.tunelace.data.BatterySample
 @Composable
 private fun Battery(label: String, value: Int?, charging: Boolean, color: androidx.compose.ui.graphics.Color = LocalPalette.current.primary, icon: @Composable () -> Unit) {
     val p = LocalPalette.current
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    // Read as one item: "Left, 80 percent, charging".
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clearAndSetSemantics {
+        contentDescription = listOfNotNull(label, value?.let { "$it percent" } ?: "unknown", "charging".takeIf { charging }).joinToString(", ")
+    }) {
         Ring(value, color) { icon() }
         Spacer(Modifier.height(6.dp))
         Text(value?.let { "$it%" } ?: "–", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = p.text)
@@ -336,6 +366,8 @@ private fun ControlsCard(core: Core, extras: List<dev.mainstein.tunelace.bt.Extr
 private fun EqCard(core: Core, address: String, profile: DeviceProfile, onOpen: (Tab) -> Unit) {
     val p = LocalPalette.current
     val curve = core.effectiveCurve(profile)
+    val state by core.store.state.collectAsState()
+    val saved = remember(state.saved) { state.saved.keys.toList() }
     Card(onClick = { onOpen(Tab.EQ) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -345,18 +377,20 @@ private fun EqCard(core: Core, address: String, profile: DeviceProfile, onOpen: 
             Toggle(profile.eqEnabled, { on -> core.store.updateDevice(address) { it.copy(eqEnabled = on) } })
         }
         CurveGraph(if (profile.eqEnabled) curve else dev.mainstein.tunelace.audio.EqCurve.FLAT, Modifier.fillMaxWidth().height(84.dp).padding(vertical = 8.dp))
-        PresetChips(profile) { ref -> core.store.updateDevice(address) { it.copy(preset = ref, eqEnabled = true) } }
+        PresetChips(profile, compact = true, saved = saved) { ref -> core.store.updateDevice(address) { it.copy(preset = ref, eqEnabled = true) } }
     }
 }
 
 @Composable
-fun PresetChips(profile: DeviceProfile, compact: Boolean = false, onPick: (PresetRef) -> Unit) {
+fun PresetChips(profile: DeviceProfile, compact: Boolean = false, saved: List<String> = emptyList(), onPick: (PresetRef) -> Unit) {
     val refs = buildList {
         profile.model?.let { add(PresetRef(PresetKind.AUTOEQ, it)) }
         add(PresetRef(PresetKind.FLAT))
         BuiltinPresets.all.keys.map { PresetRef(PresetKind.BUILTIN, it) }
             .filter { !compact || it == profile.preset }.forEach { add(it) }
         add(PresetRef(PresetKind.CUSTOM))
+        saved.forEach { add(PresetRef(PresetKind.SAVED, it)) }
+        if (profile.preset.kind == PresetKind.SAVED && profile.preset.name !in saved) add(profile.preset)
     }
     Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         refs.forEach { r -> Chip(presetLabel(r, profile), profile.preset == r) { onPick(r) } }
@@ -380,5 +414,33 @@ fun SecondaryButton(text: String, modifier: Modifier = Modifier, onClick: () -> 
         modifier.clip(RoundedCornerShape(16.dp)).background(p.soft).clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 13.dp),
         contentAlignment = Alignment.Center,
     ) { Text(text, color = p.primary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+}
+
+/**
+ * Shown once: why the notification stays, and where to let Tunelace run in the background on phones that stop
+ * background apps (common on Xiaomi, Samsung, OnePlus and others).
+ */
+@Composable
+private fun WelcomeCard(core: Core) {
+    val context = LocalContext.current
+    val pm = context.getSystemService(android.os.PowerManager::class.java)
+    val free = pm?.isIgnoringBatteryOptimizations(context.packageName) == true
+    Card {
+        Title("Before you start")
+        Sub(
+            "Tunelace keeps a small notification so the EQ and battery readings keep working while you use other apps." +
+                if (free) "" else " Some phones stop background apps to save power: if the EQ or battery stops updating, set Tunelace's battery use to Unrestricted.",
+            maxLines = 6,
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!free) SecondaryButton("App battery settings") {
+                runCatching {
+                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", context.packageName, null)))
+                }
+            }
+            PrimaryButton("Got it") { core.store.update { it.copy(onboarded = true) } }
+        }
+    }
 }
 

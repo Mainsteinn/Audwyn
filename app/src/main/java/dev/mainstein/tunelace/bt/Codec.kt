@@ -32,7 +32,17 @@ data class CodecInfo(val type: Int, val sampleRate: Int, val bits: Int, val spec
     val label: String get() = buildString {
         append(name)
         val k = kbps
-        if (k != null) append(" · ").append(k).append(" kbps") else if (type == 4) append(" · adaptive")
+        // SBC and AAC change their rate with the signal and the link: the number is their ceiling.
+        if (k != null) append(" · ").append(if (type == 0 || type == 1) "≤" else "").append(k).append(" kbps") else if (type == 4) append(" · adaptive")
+    }
+
+    /** A plain explanation of the codec, for the info dialog. */
+    val about: String get() = when (type) {
+        0 -> "SBC is the basic Bluetooth codec every headset supports. Its bit rate moves with the signal and the radio link; 328 kbps is the usual ceiling."
+        1 -> "AAC is common on many headsets. Its bit rate is variable, up to about 256 kbps; how good it sounds depends a lot on the phone's encoder."
+        2, 3 -> "aptX runs at a fixed rate. aptX HD carries 24-bit audio at a higher rate."
+        4 -> "LDAC picks 330, 660 or 990 kbps, or switches between them by itself in adaptive mode. Higher rates need a strong, interference-free link."
+        else -> "The codec is chosen by the phone and the headset together. You can change it in Android's developer options."
     }
 
     val detail: String get() = buildString {

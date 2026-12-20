@@ -8,7 +8,7 @@ import kotlinx.serialization.Serializable
 import kotlin.math.ln
 
 @Serializable
-enum class PresetKind { FLAT, AUTOEQ, BUILTIN, CUSTOM }
+enum class PresetKind { FLAT, AUTOEQ, BUILTIN, CUSTOM, SAVED }
 
 /** What a device (or an app on that device) plays through. */
 @Serializable
@@ -30,6 +30,10 @@ data class DeviceProfile(
     /** Quick tone on top of every preset, in dB (see Tone). */
     val bass: Float = 0f,
     val treble: Float = 0f,
+    /** Left/right balance in dB: positive turns the left side down, negative the right. */
+    val balance: Float = 0f,
+    /** This headset's own hearing test; null uses the shared one. */
+    val hearing: HearingProfile? = null,
 )
 
 /**
@@ -82,7 +86,27 @@ data class AppState(
     val dynamicColor: Boolean = false,
     /** Pauses playback when the earbuds come out and resumes it when one goes back in (headsets that report it). */
     val earPause: Boolean = false,
-)
+    /** The user's own named curves, shared by every headset. */
+    val saved: Map<String, EqCurve> = emptyMap(),
+    /** Plays the hearing test tone in short beeps instead of a steady tone. */
+    val pulsedTone: Boolean = true,
+    /** Layout version of this file, for upgrades of older settings and backups. Files from before 1.10 have none. */
+    val schema: Int = 1,
+) {
+    /** Brings settings written by an older version up to date. Every step is safe to run on newer files too. */
+    fun upgraded(): AppState {
+        var s = this
+        // 1 -> 2: saved curves, balance and per-headset hearing tests arrived; all default to "none", nothing to move.
+        if (s.schema < 2) s = s.copy(schema = 2)
+        return s
+    }
+
+    companion object {
+        const val SCHEMA = 2
+        const val MAX_SAVED = 30
+        const val BALANCE = 6f
+    }
+}
 
 object BuiltinPresets {
     private fun pk(f: Float, g: Float, q: Float) = EqFilter(FilterType.PEAK, f, g, q)

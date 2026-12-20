@@ -40,17 +40,22 @@ import dev.mainstein.tunelace.bt.Headset
 import dev.mainstein.tunelace.bt.NoiseMode
 import dev.mainstein.tunelace.ui.MainActivity
 
-private val Navy = Color(0xFF1F3A5F)
-private val Surface = Color(0xFFFFFFFF)
-private val Muted = Color(0xFF6B7686)
-private val Soft = Color(0xFFDCE7F5)
+// Day and night pairs: the launcher switches them with the system theme.
+private val Navy = androidx.glance.color.ColorProvider(day = Color(0xFF1F3A5F), night = Color(0xFFDCE7F5))
+private val Surface = androidx.glance.color.ColorProvider(day = Color(0xFFFFFFFF), night = Color(0xFF141C27))
+private val OnNavy = androidx.glance.color.ColorProvider(day = Color(0xFFFFFFFF), night = Color(0xFF141C27))
+private val Muted = androidx.glance.color.ColorProvider(day = Color(0xFF6B7686), night = Color(0xFF9AA6B5))
+private val Soft = androidx.glance.color.ColorProvider(day = Color(0xFFDCE7F5), night = Color(0xFF26354A))
 
 class TunelaceWidget : GlanceAppWidget() {
+    // One row when the widget is resized low; the full card otherwise.
+    override val sizeMode = androidx.glance.appwidget.SizeMode.Responsive(setOf(androidx.compose.ui.unit.DpSize(180.dp, 48.dp), androidx.compose.ui.unit.DpSize(180.dp, 120.dp)))
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val core = Core.get(context)
         provideContent {
             val h by core.monitor.headset.collectAsState()
-            Content(h)
+            if (androidx.glance.LocalSize.current.height < 100.dp) Compact(h) else Content(h)
         }
     }
 
@@ -60,13 +65,13 @@ class TunelaceWidget : GlanceAppWidget() {
             GlanceModifier.fillMaxSize().background(Surface).cornerRadius(24.dp).padding(14.dp)
                 .clickable(actionStartActivity<MainActivity>()),
         ) {
-            Text(h?.name ?: "No headset", style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 15.sp, color = ColorProvider(Navy)), maxLines = 1)
+            Text(h?.name ?: "No headset", style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Navy), maxLines = 1)
             Spacer(GlanceModifier.height(8.dp))
             val b = h?.brand
             Row(GlanceModifier.fillMaxWidth()) {
                 if (b?.left != null || b?.right != null) {
-                    Level("L", b.left); Level("R", b.right); Level("Case", b.case)
-                } else Level("Battery", b?.single ?: h?.battery)
+                    Level("L", b.left, b.leftCharging); Level("R", b.right, b.rightCharging); Level("Case", b.case, b.caseCharging)
+                } else Level("Battery", b?.single ?: h?.battery, false)
             }
             if (b != null && b.noiseModes.isNotEmpty()) {
                 Spacer(GlanceModifier.height(10.dp))
@@ -86,7 +91,7 @@ class TunelaceWidget : GlanceAppWidget() {
                             ) {
                                 Text(
                                     when (m) { NoiseMode.OFF -> "Off"; NoiseMode.TRANSPARENCY -> "Transparency"; NoiseMode.ANC -> "ANC" },
-                                    style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = ColorProvider(if (on) Surface else Navy)),
+                                    style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = if (on) OnNavy else Navy),
                                 )
                             }
                         }
@@ -97,12 +102,30 @@ class TunelaceWidget : GlanceAppWidget() {
     }
 
     @Composable
-    private fun androidx.glance.layout.RowScope.Level(label: String, value: Int?) {
+    private fun androidx.glance.layout.RowScope.Level(label: String, value: Int?, charging: Boolean) {
         Column(GlanceModifier.defaultWeight()) {
-            Text(value?.let { "$it%" } ?: "–", style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 18.sp, color = ColorProvider(Navy)))
-            Text(label, style = TextStyle(fontSize = 11.sp, color = ColorProvider(Muted)))
+            Text((value?.let { "$it%" } ?: "–") + if (charging) " ⚡" else "", style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Navy))
+            Text(label, style = TextStyle(fontSize = 11.sp, color = Muted))
         }
         Spacer(GlanceModifier.width(4.dp))
+    }
+
+    /** A single row: name, battery and the noise mode, for a one-cell-high widget. */
+    @Composable
+    private fun Compact(h: Headset?) {
+        val b = h?.brand
+        val level = listOfNotNull(b?.left, b?.right).minOrNull() ?: b?.single ?: h?.battery
+        Row(
+            GlanceModifier.fillMaxSize().background(Surface).cornerRadius(20.dp).padding(horizontal = 14.dp)
+                .clickable(actionStartActivity<MainActivity>()),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(h?.name ?: "No headset", GlanceModifier.defaultWeight(), style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Navy), maxLines = 1)
+            if (h != null) Text(
+                listOfNotNull(level?.let { "$it%" }, b?.noise?.let { when (it) { NoiseMode.OFF -> "Off"; NoiseMode.TRANSPARENCY -> "Aware"; NoiseMode.ANC -> "ANC" } }).joinToString(" · "),
+                style = TextStyle(fontSize = 13.sp, color = Muted),
+            )
+        }
     }
 
     companion object {

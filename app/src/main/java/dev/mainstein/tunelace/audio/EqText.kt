@@ -33,6 +33,7 @@ object EqText {
     /** Reads a parametric EQ; null when the text has no usable filter. Filters beyond the app's limit are dropped. */
     fun parse(text: String): EqCurve? {
         if (text.length > MAX_CHARS) return null
+        parseGraphic(text)?.let { return it }
         var preamp = 0f
         val filters = ArrayList<EqFilter>()
         for (raw in text.lineSequence().take(500)) {
@@ -59,6 +60,43 @@ object EqText {
         if (filters.isEmpty()) return null
         return EqCurve(preamp, filters).sanitized()
     }
+
+    /**
+     * A "GraphicEQ: f g; f g; ..." line (Wavelet, AutoEq) turned into a parametric curve: 20 peak filters half an
+     * octave apart, fitted to the points by a few rounds of correction.
+     */
+    fun parseGraphic(text: String): EqCurve? {
+        val line = text.lineSequence().take(500).map { it.trim() }.firstOrNull { it.startsWith("GraphicEQ:", ignoreCase = true) } ?: return null
+        val points = line.substringAfter(':').split(';').take(1000).mapNotNull { pair ->
+            val n = NUMBER.findAll(pair).map { it.value.toFloatOrNull() }.toList()
+            if (n.size < 2) return@mapNotNull null
+            val f = n[0] ?: return@mapNotNull null; val g = n[1] ?: return@mapNotNull null
+            if (!f.isFinite() || !g.isFinite() || f !in 10f..24000f) null else f to g.coerceIn(-EqFilter.MAX_GAIN, EqFilter.MAX_GAIN)
+        }.sortedBy { it.first }.distinctBy { it.first }
+        if (points.size < 2) return null
+        fun target(f: Double): Double {
+            if (f <= points.first().first) return points.first().second.toDouble()
+            if (f >= points.last().first) return points.last().second.toDouble()
+            val j = points.indexOfLast { it.first <= f }
+            val (f0, g0) = points[j]; val (f1, g1) = points[j + 1]
+            val t = Math.log(f / f0) / Math.log(f1.toDouble() / f0)
+            return g0 + (g1 - g0) * t
+        }
+        val centres = DoubleArray(EqCurve.MAX_FILTERS) { 25.0 * Math.pow(2.0, it / 2.0) }
+        val want = DoubleArray(centres.size) { target(centres[it]) }
+        val g = FloatArray(centres.size) { want[it].toFloat() }
+        fun build() = EqCurve(0f, centres.indices.map { EqFilter(FilterType.PEAK, centres[it].toFloat(), g[it], GRAPHIC_Q).sanitized() })
+        repeat(8) {
+            val now = build()
+            for (i in g.indices) g[i] = (g[i] + 0.6f * (want[i] - now.responseDb(centres[i])).toFloat()).coerceIn(-EqFilter.MAX_GAIN, EqFilter.MAX_GAIN)
+        }
+        val c = build()
+        // Headroom for the loudest point of the fitted response, not of any single filter: neighbours add up.
+        val peak = (0..60).maxOf { c.responseDb(20.0 * Math.pow(1000.0, it / 60.0)) }
+        return c.copy(preamp = -maxOf(peak.toFloat(), 0f)).sanitized()
+    }
+
+    private const val GRAPHIC_Q = 2.87f
 
     private val NUMBER = Regex("[-+]?\\d+(?:\\.\\d+)?")
     private val FILTER = Regex(

@@ -127,10 +127,19 @@ class HeadsetMonitor(private val context: Context) {
     fun showForTest(h: Headset?) { _headset.value = h }
 
     /** Re-reads the connected devices, e.g. after the user grants the Bluetooth permission. */
+    private val _connected = kotlinx.coroutines.flow.MutableStateFlow<List<Pair<String, String>>>(emptyList())
+    /** Every connected audio device as (address, name), for switching when more than one is connected. */
+    val connected: kotlinx.coroutines.flow.StateFlow<List<Pair<String, String>>> = _connected
+    @Volatile private var preferred: String? = null
+
+    /** Shows and controls [address] instead of the current headset, while both stay connected. */
+    fun choose(address: String) { preferred = address; refresh() }
+
     fun refresh() {
         val connected = runCatching { a2dp?.connectedDevices }.getOrNull().orEmpty()
+        _connected.value = if (hasPermission()) connected.map { it.address to runCatching { nameOf(it) }.getOrDefault(it.address) } else emptyList()
         val current = _headset.value?.address
-        val pick = connected.firstOrNull { it.address == current } ?: connected.firstOrNull()
+        val pick = connected.firstOrNull { it.address == preferred } ?: connected.firstOrNull { it.address == current } ?: connected.firstOrNull()
         if (pick == null) { closeLink(); _headset.value = null } else select(pick)
     }
 

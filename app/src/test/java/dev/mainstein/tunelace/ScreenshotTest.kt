@@ -43,7 +43,7 @@ class ScreenshotTest {
         val model = db.match("WF-1000XM5")!!
         val address = "00:11:22:33:44:55"
         core.store.update { s ->
-            s.copy(hearing = HearingProfile(listOf(250f, 500f, 1000f, 2000f, 3000f, 4000f, 6000f, 8000f),
+            s.copy(onboarded = true, hearing = HearingProfile(listOf(250f, 500f, 1000f, 2000f, 3000f, 4000f, 6000f, 8000f),
                 listOf(2f, 0f, 0f, 3f, 5f, 8f, 12f, 16f), listOf(0f, 1f, 1f, 2f, 6f, 10f, 14f, 20f), 1766000000000))
         }
         core.store.updateDevice(address) {
@@ -68,7 +68,7 @@ class ScreenshotTest {
 
     @Test fun device() = shot(Tab.DEVICE, "device")
     @Test fun equalizer() = shot(Tab.EQ, "equalizer")
-    @Test fun equalizerBands() = shot(Tab.EQ, "equalizer-bands", scrollTo = "Bass and treble")
+    @Test fun equalizerBands() = shot(Tab.EQ, "equalizer-bands", scrollTo = "Bass, treble and balance")
     @Test fun hearing() = shot(Tab.HEARING, "hearing")
     @Test fun settings() = shot(Tab.SETTINGS, "settings")
 

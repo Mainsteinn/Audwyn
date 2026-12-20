@@ -41,10 +41,10 @@ class Store private constructor(context: Context) {
     }
 
     private fun load(): AppState = try {
-        if (file.baseFile.exists()) json.decodeFromString(AppState.serializer(), file.readFully().decodeToString()) else AppState()
+        if (file.baseFile.exists()) json.decodeFromString(AppState.serializer(), file.readFully().decodeToString()).upgraded() else AppState(schema = AppState.SCHEMA)
     } catch (e: Exception) {
         Log.w(TAG, "Settings unreadable, starting fresh", e)
-        AppState()
+        AppState(schema = AppState.SCHEMA)
     }
 
     private fun save(state: AppState) {

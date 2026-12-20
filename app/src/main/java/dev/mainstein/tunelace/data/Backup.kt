@@ -10,19 +10,21 @@ import kotlinx.serialization.json.Json
 object Backup {
     const val MAX_BYTES = 1024 * 1024
     private const val FORMAT = "tunelace-settings"
+    private const val VERSION = 2
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false; prettyPrint = true }
 
     @Serializable
     private data class File(val format: String = "", val version: Int = 1, val state: AppState = AppState())
 
-    fun export(state: AppState): String = json.encodeToString(File.serializer(), File(FORMAT, 1, state))
+    fun export(state: AppState): String = json.encodeToString(File.serializer(), File(FORMAT, VERSION, state))
 
     /** The settings in [text], or null when it isn't a Tunelace backup. */
     fun restore(text: String): AppState? {
         if (text.length > MAX_BYTES) return null
         val f = runCatching { json.decodeFromString(File.serializer(), text) }.getOrNull() ?: return null
         if (f.format != FORMAT) return null
-        return sanitize(f.state).copy(onboarded = true)
+        // Older backups are upgraded; a newer one is read as far as this version understands it.
+        return sanitize(f.state.upgraded()).copy(onboarded = true)
     }
 
     fun sanitize(s: AppState): AppState = s.copy(
@@ -36,13 +38,18 @@ object Backup {
                 appNoise = p.appNoise.entries.take(MAX_APPS).associate { (k, v) -> k.take(255) to v },
                 bass = finite(p.bass).coerceIn(-6f, 6f),
                 treble = finite(p.treble).coerceIn(-6f, 6f),
+                balance = finite(p.balance).coerceIn(-AppState.BALANCE, AppState.BALANCE),
+                hearing = p.hearing?.let(::hearing)?.takeIf { it.isValid },
             )
         },
-        hearing = s.hearing.takeIf { h ->
-            h.freqs.size <= 32 && h.left.size <= 32 && h.right.size <= 32 && (h.freqs + h.left + h.right).all { it.isFinite() } && h.freqs.all { it in 20f..20000f }
-        }?.let { h -> h.copy(left = h.left.map { it.coerceIn(-20f, 100f) }, right = h.right.map { it.coerceIn(-20f, 100f) }) } ?: HearingProfile(),
+        hearing = hearing(s.hearing) ?: HearingProfile(),
+        saved = s.saved.entries.take(AppState.MAX_SAVED).associate { (k, v) -> k.take(40) to v.sanitized() },
         lowBatteryLevel = s.lowBatteryLevel.coerceIn(5, 50),
     )
+
+    private fun hearing(h: HearingProfile): HearingProfile? = h.takeIf {
+        h.freqs.size <= 32 && h.left.size <= 32 && h.right.size <= 32 && (h.freqs + h.left + h.right).all { it.isFinite() } && h.freqs.all { it in 20f..20000f }
+    }?.let { h.copy(left = h.left.map { it.coerceIn(-20f, 100f) }, right = h.right.map { it.coerceIn(-20f, 100f) }) }
 
     private fun finite(v: Float) = if (v.isFinite()) v else 0f
     private const val MAX_DEVICES = 64
