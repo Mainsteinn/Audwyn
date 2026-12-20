@@ -243,7 +243,7 @@ fun EqScreen(core: Core) {
                 if (profile.preset.kind == PresetKind.CUSTOM && model != null) Text("┅ Model", fontSize = 11.sp, color = LocalPalette.current.accent)
             }
             Spacer(Modifier.height(10.dp))
-            PresetChips(profile, compact = true) { ref -> update { it.copy(preset = ref, eqEnabled = true) } }
+            PresetChips(profile, compact = true, saved = remember(state.saved) { state.saved.keys.toList() }) { ref -> update { it.copy(preset = ref, eqEnabled = true) } }
             if (profile.preset.kind != PresetKind.FLAT) {
                 val pct = Math.round(profile.strength * 100)
                 LabeledSlider("Strength", "$pct%", profile.strength) { f ->
@@ -255,59 +255,67 @@ fun EqScreen(core: Core) {
             CompareRow(core, profile.eqEnabled && !offline) { comparing = it }
         }
 
-        Segmented(
-            listOf(Segment("Simple", null, false), Segment("Advanced", null, true)),
-            advanced,
-        ) { advanced = it as Boolean; selected = -1 }
+        // Below the graph, one section at a time keeps the screen short.
+        var section by rememberSaveable(address) { mutableIntStateOf(0) }
+        Segmented(listOf(Segment("Adjust", null, 0), Segment("Tone", null, 1), Segment("Tools", null, 2)), section) { section = it as Int }
 
-        if (!advanced) {
-            BandsCard(shown, exact = GraphicEq.exact(shown) != null, canUndo = history.isNotEmpty(), onUndo = undo) { gains ->
-                edit(GraphicEq.curve(gains, shown.preamp.coerceAtMost(0f)))
-            }
-            TemplatesCard(model) { c -> edit(c) }
-            SavedCard(core, address, profile, shown) { ref -> update { it.copy(preset = ref, eqEnabled = true) } }
-        } else {
-            Card {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Sub("Graph scale", Modifier.weight(1f))
-                    RANGES.forEach { r -> Chip("±${r.toInt()} dB", range == r) { range = r } }
+        when (section) {
+            0 -> {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
+                    Sub(if (advanced) "Parametric filters" else "10 bands", Modifier.weight(1f))
+                    Chip("Simple", !advanced) { advanced = false; selected = -1 }
+                    Spacer(Modifier.width(6.dp))
+                    Chip("Advanced", advanced) { advanced = true; selected = -1 }
                 }
-                Sub("Drag a point on the graph, or tap one to fine-tune it below.", Modifier.padding(top = 8.dp), maxLines = 2)
-            }
-            FilterList(
-                curve = shown,
-                range = range,
-                selected = selected,
-                onSelect = { selected = it },
-                canUndo = history.isNotEmpty(),
-                onUndo = undo,
-                onEdit = ::edit,
-            )
-            SavedCard(core, address, profile, shown) { ref -> update { it.copy(preset = ref, eqEnabled = true) } }
-        }
-
-        ToneCard(profile, onLoudness = { on -> update { it.copy(loudness = on) } }, onBalance = { b -> update { it.copy(balance = b) } }) { bass, treble -> update { it.copy(bass = bass, treble = treble) } }
-
-        Card(padding = 0.dp) {
-            ListRow("Volume when it connects", "Sets the media volume as soon as this headset connects") {}
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf<Int?>(null, 20, 30, 40, 50, 60).forEach { v ->
-                    Chip(v?.let { "$it%" } ?: "Leave", profile.connectVolume == v) { update { it.copy(connectVolume = v) } }
+                if (!advanced) {
+                    BandsCard(shown, exact = GraphicEq.exact(shown) != null, canUndo = history.isNotEmpty(), onUndo = undo) { gains ->
+                        edit(GraphicEq.curve(gains, shown.preamp.coerceAtMost(0f)))
+                    }
+                } else {
+                    Card {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Sub("Graph scale", Modifier.weight(1f))
+                            RANGES.forEach { r -> Chip("±${r.toInt()} dB", range == r) { range = r } }
+                        }
+                        Sub("Drag a point on the graph, or tap one to fine-tune it below.", Modifier.padding(top = 8.dp), maxLines = 2)
+                    }
+                    FilterList(
+                        curve = shown,
+                        range = range,
+                        selected = selected,
+                        onSelect = { selected = it },
+                        canUndo = history.isNotEmpty(),
+                        onUndo = undo,
+                        onEdit = ::edit,
+                    )
                 }
             }
-        }
-
-        if ((profile.hearing ?: state.hearing).isValid) {
-            Card(padding = 0.dp) {
-                ListRow("Personal hearing correction", if (profile.hearing != null) "From this headset's hearing test, applied per ear" else "From your hearing test, applied per ear") {
-                    Toggle(profile.hearingCorrection, { on -> update { it.copy(hearingCorrection = on) } })
+            1 -> {
+                ToneCard(profile, onLoudness = { on -> update { it.copy(loudness = on) } }, onBalance = { b -> update { it.copy(balance = b) } }) { bass, treble -> update { it.copy(bass = bass, treble = treble) } }
+                if ((profile.hearing ?: state.hearing).isValid) {
+                    Card(padding = 0.dp) {
+                        ListRow("Personal hearing correction", if (profile.hearing != null) "From this headset's hearing test, applied per ear" else "From your hearing test, applied per ear") {
+                            Toggle(profile.hearingCorrection, { on -> update { it.copy(hearingCorrection = on) } })
+                        }
+                    }
+                }
+                Card(padding = 0.dp) {
+                    ListRow("Volume when it connects", "Sets the media volume as soon as this headset connects") {}
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf<Int?>(null, 20, 30, 40, 50, 60).forEach { v ->
+                            Chip(v?.let { "$it%" } ?: "Leave", profile.connectVolume == v) { update { it.copy(connectVolume = v) } }
+                        }
+                    }
                 }
             }
+            else -> {
+                TemplatesCard(model) { c -> edit(c) }
+                SavedCard(core, address, profile, shown) { ref -> update { it.copy(preset = ref, eqEnabled = true) } }
+                ShareCard(hName, core.effectiveCurve(profile), profileText = {
+                    EqText.profileText(hName, model?.name, presetLabel(profile.preset, profile), profile.bass, profile.treble, profile.balance, core.effectiveCurve(profile))
+                }) { imported -> update { it.copy(custom = imported, preset = PresetRef(PresetKind.CUSTOM), eqEnabled = true) } }
+            }
         }
-
-        ShareCard(hName, core.effectiveCurve(profile), profileText = {
-            EqText.profileText(hName, model?.name, presetLabel(profile.preset, profile), profile.bass, profile.treble, profile.balance, core.effectiveCurve(profile))
-        }) { imported -> update { it.copy(custom = imported, preset = PresetRef(PresetKind.CUSTOM), eqEnabled = true) } }
     }
     if (searching) {
         // The name of the headset being edited, connected or not.
@@ -331,7 +339,7 @@ private fun EditableGraph(curve: EqCurve, compare: EqCurve?, range: Float, selec
     val edit by rememberUpdatedState(onEdit)
     var active by remember { mutableIntStateOf(-1) }
     Box(Modifier.fillMaxWidth().height(200.dp)) {
-        CurveGraph(curve, Modifier.matchParentSize(), compare = compare, range = range, grid = true, applied = applied)
+        CurveGraph(curve, Modifier.matchParentSize(), compare = compare, range = range, grid = true, applied = applied, animate = !editable)
         // dB scale along the left edge (the curve spans 90% of the half height).
         Column(Modifier.matchParentSize().padding(vertical = 4.dp), verticalArrangement = Arrangement.SpaceBetween) {
             listOf("+${range.toInt()}", "0", "-${range.toInt()}").forEach { Text(it, fontSize = 9.sp, color = p.muted.copy(alpha = 0.8f)) }
@@ -426,7 +434,8 @@ private fun FilterList(
         Row(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             TextAction("Undo", canUndo, onUndo)
             TextAction("Sort by frequency", curve.filters.size > 1) { onSelect(-1); onEdit(EqEdit.sortByFreq(curve)) }
-            TextAction("Clear", curve.filters.isNotEmpty() || curve.preamp != 0f) { onSelect(-1); onEdit(EqCurve.FLAT) }
+            val undoBar = LocalUndo.current
+            TextAction("Clear", curve.filters.isNotEmpty() || curve.preamp != 0f) { onSelect(-1); onEdit(EqCurve.FLAT); undoBar.show("Cleared all filters", onUndo) }
         }
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 10.dp)) {
             FineControl(
@@ -732,7 +741,8 @@ private fun BandsCard(curve: EqCurve, exact: Boolean, canUndo: Boolean, onUndo: 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Title("10-band EQ", Modifier.weight(1f))
             SmallAction("Undo", canUndo, onUndo)
-            SmallAction("Reset", gains.any { it != 0f }) { onChange(FloatArray(GraphicEq.FREQS.size)) }
+            val undoBar = LocalUndo.current
+            SmallAction("Reset", gains.any { it != 0f }) { onChange(FloatArray(GraphicEq.FREQS.size)); undoBar.show("Reset the 10 bands", onUndo) }
         }
         Sub(
             if (exact) "Drag a band up or down. Double tap to reset it."
@@ -870,10 +880,13 @@ private fun SavedCard(core: Core, address: String, profile: DeviceProfile, curre
     var naming by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     val chosen = profile.preset.takeIf { it.kind == PresetKind.SAVED }?.name
+    val undoBar = LocalUndo.current
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Title("My presets", Modifier.weight(1f))
             if (chosen != null) SmallAction("Delete", true) {
+                val before = core.store.state.value
+                undoBar.show("Deleted \"$chosen\"") { core.store.update { it.copy(saved = before.saved, devices = before.devices) } }
                 // Every headset or app still pointing at it keeps the sound, as its custom curve.
                 core.store.update { s ->
                     val curve = s.saved[chosen] ?: current

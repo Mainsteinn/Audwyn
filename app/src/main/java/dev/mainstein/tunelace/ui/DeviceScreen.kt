@@ -1,6 +1,12 @@
 package dev.mainstein.tunelace.ui
 
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.semantics.clearAndSetSemantics
 
@@ -211,10 +217,14 @@ private fun BatteryCard(core: Core, h: Headset) {
     val low = settings.lowBatteryLevel
     Card {
         if (b?.left != null || b?.right != null || b?.case != null) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                Battery("Left", b.left, b.leftCharging, low = low) { Text("L", fontWeight = FontWeight.Bold, color = p.text) }
-                Battery("Right", b.right, b.rightCharging, low = low) { Text("R", fontWeight = FontWeight.Bold, color = p.text) }
-                Battery("Case", b.case, b.caseCharging, p.accent, low = low) { Icon(R.drawable.ic_case, p.text, 22.dp) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Earbuds(b.leftInEar, b.rightInEar)
+                Spacer(Modifier.width(16.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    BatteryBar("Left", b.left, b.leftCharging, low) { Text("L", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = p.text) }
+                    BatteryBar("Right", b.right, b.rightCharging, low) { Text("R", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = p.text) }
+                    if (b.case != null || b.caseCharging) BatteryBar("Case", b.case, b.caseCharging, low) { Icon(R.drawable.ic_case, p.text, 16.dp) }
+                }
             }
         } else {
             val level = b?.single ?: h.battery
@@ -276,28 +286,6 @@ private fun BatteryGraph(samples: List<dev.mainstein.tunelace.data.BatterySample
     }
 }
 
-@Composable
-private fun Battery(label: String, value: Int?, charging: Boolean, color: androidx.compose.ui.graphics.Color = LocalPalette.current.primary, low: Int = 20, icon: @Composable () -> Unit) {
-    val p = LocalPalette.current
-    // Read as one item: "Left, 80 percent, charging".
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clearAndSetSemantics {
-        contentDescription = listOfNotNull(label, value?.let { "$it percent" } ?: "unknown", "charging".takeIf { charging }).joinToString(", ")
-    }) {
-        // Charging: the ring breathes and a bolt sits under the icon.
-        val pulse = if (charging) androidx.compose.animation.core.rememberInfiniteTransition(label = "charge").animateFloat(
-            0.45f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900), androidx.compose.animation.core.RepeatMode.Reverse), label = "a",
-        ).value else 1f
-        Ring(value, levelColor(value, low, color).copy(alpha = pulse)) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                icon()
-                if (charging) Text("⚡", fontSize = 10.sp, color = p.warn)
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(value?.let { "$it%" } ?: "–", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = p.text)
-        Sub(if (charging) "$label · charging" else label)
-    }
-}
 
 @Composable
 private fun NoiseCard(core: Core, h: Headset) {
@@ -411,6 +399,7 @@ private fun EqCard(core: Core, address: String, profile: DeviceProfile, onOpen: 
         }
         CurveGraph(if (profile.eqEnabled) curve else dev.mainstein.tunelace.audio.EqCurve.FLAT, Modifier.fillMaxWidth().height(84.dp).padding(vertical = 8.dp))
         PresetChips(profile, compact = true, saved = saved) { ref -> core.store.updateDevice(address) { it.copy(preset = ref, eqEnabled = true) } }
+        if (saved.isEmpty()) Sub("Save your own presets in Equalizer › Tools to switch here with one tap.", Modifier.padding(top = 6.dp), maxLines = 2)
     }
 }
 
@@ -486,6 +475,67 @@ fun levelColor(value: Int?, low: Int, normal: androidx.compose.ui.graphics.Color
         value <= low -> p.danger
         value <= 30 -> p.warn
         else -> normal
+    }
+}
+
+/**
+ * The two earbuds, drawn flat: a round body with the ear tip pointing inward, the right one mirrored. An earbud
+ * the headset reports as out of the ear is drawn light; when nothing is reported, both are drawn as worn.
+ */
+@Composable
+private fun Earbuds(leftIn: Boolean?, rightIn: Boolean?) {
+    val p = LocalPalette.current
+    val known = leftIn != null || rightIn != null
+    val leftOn = !known || leftIn == true
+    val rightOn = !known || rightIn == true
+    val lc by animateColorAsState(if (leftOn) p.primary else p.track, label = "l")
+    val rc by animateColorAsState(if (rightOn) p.primary else p.track, label = "r")
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Bud(lc, mirror = false)
+            Bud(rc, mirror = true)
+        }
+        if (known) {
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(if (leftIn == true) "in ear" else "out", Modifier.width(58.dp), fontSize = 11.sp, color = if (leftIn == true) p.text else p.muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Text(if (rightIn == true) "in ear" else "out", Modifier.width(58.dp), fontSize = 11.sp, color = if (rightIn == true) p.text else p.muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Bud(color: androidx.compose.ui.graphics.Color, mirror: Boolean) {
+    // Ear tip: the body colour mixed toward white, so it reads as a softer silicone part.
+    val tip = androidx.compose.ui.graphics.lerp(color, androidx.compose.ui.graphics.Color.White, 0.35f)
+    androidx.compose.foundation.Canvas(Modifier.size(58.dp).graphicsLayer { if (mirror) scaleX = -1f }) {
+        val u = size.width / 70f
+        rotate(-38f, androidx.compose.ui.geometry.Offset(30 * u, 38 * u)) {
+            drawRoundRect(tip, androidx.compose.ui.geometry.Offset(30 * u, 27 * u), androidx.compose.ui.geometry.Size(36 * u, 22 * u), androidx.compose.ui.geometry.CornerRadius(11 * u))
+        }
+        drawCircle(color, 23 * u, androidx.compose.ui.geometry.Offset(30 * u, 38 * u))
+    }
+}
+
+/** One battery as a label, a bar and the percentage, red or amber when low and with a bolt while charging. */
+@Composable
+private fun BatteryBar(name: String, value: Int?, charging: Boolean, low: Int, label: @Composable () -> Unit) {
+    val p = LocalPalette.current
+    val color = levelColor(value, low, p.primary)
+    val fill by androidx.compose.animation.core.animateFloatAsState((value ?: 0) / 100f, label = "bar")
+    Row(
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
+            contentDescription = "$name " + (value?.let { "$it percent" } ?: "unknown") + if (charging) ", charging" else ""
+        },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(18.dp), contentAlignment = Alignment.Center) { label() }
+        Box(Modifier.weight(1f).padding(horizontal = 8.dp).height(8.dp).clip(RoundedCornerShape(4.dp)).background(p.line)) {
+            Box(Modifier.fillMaxWidth(fill.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(color))
+        }
+        Text(value?.let { "$it%" } ?: "–", Modifier.widthIn(min = 40.dp), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (color == p.primary) p.text else color, textAlign = androidx.compose.ui.text.style.TextAlign.End)
+        if (charging) Text("⚡", Modifier.padding(start = 2.dp), fontSize = 12.sp, color = p.warn)
     }
 }
 

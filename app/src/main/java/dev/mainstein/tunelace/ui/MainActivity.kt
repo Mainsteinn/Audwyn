@@ -108,6 +108,8 @@ class MainActivity : ComponentActivity() {
 fun App(core: Core, askPermissions: () -> Unit, initial: Tab = Tab.DEVICE) {
     val p = LocalPalette.current
     var tab by rememberSaveable { mutableStateOf(initial) }
+    val undo = remember { UndoState() }
+    androidx.compose.runtime.CompositionLocalProvider(LocalUndo provides undo) {
     Box(Modifier.fillMaxSize().background(p.bg)) {
         AnimatedContent(tab, transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(150)) }, label = "tab") { t ->
             when (t) {
@@ -123,7 +125,9 @@ fun App(core: Core, askPermissions: () -> Unit, initial: Tab = Tab.DEVICE) {
                 .background(Brush.verticalGradient(listOf(p.bg.copy(alpha = 0f), p.bg.copy(alpha = 0.92f), p.bg)))
         )
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()).background(p.bg))
+        UndoBar(undo, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 84.dp))
         FloatingNav(tab, Modifier.align(Alignment.BottomCenter)) { tab = it }
+    }
     }
 }
 

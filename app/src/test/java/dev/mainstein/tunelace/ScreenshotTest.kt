@@ -68,7 +68,7 @@ class ScreenshotTest {
 
     @Test fun device() = shot(Tab.DEVICE, "device")
     @Test fun equalizer() = shot(Tab.EQ, "equalizer")
-    @Test fun equalizerBands() = shot(Tab.EQ, "equalizer-bands", scrollTo = "Bass, treble and balance")
+    @Test fun equalizerBands() = shot(Tab.EQ, "equalizer-bands", scrollTo = "16k")
     @Test fun hearing() = shot(Tab.HEARING, "hearing")
     @Test fun settings() = shot(Tab.SETTINGS, "settings")
 

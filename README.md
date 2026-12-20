@@ -38,6 +38,7 @@
 | **Per app** | Different presets and noise control for your music player, podcasts and video; the noise mode goes back when the app stops. |
 | **Headset controls** | Extra settings where the headset offers them: find my earbuds, the earbuds' own EQ and touch lock on Galaxy Buds, standard, adaptive or wind ANC on Qualcomm based earbuds. Firmware version and Android's spatial audio state are shown too. |
 | **Pause when taken out** | Music pauses when both earbuds come out and resumes when one goes back in, on headsets that report it (Galaxy Buds). |
+| **Tidy screens** | The Equalizer splits into Adjust, Tone and Tools; the Hearing tab switches between the hearing test, the sound check and the microphone test. Earbuds show whether each one is in your ear, the curve glides between presets, and clearing filters, resetting bands or deleting a preset can be undone for a few seconds. |
 | **Backup** | Save every setting to a file and restore it after a reinstall or on a new phone. |
 | **Microphone test** | Records five seconds through the headset microphone and plays them back, as often as you like, so you hear what callers hear. Nothing is saved. |
 | **Widget and tiles** | Battery, charging, noise control and an EQ switch on the home screen in light, dark or your wallpaper colours, also as a one-row widget; EQ and noise control in Quick Settings. |

@@ -1,5 +1,7 @@
 package dev.mainstein.tunelace.ui
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.semantics.semantics
@@ -106,22 +108,26 @@ class Segment(val label: String, @DrawableRes val icon: Int?, val key: Any)
 @Composable
 fun Segmented(items: List<Segment>, selected: Any?, enabled: Boolean = true, onSelect: (Any) -> Unit) {
     val p = LocalPalette.current
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.bg).padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        items.forEach { s ->
-            val on = s.key == selected
-            val bg by animateColorAsState(if (on) p.primary else Color.Transparent, label = "seg")
-            val fg = if (on) p.onPrimary else if (enabled) p.muted else p.track
-            Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(bg)
-                    .clickable(enabled = enabled, role = Role.RadioButton) { onSelect(s.key) }
-                    .padding(vertical = if (s.icon != null) 10.dp else 9.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                if (s.icon != null) { Icon(s.icon, fg, 20.dp); Spacer(Modifier.height(4.dp)) }
-                Text(s.label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1)
+    val index = items.indexOfFirst { it.key == selected }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.bg).padding(4.dp)) {
+        // One dark pill slides under the chosen item instead of each item fading on its own.
+        val gap = 4.dp
+        val w = (maxWidth - gap * (items.size - 1)) / items.size
+        val x by androidx.compose.animation.core.animateDpAsState((w + gap) * index.coerceAtLeast(0), androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 500f), label = "seg")
+        if (index >= 0) Box(Modifier.offset(x = x).width(w).height(if (items.any { it.icon != null }) 62.dp else 36.dp).clip(RoundedCornerShape(10.dp)).background(p.primary))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+            items.forEach { s ->
+                val on = s.key == selected
+                val fg by animateColorAsState(if (on) p.onPrimary else if (enabled) p.muted else p.track, label = "segText")
+                Column(
+                    Modifier.weight(1f).height(if (s.icon != null) 62.dp else 36.dp).clip(RoundedCornerShape(10.dp))
+                        .clickable(enabled = enabled, role = Role.RadioButton) { onSelect(s.key) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    if (s.icon != null) { Icon(s.icon, fg, 20.dp); Spacer(Modifier.height(4.dp)) }
+                    Text(s.label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1)
+                }
             }
         }
     }
@@ -172,10 +178,28 @@ fun Ring(value: Int?, color: Color, modifier: Modifier = Modifier, content: @Com
 }
 
 /** Frequency response graph. [compare] draws a second, dashed curve (the AutoEq target, or the original). */
+private const val GRAPH_POINTS = 96
+
 @Composable
-fun CurveGraph(curve: EqCurve, modifier: Modifier = Modifier, compare: EqCurve? = null, range: Float = 12f, grid: Boolean = false, applied: FloatArray? = null) {
+fun CurveGraph(curve: EqCurve, modifier: Modifier = Modifier, compare: EqCurve? = null, range: Float = 12f, grid: Boolean = false, applied: FloatArray? = null, animate: Boolean = true) {
     val p = LocalPalette.current
+    // A new preset glides from the old curve to the new one; while dragging (animate off) it follows at once.
+    val target = remember(curve) { FloatArray(GRAPH_POINTS + 1) { i -> curve.responseDb(20.0 * 1000.0.pow(i / GRAPH_POINTS.toDouble())).toFloat() } }
+    val shown = remember { mutableStateOf(target) }
+    val from = remember { mutableStateOf(target) }
+    val t = remember { androidx.compose.animation.core.Animatable(1f) }
+    LaunchedEffect(target, animate) {
+        if (!animate) { shown.value = target; from.value = target; t.snapTo(1f); return@LaunchedEffect }
+        val k = t.value
+        val start = FloatArray(target.size) { i -> from.value.getOrElse(i) { 0f } + (shown.value.getOrElse(i) { 0f } - from.value.getOrElse(i) { 0f }) * k }
+        from.value = start; shown.value = target
+        t.snapTo(0f)
+        t.animateTo(1f, androidx.compose.animation.core.tween(260))
+    }
     Canvas(modifier) {
+        val k = t.value
+        val a = from.value; val b = shown.value
+        fun sample(i: Int) = (a.getOrElse(i) { 0f } + (b.getOrElse(i) { 0f } - a.getOrElse(i) { 0f }) * k).toDouble()
         val w = size.width
         val h = size.height
         fun x(f: Double) = (log10(f / 20.0) / 3.0 * w).toFloat()
@@ -195,7 +219,12 @@ fun CurveGraph(curve: EqCurve, modifier: Modifier = Modifier, compare: EqCurve? 
             }
         }
         if (compare != null) drawPath(path(compare), p.accent, style = Stroke(2.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f, 10f))))
-        val main = path(curve)
+        val main = Path().apply {
+            for (i in 0..GRAPH_POINTS) {
+                val px = x(20.0 * 1000.0.pow(i / GRAPH_POINTS.toDouble())); val py = y(sample(i))
+                if (i == 0) moveTo(px, py) else lineTo(px, py)
+            }
+        }
         // Shade between the curve and 0 dB, so a flat curve draws only its line.
         val fill = Path().apply { addPath(main); lineTo(w, h / 2); lineTo(0f, h / 2); close() }
         drawPath(fill, p.accent.copy(alpha = 0.13f))
@@ -257,6 +286,43 @@ fun copyText(context: android.content.Context, label: String, text: String) {
     cm.setPrimaryClip(android.content.ClipData.newPlainText(label, text))
     if (android.os.Build.VERSION.SDK_INT < 33) {
         android.widget.Toast.makeText(context, "Copied", android.widget.Toast.LENGTH_SHORT).show()
+    }
+}
+
+/** A short message with an Undo action above the menu, for steps that are easy to regret. */
+class UndoState {
+    var current by androidx.compose.runtime.mutableStateOf<Pair<String, () -> Unit>?>(null)
+        private set
+    fun show(text: String, undo: () -> Unit) { current = text to undo }
+    fun dismiss() { current = null }
+}
+
+val LocalUndo = androidx.compose.runtime.staticCompositionLocalOf { UndoState() }
+
+@Composable
+fun UndoBar(state: UndoState, modifier: Modifier = Modifier) {
+    val p = LocalPalette.current
+    val item = state.current
+    LaunchedEffect(item) { if (item != null) { kotlinx.coroutines.delay(5000); if (state.current === item) state.dismiss() } }
+    androidx.compose.animation.AnimatedVisibility(
+        item != null, modifier,
+        enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInVertically { it / 2 },
+        exit = androidx.compose.animation.fadeOut(),
+    ) {
+        val shown = remember { mutableStateOf(item) }
+        if (item != null) shown.value = item
+        val (text, undo) = shown.value ?: return@AnimatedVisibility
+        Row(
+            Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = 14.dp).clip(RoundedCornerShape(14.dp))
+                .background(Color(0xFF14223A)).padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(text, Modifier.weight(1f).padding(vertical = 10.dp), color = Color.White, fontSize = 13.sp, maxLines = 2)
+            Text(
+                "Undo", Modifier.clip(RoundedCornerShape(10.dp)).clickable { undo(); state.dismiss() }.padding(horizontal = 12.dp, vertical = 10.dp),
+                color = Color(0xFF9FC3FF), fontSize = 13.sp, fontWeight = FontWeight.Bold,
+            )
+        }
     }
 }
 

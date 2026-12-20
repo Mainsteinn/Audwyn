@@ -53,8 +53,9 @@ fun HearingScreen(core: Core) {
     // Results and the per-headset switch follow whatever plays now, wired too; the mic test needs Bluetooth.
     val target by core.target.collectAsState()
     var testing by remember { mutableStateOf(false) }
+    var page by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
     Screen {
-        Header("Personal sound", "Hearing test")
+        Header("Personal sound", "Hearing")
         if (testing) {
             Test(core, state.pulsedTone, onCancel = { testing = false }) { result ->
                 core.store.update { it.copy(hearing = result) }
@@ -64,6 +65,9 @@ fun HearingScreen(core: Core) {
             }
             return@Screen
         }
+        Segmented(listOf(Segment("Hearing test", null, 0), Segment("Sound check", null, 1), Segment("Microphone", null, 2)), page) { page = it as Int }
+        if (page == 1) { SoundCheckCard(core); return@Screen }
+        if (page == 2) { MicTestCard(headset != null); return@Screen }
         val own = target?.let { state.devices[it.key]?.hearing }?.takeIf { it.isValid }
         val hp = own ?: state.hearing
         if (hp.isValid) {
@@ -102,8 +106,6 @@ fun HearingScreen(core: Core) {
             Spacer(Modifier.height(8.dp))
             PrimaryButton("Start", Modifier.fillMaxWidth()) { testing = true }
         }
-        SoundCheckCard(core)
-        MicTestCard(headset != null)
     }
 }
 
@@ -276,6 +278,7 @@ private fun SoundCheckCard(core: Core) {
     var sweep by remember { mutableFloatStateOf(0.5f) }
     var added by remember { mutableStateOf<String?>(null) }
     val target by core.target.collectAsState()
+    val undoBar = LocalUndo.current
     fun freqOf(f: Float) = (20.0 * 1000.0.pow(f.toDouble())).toFloat()
     val synth = remember { ToneSynth() }
     DisposableEffect(check != null) {
@@ -312,6 +315,8 @@ private fun SoundCheckCard(core: Core) {
                 val base = core.curveOf(prof.preset, prof)
                 if (base.filters.size < dev.mainstein.tunelace.audio.EqCurve.MAX_FILTERS) {
                     val cut = dev.mainstein.tunelace.audio.EqFilter(dev.mainstein.tunelace.audio.FilterType.PEAK, f, -3f, 4f).sanitized()
+                    val before = prof
+                    undoBar.show("Added a 3 dB cut at ${hz(f)}") { core.store.updateDevice(t.key) { before } }
                     core.store.updateDevice(t.key) {
                         it.copy(custom = base.copy(filters = base.filters + cut).sanitized(), preset = dev.mainstein.tunelace.data.PresetRef(dev.mainstein.tunelace.data.PresetKind.CUSTOM), eqEnabled = true)
                     }
