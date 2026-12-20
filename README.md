@@ -28,7 +28,7 @@
 |---|---|
 | **Knows your model** | When headphones connect, Tunelace reads their name, finds the model among 6,032 measured headphones and loads its EQ. You can search and pick another one at any time. |
 | **Measured EQ** | Presets come from the [AutoEq](https://github.com/jaakkopasanen/AutoEq) project, built from measurements by oratory1990, crinacle, Rtings and others, so the sound moves toward a neutral, research-based target. |
-| **Your own curve** | Drag the points on the graph, or type exact values for each filter's frequency, gain and Q and fine-tune them in 1 Hz, 0.1 dB and 0.01 steps. Switch filters on and off, set the preamp, undo, and zoom the graph to ±6, ±12 or ±24 dB. Bass+, Vocal, Treble+, Podcast, Loudness and Warm presets are one tap away, and bass and treble sliders sit on top of any preset. |
+| **Easy custom EQ** | Simple mode gives you ten band sliders and ready templates (Bass boost, V-shape, Vocal, Bright, Warm, Podcast, Low volume, Less harsh, Gaming): pick one and adjust the bands. Advanced mode lets you drag points on the graph or type each filter's frequency, gain and Q in 1 Hz, 0.1 dB and 0.01 steps, switch filters on and off, set the preamp, undo and zoom to ±6, ±12 or ±24 dB. Bass and treble sliders sit on top of any curve. |
 | **Import and export** | Share your EQ as Equalizer APO parametric text or GraphicEQ, and import parametric EQs from a file or the clipboard. |
 | **Hearing test** | A three-minute test plays tones in each ear and adds a gentle correction for each ear separately. |
 | **Battery** | Headset battery on every model that reports it, and each earbud plus the case on supported brands. A 24-hour graph, an estimate of the time left, low battery alerts and, if you like, the battery on the lock screen. |
@@ -46,6 +46,7 @@
 
 <p align="center">
   <img src="docs/screenshots/equalizer.webp" width="220" alt="Equalizer">
+  <img src="docs/screenshots/equalizer-bands.webp" width="220" alt="Equalizer bands and templates">
   <img src="docs/screenshots/hearing.webp" width="220" alt="Hearing test">
   <img src="docs/screenshots/settings.webp" width="220" alt="Settings">
 </p>

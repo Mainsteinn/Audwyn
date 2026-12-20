@@ -4,6 +4,8 @@ import android.Manifest
 import android.app.Application
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -57,14 +59,16 @@ class ScreenshotTest {
         Thread.sleep(300) // let the preset database finish loading
     }
 
-    private fun shot(tab: Tab, name: String) {
+    private fun shot(tab: Tab, name: String, scrollTo: String? = null) {
         compose.setContent { TunelaceTheme { App(core, {}, tab) } }
         compose.waitForIdle()
+        scrollTo?.let { compose.onNodeWithText(it).performScrollTo(); compose.waitForIdle() }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
     }
 
     @Test fun device() = shot(Tab.DEVICE, "device")
     @Test fun equalizer() = shot(Tab.EQ, "equalizer")
+    @Test fun equalizerBands() = shot(Tab.EQ, "equalizer-bands", scrollTo = "Bass and treble")
     @Test fun hearing() = shot(Tab.HEARING, "hearing")
     @Test fun settings() = shot(Tab.SETTINGS, "settings")
 

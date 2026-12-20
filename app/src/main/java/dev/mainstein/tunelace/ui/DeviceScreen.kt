@@ -346,11 +346,12 @@ private fun EqCard(core: Core, address: String, profile: DeviceProfile, onOpen: 
 }
 
 @Composable
-fun PresetChips(profile: DeviceProfile, onPick: (PresetRef) -> Unit) {
+fun PresetChips(profile: DeviceProfile, compact: Boolean = false, onPick: (PresetRef) -> Unit) {
     val refs = buildList {
         profile.model?.let { add(PresetRef(PresetKind.AUTOEQ, it)) }
         add(PresetRef(PresetKind.FLAT))
-        BuiltinPresets.all.keys.forEach { add(PresetRef(PresetKind.BUILTIN, it)) }
+        BuiltinPresets.all.keys.map { PresetRef(PresetKind.BUILTIN, it) }
+            .filter { !compact || it == profile.preset }.forEach { add(it) }
         add(PresetRef(PresetKind.CUSTOM))
     }
     Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

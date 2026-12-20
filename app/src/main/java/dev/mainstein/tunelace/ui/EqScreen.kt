@@ -58,6 +58,15 @@ import dev.mainstein.tunelace.data.DeviceProfile
 import dev.mainstein.tunelace.data.PresetKind
 import dev.mainstein.tunelace.data.PresetRef
 import dev.mainstein.tunelace.audio.EqEdit
+import dev.mainstein.tunelace.audio.GraphicEq
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.geometry.CornerRadius
+import dev.mainstein.tunelace.data.AutoEqEntry as Entry
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.size
@@ -135,6 +144,12 @@ fun EqScreen(core: Core) {
             }
         }
 
+        var advanced by rememberSaveable(address) { mutableStateOf(profile.preset.kind == PresetKind.CUSTOM && GraphicEq.exact(profile.custom) == null) }
+        val undo = {
+            history.removeLastOrNull()?.let { prev -> lastPush = 0L; selected = -1; update { it.copy(custom = prev, preset = PresetRef(PresetKind.CUSTOM)) } }
+            Unit
+        }
+
         Card {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Title(presetLabel(profile.preset, profile), Modifier.weight(1f))
@@ -144,22 +159,49 @@ fun EqScreen(core: Core) {
             EditableGraph(
                 curve = shown,
                 compare = model?.curve?.takeIf { profile.preset.kind == PresetKind.CUSTOM },
-                range = range,
-                selected = selected,
+                range = if (advanced) range else GraphicEq.RANGE,
+                selected = if (advanced) selected else -1,
+                editable = advanced,
                 onSelect = { selected = it },
                 onEdit = ::edit,
             )
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 listOf("20", "100", "1k", "10k", "20k").forEach { Sub(it) }
             }
-            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Sub("Scale", Modifier.padding(end = 4.dp))
-                RANGES.forEach { r -> Chip("±${r.toInt()} dB", range == r) { range = r } }
-            }
             Spacer(Modifier.height(10.dp))
-            PresetChips(profile) { ref -> update { it.copy(preset = ref, eqEnabled = true) } }
-            Sub("Drag a point to shape your own curve. Tap one to fine-tune it below.", Modifier.padding(top = 8.dp), maxLines = 2)
+            PresetChips(profile, compact = true) { ref -> update { it.copy(preset = ref, eqEnabled = true) } }
         }
+
+        Segmented(
+            listOf(Segment("Simple", null, false), Segment("Advanced", null, true)),
+            advanced,
+        ) { advanced = it as Boolean; selected = -1 }
+
+        if (!advanced) {
+            BandsCard(shown, exact = GraphicEq.exact(shown) != null, canUndo = history.isNotEmpty(), onUndo = undo) { gains ->
+                edit(GraphicEq.curve(gains, shown.preamp.coerceAtMost(0f)))
+            }
+            TemplatesCard(model) { c -> edit(c) }
+        } else {
+            Card {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Sub("Graph scale", Modifier.weight(1f))
+                    RANGES.forEach { r -> Chip("±${r.toInt()} dB", range == r) { range = r } }
+                }
+                Sub("Drag a point on the graph, or tap one to fine-tune it below.", Modifier.padding(top = 8.dp), maxLines = 2)
+            }
+            FilterList(
+                curve = shown,
+                range = range,
+                selected = selected,
+                onSelect = { selected = it },
+                canUndo = history.isNotEmpty(),
+                onUndo = undo,
+                onEdit = ::edit,
+            )
+        }
+
+        ToneCard(profile) { bass, treble -> update { it.copy(bass = bass, treble = treble) } }
 
         if (state.hearing.isValid) {
             Card(padding = 0.dp) {
@@ -169,25 +211,7 @@ fun EqScreen(core: Core) {
             }
         }
 
-        ToneCard(profile) { bass, treble -> update { it.copy(bass = bass, treble = treble) } }
-
-        FilterList(
-            curve = shown,
-            range = range,
-            selected = selected,
-            onSelect = { selected = it },
-            canUndo = history.isNotEmpty(),
-            onUndo = {
-                history.removeLastOrNull()?.let { prev -> lastPush = 0L; selected = -1; update { it.copy(custom = prev, preset = PresetRef(PresetKind.CUSTOM)) } }
-            },
-            onEdit = ::edit,
-        )
-
         ShareCard(h.name, core.effectiveCurve(profile)) { imported -> update { it.copy(custom = imported, preset = PresetRef(PresetKind.CUSTOM), eqEnabled = true) } }
-
-        if (model != null && profile.preset.kind == PresetKind.CUSTOM) {
-            SecondaryButton("Reset custom curve to ${model.name}", Modifier.fillMaxWidth()) { update { it.copy(custom = model.curve) } }
-        }
     }
     if (searching) {
         ModelSearch(core, onDismiss = { searching = false }) { entry ->
@@ -200,7 +224,7 @@ fun EqScreen(core: Core) {
 
 /** Response graph with a handle per filter. Tap a handle to select it; drag to move its frequency (x) and gain (y). */
 @Composable
-private fun EditableGraph(curve: EqCurve, compare: EqCurve?, range: Float, selected: Int, onSelect: (Int) -> Unit, onEdit: (EqCurve) -> Unit) {
+private fun EditableGraph(curve: EqCurve, compare: EqCurve?, range: Float, selected: Int, editable: Boolean, onSelect: (Int) -> Unit, onEdit: (EqCurve) -> Unit) {
     val p = LocalPalette.current
     val current by rememberUpdatedState(curve)
     val rangeNow by rememberUpdatedState(range)
@@ -210,6 +234,7 @@ private fun EditableGraph(curve: EqCurve, compare: EqCurve?, range: Float, selec
     var active by remember { mutableIntStateOf(-1) }
     Box(Modifier.fillMaxWidth().height(200.dp)) {
         CurveGraph(curve, Modifier.matchParentSize(), compare = compare, range = range, grid = true)
+        if (!editable) return@Box
         Canvas(
             Modifier.matchParentSize()
                 .pointerInput(Unit) {
@@ -558,3 +583,114 @@ private fun ModelSearch(core: Core, onDismiss: () -> Unit, onPick: (AutoEqEntry)
 
 fun fmt(v: Float): String = (if (v > 0) "+" else "") + "%.1f".format(Locale.ROOT, v)
 fun hz(f: Float): String = if (f >= 1000) "%.1f kHz".format(Locale.ROOT, f / 1000f).replace(".0 kHz", " kHz") else "${f.toInt()} Hz"
+
+/** The simple editor: ten vertical sliders, one per octave. Drag to set, double tap to reset a band. */
+@Composable
+private fun BandsCard(curve: EqCurve, exact: Boolean, canUndo: Boolean, onUndo: () -> Unit, onChange: (FloatArray) -> Unit) {
+    val p = LocalPalette.current
+    val gains = remember(curve) { GraphicEq.gainsOf(curve) }
+    Card {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Title("10-band EQ", Modifier.weight(1f))
+            SmallAction("Undo", canUndo, onUndo)
+            SmallAction("Reset", gains.any { it != 0f }) { onChange(FloatArray(GraphicEq.FREQS.size)) }
+        }
+        Sub(
+            if (exact) "Drag a band up or down. Double tap to reset it."
+            else "Showing the current curve as 10 bands. Moving a band turns it into your own 10-band curve.",
+            maxLines = 2,
+        )
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            GraphicEq.FREQS.indices.forEach { i ->
+                BandSlider(GraphicEq.LABELS[i], gains[i], Modifier.weight(1f)) { v ->
+                    onChange(gains.copyOf().also { it[i] = v })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SmallAction(text: String, enabled: Boolean, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Text(
+        text,
+        Modifier.clip(RoundedCornerShape(10.dp)).clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 8.dp, vertical = 6.dp),
+        fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (enabled) p.primary else p.line,
+    )
+}
+
+@Composable
+private fun BandSlider(label: String, value: Float, modifier: Modifier, onChange: (Float) -> Unit) {
+    val p = LocalPalette.current
+    val change by rememberUpdatedState(onChange)
+    val r = GraphicEq.RANGE
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(if (value == 0f) "0" else fmt(value).removeSuffix(".0"), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = if (value == 0f) p.muted else p.primary, maxLines = 1)
+        Spacer(Modifier.height(4.dp))
+        Canvas(
+            Modifier.width(30.dp).height(168.dp)
+                .semantics {
+                    contentDescription = "$label hertz band"
+                    stateDescription = "${fmt(value)} dB"
+                    progressBarRangeInfo = ProgressBarRangeInfo(value, -r..r, steps = 47)
+                    setProgress { v -> change(GraphicEq.snap(v)); true }
+                }
+                .pointerInput(Unit) {
+                    fun at(y: Float) = GraphicEq.snap(((size.height / 2f - y) / (size.height / 2f - 12.dp.toPx())) * r)
+                    detectTapGestures(onDoubleTap = { change(0f) }, onTap = { o -> change(at(o.y)) })
+                }
+                .pointerInput(Unit) {
+                    fun at(y: Float) = GraphicEq.snap(((size.height / 2f - y) / (size.height / 2f - 12.dp.toPx())) * r)
+                    detectVerticalDragGestures { c, _ -> c.consume(); change(at(c.position.y)) }
+                },
+        ) {
+            val cx = size.width / 2
+            val pad = 12.dp.toPx()
+            val mid = size.height / 2
+            fun y(v: Float) = mid - v / r * (mid - pad)
+            val track = 4.dp.toPx()
+            drawRoundRect(p.line, Offset(cx - track / 2, pad), androidx.compose.ui.geometry.Size(track, size.height - 2 * pad), CornerRadius(track))
+            drawLine(p.muted.copy(alpha = 0.5f), Offset(cx - 8.dp.toPx(), mid), Offset(cx + 8.dp.toPx(), mid), 1.dp.toPx())
+            val vy = y(value)
+            drawRoundRect(p.primary, Offset(cx - track / 2, minOf(vy, mid)), androidx.compose.ui.geometry.Size(track, abs(vy - mid)), CornerRadius(track))
+            drawCircle(p.surface, 10.dp.toPx(), Offset(cx, vy))
+            drawCircle(p.primary, 7.dp.toPx(), Offset(cx, vy))
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(label, fontSize = 10.sp, color = p.muted, maxLines = 1)
+    }
+}
+
+/** Ready-made starting points, each with a preview of its shape. Picking one replaces the custom curve (Undo restores it). */
+@Composable
+private fun TemplatesCard(model: Entry?, onPick: (EqCurve) -> Unit) {
+    val p = LocalPalette.current
+    val items = buildList {
+        model?.let { add("Recommended" to it.curve) }
+        GraphicEq.TEMPLATES.forEach { (name, g) -> add(name to GraphicEq.curve(g, -(g.maxOrNull() ?: 0f).coerceAtLeast(0f))) }
+    }
+    Card(padding = 0.dp) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp)) {
+            Title("Templates")
+            Sub("Start from one, then adjust the bands.", maxLines = 2)
+        }
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items.forEach { (name, c) ->
+                Column(
+                    Modifier.width(118.dp).clip(RoundedCornerShape(14.dp)).background(p.bg)
+                        .clickable(role = Role.Button) { onPick(c) }.padding(10.dp),
+                ) {
+                    CurveGraph(c.copy(preamp = 0f), Modifier.fillMaxWidth().height(40.dp), range = GraphicEq.RANGE)
+                    Spacer(Modifier.height(6.dp))
+                    Text(name, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.text, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
