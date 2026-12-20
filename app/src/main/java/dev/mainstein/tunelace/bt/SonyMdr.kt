@@ -97,16 +97,20 @@ class SonyMdr(private val v2: Boolean) : BrandProtocol {
             for (i in 1 until buf.size) if (buf[i] == END) { end = i; break }
             if (end < 0) break
             val body = unescape(buf.bytes, 1, end - 1)
+            val ok = body != null && body.size >= 7 && run {
+                var sum = 0
+                for (i in 0 until body.size - 1) sum += body[i].toInt() and 0xFF
+                val size = ((body[2].toInt() and 0xFF) shl 24) or ((body[3].toInt() and 0xFF) shl 16) or
+                    ((body[4].toInt() and 0xFF) shl 8) or (body[5].toInt() and 0xFF)
+                (sum and 0xFF) == (body.last().toInt() and 0xFF) && size == body.size - 7
+            }
+            // A stray start byte: skip only it, so the real frame that follows still parses.
+            if (!ok) { buf.drop(1); continue }
             buf.drop(end + 1)
-            if (body == null || body.size < 7) continue
-            var sum = 0
-            for (i in 0 until body.size - 1) sum += body[i].toInt() and 0xFF
-            if ((sum and 0xFF) != (body.last().toInt() and 0xFF)) continue
+            body!!
             val type = body[0].toInt() and 0xFF
             val rseq = body[1].toInt() and 0xFF
-            val size = ((body[2].toInt() and 0xFF) shl 24) or ((body[3].toInt() and 0xFF) shl 16) or
-                ((body[4].toInt() and 0xFF) shl 8) or (body[5].toInt() and 0xFF)
-            if (size != body.size - 7) continue
+            val size = body.size - 7
             if (type == ACK) {
                 seq = rseq
                 waitingSince = 0

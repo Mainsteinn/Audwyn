@@ -58,8 +58,9 @@ class HeadsetMonitor(private val context: Context) {
             when (intent.action) {
                 BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED -> {
                     val st = intent.getIntExtra(BluetoothProfile.EXTRA_STATE, -1)
-                    if (st == BluetoothProfile.STATE_CONNECTED) select(device)
-                    else if (st == BluetoothProfile.STATE_DISCONNECTED && device.address == _headset.value?.address) refresh()
+                    // refresh() also rebuilds the list of connected headsets, for whichever one came or went.
+                    if (st == BluetoothProfile.STATE_CONNECTED) { select(device); refresh() }
+                    else if (st == BluetoothProfile.STATE_DISCONNECTED) refresh()
                 }
                 ACTION_BATTERY_LEVEL_CHANGED -> {
                     val level = intent.getIntExtra(EXTRA_BATTERY_LEVEL, -1)

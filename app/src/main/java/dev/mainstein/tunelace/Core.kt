@@ -7,6 +7,7 @@ import dev.mainstein.tunelace.audio.EqEngine
 import dev.mainstein.tunelace.audio.EqOutput
 import dev.mainstein.tunelace.bt.Headset
 import dev.mainstein.tunelace.bt.HeadsetMonitor
+import dev.mainstein.tunelace.audio.EqFilter
 import dev.mainstein.tunelace.data.AppState
 import dev.mainstein.tunelace.data.AutoEqDb
 import dev.mainstein.tunelace.data.BuiltinPresets
@@ -150,8 +151,8 @@ class Core private constructor(val context: Context) {
         val boost = maxOf(left.max(), right.max(), 0f)
         // Balance only turns one side down, so it never needs headroom.
         val bal = p.balance.takeIf { it.isFinite() }?.coerceIn(-AppState.BALANCE, AppState.BALANCE) ?: 0f
-        if (bal > 0f) for (i in left.indices) left[i] -= bal
-        if (bal < 0f) for (i in right.indices) right[i] += bal
+        if (bal > 0f) for (i in left.indices) left[i] = (left[i] - bal).coerceAtLeast(-EqFilter.MAX_GAIN)
+        if (bal < 0f) for (i in right.indices) right[i] = (right[i] + bal).coerceAtLeast(-EqFilter.MAX_GAIN)
         // Keep headroom for the largest boost; the limiter only has to catch what's left. The tone controls' own
         // preamp cut (meant for exported curves) is left out: the real boost already covers them.
         val preamp = minOf(base.preamp, -boost).coerceAtLeast(-24f)

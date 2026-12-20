@@ -78,7 +78,10 @@ class MicTest(context: Context) {
     suspend fun replay() = withContext(Dispatchers.IO) {
         val pcm = last ?: return@withContext
         val before = _step.value
-        try { _step.value = Step.Playing; play(pcm) } finally { _step.value = before }
+        // The call route is closed by now: play as media so it reaches the headset, not the earpiece.
+        try { _step.value = Step.Playing; play(pcm, AudioAttributes.USAGE_MEDIA); _step.value = before }
+        catch (e: kotlinx.coroutines.CancellationException) { _step.value = before; throw e }
+        catch (e: Exception) { _step.value = Step.Failed("Playback failed: ${e.message ?: "audio error"}") }
     }
 
     /** Forgets the recording. */
@@ -144,10 +147,10 @@ class MicTest(context: Context) {
         }
     }
 
-    private suspend fun play(pcm: ShortArray) {
+    private suspend fun play(pcm: ShortArray, usage: Int = AudioAttributes.USAGE_VOICE_COMMUNICATION) {
         if (pcm.isEmpty()) return
         val track = AudioTrack.Builder()
-            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(usage).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
             .setAudioFormat(AudioFormat.Builder().setSampleRate(RATE).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
             .setTransferMode(AudioTrack.MODE_STATIC)
             .setBufferSizeInBytes(pcm.size * 2)

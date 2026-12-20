@@ -246,6 +246,7 @@ fun SettingsScreen(core: Core) {
             add(PresetRef(PresetKind.FLAT))
             BuiltinPresets.all.keys.forEach { add(PresetRef(PresetKind.BUILTIN, it)) }
             add(PresetRef(PresetKind.CUSTOM))
+            state.saved.keys.forEach { add(PresetRef(PresetKind.SAVED, it)) }
         }
         PickerDialog("Settings for ${label(pkg)}", onDismiss = { presetFor = null }) {
             Sub("Noise control while it plays")

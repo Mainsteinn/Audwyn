@@ -104,6 +104,7 @@ data class AppState(
     companion object {
         const val SCHEMA = 2
         const val MAX_SAVED = 30
+        const val MAX_NAME = 24
         const val BALANCE = 6f
     }
 }

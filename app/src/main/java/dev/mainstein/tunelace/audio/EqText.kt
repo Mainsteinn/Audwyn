@@ -83,7 +83,11 @@ object EqText {
             return g0 + (g1 - g0) * t
         }
         val centres = DoubleArray(EqCurve.MAX_FILTERS) { 25.0 * Math.pow(2.0, it / 2.0) }
-        val want = DoubleArray(centres.size) { target(centres[it]) }
+        val raw = DoubleArray(centres.size) { target(centres[it]) }
+        // A file with its preamp baked in sits entirely below 0 dB: move that offset to the preamp so the curve's
+        // shape, not its level, goes into the filters.
+        val offset = minOf(raw.max(), 0.0)
+        val want = DoubleArray(raw.size) { raw[it] - offset }
         val g = FloatArray(centres.size) { want[it].toFloat() }
         fun build() = EqCurve(0f, centres.indices.map { EqFilter(FilterType.PEAK, centres[it].toFloat(), g[it], GRAPHIC_Q).sanitized() })
         repeat(8) {
@@ -93,7 +97,7 @@ object EqText {
         val c = build()
         // Headroom for the loudest point of the fitted response, not of any single filter: neighbours add up.
         val peak = (0..60).maxOf { c.responseDb(20.0 * Math.pow(1000.0, it / 60.0)) }
-        return c.copy(preamp = -maxOf(peak.toFloat(), 0f)).sanitized()
+        return c.copy(preamp = -maxOf(peak.toFloat(), 0f) + offset.toFloat()).sanitized()
     }
 
     private const val GRAPHIC_Q = 2.87f

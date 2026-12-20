@@ -71,7 +71,7 @@ class TunelaceWidget : GlanceAppWidget() {
             Row(GlanceModifier.fillMaxWidth()) {
                 if (b?.left != null || b?.right != null) {
                     Level("L", b.left, b.leftCharging); Level("R", b.right, b.rightCharging); Level("Case", b.case, b.caseCharging)
-                } else Level("Battery", b?.single ?: h?.battery, false)
+                } else Level("Battery", b?.single ?: h?.battery, b?.leftCharging == true)
             }
             if (b != null && b.noiseModes.isNotEmpty()) {
                 Spacer(GlanceModifier.height(10.dp))
@@ -122,7 +122,7 @@ class TunelaceWidget : GlanceAppWidget() {
         ) {
             Text(h?.name ?: "No headset", GlanceModifier.defaultWeight(), style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Navy), maxLines = 1)
             if (h != null) Text(
-                listOfNotNull(level?.let { "$it%" }, b?.noise?.let { when (it) { NoiseMode.OFF -> "Off"; NoiseMode.TRANSPARENCY -> "Aware"; NoiseMode.ANC -> "ANC" } }).joinToString(" · "),
+                listOfNotNull(level?.let { "$it%" }, b?.noise?.let { when (it) { NoiseMode.OFF -> "Off"; NoiseMode.TRANSPARENCY -> "Transparency"; NoiseMode.ANC -> "ANC" } }).joinToString(" · "),
                 style = TextStyle(fontSize = 13.sp, color = Muted),
             )
         }

@@ -43,7 +43,7 @@ object Backup {
             )
         },
         hearing = hearing(s.hearing) ?: HearingProfile(),
-        saved = s.saved.entries.take(AppState.MAX_SAVED).associate { (k, v) -> k.take(40) to v.sanitized() },
+        saved = s.saved.entries.filter { it.key.isNotBlank() }.take(AppState.MAX_SAVED).associate { (k, v) -> k.trim().take(AppState.MAX_NAME) to v.sanitized() },
         lowBatteryLevel = s.lowBatteryLevel.coerceIn(5, 50),
     )
 

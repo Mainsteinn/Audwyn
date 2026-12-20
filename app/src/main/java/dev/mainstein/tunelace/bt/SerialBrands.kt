@@ -169,9 +169,9 @@ class UgreenHiTune : BrandProtocol {
                 val total = 8 + size
                 if (buf.size < total) break
                 val frame = buf.bytes.copyOfRange(0, total)
-                buf.drop(total)
                 val crc = (frame[total - 2].toInt() and 0xFF) or ((frame[total - 1].toInt() and 0xFF) shl 8)
-                if (crc != NothingEar.crc16(frame.copyOfRange(3, total - 2))) continue
+                if (crc != NothingEar.crc16(frame.copyOfRange(3, total - 2))) { buf.drop(1); continue }
+                buf.drop(total)
                 val p = frame.copyOfRange(6, 6 + size)
                 if (frame[3].toInt() == CMD_STATE && p.isNotEmpty()) {
                     battery(p)?.let { s = s.copy(single = it) }

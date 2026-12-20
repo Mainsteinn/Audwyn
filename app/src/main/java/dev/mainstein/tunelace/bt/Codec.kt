@@ -42,6 +42,8 @@ data class CodecInfo(val type: Int, val sampleRate: Int, val bits: Int, val spec
         1 -> "AAC is common on many headsets. Its bit rate is variable, up to about 256 kbps; how good it sounds depends a lot on the phone's encoder."
         2, 3 -> "aptX runs at a fixed rate. aptX HD carries 24-bit audio at a higher rate."
         4 -> "LDAC picks 330, 660 or 990 kbps, or switches between them by itself in adaptive mode. Higher rates need a strong, interference-free link."
+        5 -> "LC3 is the LE Audio codec. It adjusts its bit rate to the link and keeps delay low."
+        6 -> "Opus adjusts its bit rate to the link and the signal; it is used by some newer Android phones and headsets."
         else -> "The codec is chosen by the phone and the headset together. You can change it in Android's developer options."
     }
 

@@ -763,8 +763,21 @@ private fun SavedCard(core: Core, profile: DeviceProfile, current: EqCurve, onPi
         Row(verticalAlignment = Alignment.CenterVertically) {
             Title("My presets", Modifier.weight(1f))
             if (chosen != null) SmallAction("Delete", true) {
-                core.store.update { it.copy(saved = it.saved - chosen) }
-                core.store.updateDevice(core.monitor.headset.value?.address ?: return@SmallAction) { it.copy(preset = PresetRef(PresetKind.CUSTOM), custom = current) }
+                // Every headset or app still pointing at it keeps the sound, as its custom curve.
+                core.store.update { s ->
+                    val curve = s.saved[chosen] ?: current
+                    val gone = PresetRef(PresetKind.SAVED, chosen)
+                    s.copy(
+                        saved = s.saved - chosen,
+                        devices = s.devices.mapValues { (_, d) ->
+                            d.copy(
+                                preset = if (d.preset == gone) PresetRef(PresetKind.CUSTOM) else d.preset,
+                                custom = if (d.preset == gone) curve else d.custom,
+                                appPresets = d.appPresets.mapValues { (_, r) -> if (r == gone) PresetRef(PresetKind.CUSTOM) else r },
+                            )
+                        },
+                    )
+                }
             }
             SmallAction("Save current", state.saved.size < AppState.MAX_SAVED) { naming = true; name = "" }
         }
@@ -776,14 +789,14 @@ private fun SavedCard(core: Core, profile: DeviceProfile, current: EqCurve, onPi
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 androidx.compose.material3.OutlinedTextField(
-                    name, { name = it.take(24) }, Modifier.weight(1f), singleLine = true,
+                    name, { name = it.take(AppState.MAX_NAME) }, Modifier.weight(1f), singleLine = true,
                     placeholder = { Text("Name") },
                 )
                 val clean = name.trim()
-                PrimaryButton("Save", enabled = clean.isNotEmpty()) {
-                    val curve = core.effectiveCurve(profile).copy(preamp = current.preamp)
-                    core.store.update { it.copy(saved = it.saved + (clean to curve.sanitized())) }
-                    core.store.updateDevice(core.monitor.headset.value?.address ?: return@PrimaryButton) { it.copy(preset = PresetRef(PresetKind.SAVED, clean), bass = 0f, treble = 0f) }
+                // Bass, treble and balance stay separate settings on top, so a saved curve never loses filters to them.
+                PrimaryButton(if (clean in state.saved) "Replace" else "Save", enabled = clean.isNotEmpty()) {
+                    core.store.update { it.copy(saved = it.saved + (clean to current.sanitized())) }
+                    core.store.updateDevice(core.monitor.headset.value?.address ?: return@PrimaryButton) { it.copy(preset = PresetRef(PresetKind.SAVED, clean)) }
                     naming = false
                 }
             }

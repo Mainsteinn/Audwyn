@@ -175,7 +175,7 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit) 
             Card(Modifier.weight(1f), padding = 14.dp, onClick = { onOpen(Tab.HEARING) }) {
                 Sub("Hearing test")
                 Text(
-                    when { !state.hearing.isValid -> "Not taken"; profile.hearingCorrection -> "Applied"; else -> "Off" },
+                    when { !(profile.hearing ?: state.hearing).isValid -> "Not taken"; profile.hearingCorrection -> "Applied"; else -> "Off" },
                     fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = p.text,
                 )
             }

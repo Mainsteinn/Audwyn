@@ -57,3 +57,11 @@ class Release110Test {
         assertEquals(AppState.SCHEMA, r.schema)
     }
 }
+
+class Release1101Test {
+    @Test fun bakedPreampGoesToPreamp() {
+        val c = EqText.parseGraphic("GraphicEQ: 20 -2; 100 -2; 1000 -6; 10000 -6; 20000 -6")!!
+        org.junit.Assert.assertTrue(c.preamp <= -1.5f)
+        org.junit.Assert.assertTrue(kotlin.math.abs(c.responseDb(50.0)) < 1.0)
+    }
+}
