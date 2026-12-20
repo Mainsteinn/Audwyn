@@ -172,7 +172,8 @@ fun CurveGraph(curve: EqCurve, modifier: Modifier = Modifier, compare: EqCurve? 
         fun y(db: Double) = (h / 2 - db.coerceIn(-range.toDouble(), range.toDouble()) / range * (h / 2) * 0.9).toFloat()
         if (grid) {
             listOf(100.0, 1000.0, 10000.0).forEach { f -> drawLine(p.line, Offset(x(f), 0f), Offset(x(f), h), 1.dp.toPx()) }
-            listOf(-6.0, 6.0).forEach { d -> drawLine(p.line, Offset(0f, y(d)), Offset(w, y(d)), 1.dp.toPx()) }
+            // Half the range, so the guides stay useful at ±6, ±12 and ±24 dB.
+            listOf(-range / 2.0, range / 2.0).forEach { d -> drawLine(p.line, Offset(0f, y(d)), Offset(w, y(d)), 1.dp.toPx()) }
         }
         drawLine(p.line, Offset(0f, h / 2), Offset(w, h / 2), 1.dp.toPx())
         fun path(c: EqCurve): Path = Path().apply {

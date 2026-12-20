@@ -36,13 +36,15 @@ class JblProtocol4 : BrandProtocol {
 
     override fun setNoise(mode: NoiseMode, state: BrandState): List<ByteArray> {
         if (mode !in state.noiseModes) return emptyList()
-        return listOf(
-            when (mode) {
-                NoiseMode.ANC -> set(T_ANC, ON)
-                NoiseMode.OFF -> set(T_ANC, OFF)
-                NoiseMode.TRANSPARENCY -> set(if (talkThruOnly) T_TALK_THRU else T_AMBIENT, ON)
-            },
-        )
+        val through = if (talkThruOnly) T_TALK_THRU else T_AMBIENT
+        val sets = when (mode) {
+            NoiseMode.ANC -> listOf(set(T_ANC, ON))
+            NoiseMode.TRANSPARENCY -> listOf(set(through, ON))
+            // Off means neither: turning ANC off alone would leave ambient sound on.
+            NoiseMode.OFF -> listOfNotNull(set(T_ANC, OFF), if (NoiseMode.TRANSPARENCY in state.noiseModes) set(through, OFF) else null)
+        }
+        // Read back, so the screen follows what the headset actually did.
+        return sets + get(T_ANC, T_AMBIENT, T_TALK_THRU)
     }
 
     private var talkThruOnly = false

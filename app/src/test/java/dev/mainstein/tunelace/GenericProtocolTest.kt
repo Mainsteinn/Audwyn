@@ -55,6 +55,16 @@ class GenericProtocolTest {
         // A later switch on the earbuds that reads back 3 is now shown as ANC.
         feed(QualcommGaia.frame(8, 3, byteArrayOf(3), T_RESPONSE))
         assertEquals(NoiseMode.ANC, s.noise)
+        // The headset echoes the old value before switching: that echo must not be learned as the new mode.
+        g.setNoise(NoiseMode.OFF, s)
+        feed(QualcommGaia.frame(8, 3, byteArrayOf(3), T_RESPONSE))
+        feed(QualcommGaia.frame(8, 3, byteArrayOf(0), T_RESPONSE))
+        assertEquals(NoiseMode.OFF, s.noise)
+        feed(QualcommGaia.frame(8, 3, byteArrayOf(3), T_RESPONSE))
+        assertEquals(NoiseMode.ANC, s.noise)
+        // A bogus long frame doesn't block the real one behind it.
+        feed(hex("FF 04 02 F0 00") + QualcommGaia.frame(8, 3, byteArrayOf(0), T_RESPONSE))
+        assertEquals(NoiseMode.OFF, s.noise)
     }
 
     @Test fun gaiaIgnoresGarbage() {

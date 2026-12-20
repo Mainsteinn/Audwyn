@@ -1,5 +1,8 @@
 package dev.mainstein.tunelace.ui
 
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
 import android.Manifest
 import android.os.Build
@@ -67,16 +70,20 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         core = Core.get(this)
+        val initialDynamic = core.store.state.value.dynamicColor
         setContent {
-            val dynamic by core.store.state.collectAsState()
-            TunelaceTheme(dynamic.dynamicColor) { App(core, ::askPermissions) }
+            // Only the colour setting: the whole tree shouldn't recompose on every settings change.
+            val dynamic by remember { core.store.state.map { it.dynamicColor }.distinctUntilChanged() }
+                .collectAsState(initialDynamic)
+            TunelaceTheme(dynamic) { App(core, ::askPermissions) }
         }
         if (core.monitor.hasPermission()) onPermissions() else askPermissions()
     }
 
     override fun onResume() {
         super.onResume()
-        if (core.monitor.hasPermission()) core.monitor.refresh()
+        // Also picks up a permission granted in system settings while the app was away.
+        if (core.monitor.hasPermission()) onPermissions()
     }
 
     private fun askPermissions() {

@@ -205,6 +205,8 @@ private fun EditableGraph(curve: EqCurve, compare: EqCurve?, range: Float, selec
     val current by rememberUpdatedState(curve)
     val rangeNow by rememberUpdatedState(range)
     val select by rememberUpdatedState(onSelect)
+    // The gesture handlers live across recompositions: they must call the latest edit, not the first one.
+    val edit by rememberUpdatedState(onEdit)
     var active by remember { mutableIntStateOf(-1) }
     Box(Modifier.fillMaxWidth().height(200.dp)) {
         CurveGraph(curve, Modifier.matchParentSize(), compare = compare, range = range, grid = true)
@@ -241,7 +243,7 @@ private fun EditableGraph(curve: EqCurve, compare: EqCurve?, range: Float, selec
                         val gain = ((size.height / 2 - y) / (size.height / 2 * 0.9f) * r).coerceIn(-r, r)
                         val f = current.filters[i]
                         val g = if (f.type == FilterType.PEAK || abs(gain) > 0.05f) gain else f.gain
-                        onEdit(current.copy(filters = current.filters.toMutableList().also { it[i] = f.copy(freq = freq.roundToInt().toFloat(), gain = EqEdit.round1(g)).sanitized() }))
+                        edit(current.copy(filters = current.filters.toMutableList().also { it[i] = f.copy(freq = freq.roundToInt().toFloat(), gain = EqEdit.round1(g)).sanitized() }))
                     }
                 },
         ) {

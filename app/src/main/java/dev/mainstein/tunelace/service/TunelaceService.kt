@@ -88,7 +88,13 @@ class TunelaceService : Service() {
         }
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Every startForegroundService call must be answered with startForeground, even when already running.
+        if (job != null) runCatching {
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(core.monitor.headset.value), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        }
+        return START_STICKY
+    }
 
     override fun onDestroy() {
         job?.cancel()

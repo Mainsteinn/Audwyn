@@ -32,6 +32,9 @@ class QualcommGaia(private val ble: Boolean = false) : BrandProtocol {
     private var pending: NoiseMode? = null
     private var pendingAt = 0L
     private val learned = HashMap<Int, NoiseMode>()
+    // The raw value before a switch: an answer that still carries it is the old state, not the new mode.
+    private var lastRaw: Int? = null
+    private var rawBefore: Int? = null
 
     override fun hello(): List<ByteArray> = wire(listOf(
         frame(F_BATTERY, C_BATTERY_SUPPORTED),
@@ -64,6 +67,7 @@ class QualcommGaia(private val ble: Boolean = false) : BrandProtocol {
         }
         pending = mode
         pendingAt = System.currentTimeMillis()
+        rawBefore = lastRaw
         return wire(listOf(set, query(p)))
     }
 
@@ -72,6 +76,7 @@ class QualcommGaia(private val ble: Boolean = false) : BrandProtocol {
         val raw = when (value) { 0 -> 1; 1 -> 4; 2 -> 3; else -> return emptyList() }
         pending = NoiseMode.ANC
         pendingAt = System.currentTimeMillis()
+        rawBefore = lastRaw
         return wire(listOf(frame(F_ANC_V2, C_SET_MODE, raw), query(Path.ANC_V2)))
     }
 
@@ -101,6 +106,8 @@ class QualcommGaia(private val ble: Boolean = false) : BrandProtocol {
             val header = if (ext) 5 else 4
             if (buf.size < header) break
             val payloadLen = if (ext) (buf[3] shl 8) or buf[4] else buf[3]
+            // A bogus length would hold the buffer until it overflows and lose the real frames behind it.
+            if (payloadLen > MAX_PAYLOAD) { buf.drop(1); continue }
             val total = header + 4 + payloadLen + (if (flags and FLAG_CHECKSUM != 0) 1 else 0)
             if (buf.size < total) break
             val vendor = (buf[header] shl 8) or buf[header + 1]
@@ -139,9 +146,12 @@ class QualcommGaia(private val ble: Boolean = false) : BrandProtocol {
                         val modes = if (p0 == Path.ANC_V1) listOf(NoiseMode.OFF, NoiseMode.ANC)
                         else listOf(NoiseMode.OFF, NoiseMode.TRANSPARENCY, NoiseMode.ANC)
                         val raw = p[0].toInt() and 0xFF
-                        val asked = pending
-                        pending = null
-                        val noise = if (asked != null && System.currentTimeMillis() - pendingAt < 5_000) {
+                        val asked = pending?.takeIf { System.currentTimeMillis() - pendingAt < 5_000 }
+                        val stale = asked != null && raw == rawBefore
+                        // A stale echo keeps waiting for the real answer; anything else settles the switch.
+                        if (!stale) { pending = null; rawBefore = null }
+                        lastRaw = raw
+                        val noise = if (asked != null && !stale) {
                             learned.values.remove(asked)
                             learned[raw] = asked
                             asked
@@ -197,6 +207,7 @@ class QualcommGaia(private val ble: Boolean = false) : BrandProtocol {
         private val LE_RESPONSE: UUID = UUID.fromString("00001102-d102-11e1-9b23-00025b00a5a5")
         private val LE_DATA: UUID = UUID.fromString("00001103-d102-11e1-9b23-00025b00a5a5")
         private const val HEADER = 4
+        private const val MAX_PAYLOAD = 1024
         const val X_ANC_TYPE = "anc_type"
 
         private const val SOF = 0xFF

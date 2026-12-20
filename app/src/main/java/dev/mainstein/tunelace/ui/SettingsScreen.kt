@@ -1,5 +1,6 @@
 package dev.mainstein.tunelace.ui
 
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import android.content.Intent
@@ -246,7 +247,7 @@ fun SettingsScreen(core: Core) {
             }
             Spacer(Modifier.height(10.dp))
             Sub("Preset")
-            refs.forEach { r ->
+            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) { refs.forEach { r ->
                 Text(
                     presetLabel(r, profile), Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
                         core.store.updateDevice(h.address) { it.copy(appPresets = it.appPresets + (pkg to r)) }
@@ -254,7 +255,7 @@ fun SettingsScreen(core: Core) {
                     }.padding(12.dp),
                     fontSize = 14.sp, color = p.text,
                 )
-            }
+            } }
         }
     }
 }

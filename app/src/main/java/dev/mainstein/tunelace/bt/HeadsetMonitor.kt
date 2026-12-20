@@ -77,8 +77,14 @@ class HeadsetMonitor(private val context: Context) {
         }
     }
 
-    fun hasPermission() = Build.VERSION.SDK_INT < 31 ||
+    private fun check() = Build.VERSION.SDK_INT < 31 ||
         ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+
+    fun hasPermission() = check().also { _permitted.value = it }
+
+    private val _permitted = MutableStateFlow(check())
+    /** Whether the Bluetooth permission is granted, as last checked; screens follow it after the user answers. */
+    val permitted: StateFlow<Boolean> = _permitted.asStateFlow()
 
     fun start() {
         if (started || adapter == null || !hasPermission()) return
@@ -165,9 +171,10 @@ class HeadsetMonitor(private val context: Context) {
         }
         val rest = order.drop(1)
         if (kind == RFCOMM && rfcomm.isEmpty()) { startLink(device, rest, rfcomm); return }
-        val onStatus: (String) -> Unit = { status -> main.post { _headset.update { h -> if (h != null && h.address == device.address) h.copy(link = status) else h } } }
-        val onState: (BrandState) -> Unit = { state -> main.post { _headset.update { h -> if (h != null && h.address == device.address) h.copy(brand = state) else h } } }
         var self: ControlLink? = null
+        // A closed link's reader can still post one last update: only the current link may change the headset.
+        val onStatus: (String) -> Unit = { status -> main.post { if (link === self) _headset.update { h -> if (h != null && h.address == device.address) h.copy(link = status) else h } } }
+        val onState: (BrandState) -> Unit = { state -> main.post { if (link === self) _headset.update { h -> if (h != null && h.address == device.address) h.copy(brand = state) else h } } }
         val onGiveUp: () -> Unit = { main.post { if (link === self) { self?.close(); link = null; startLink(device, rest, rfcomm) } } }
         val l = if (kind == RFCOMM) RfcommLink(device, rfcomm, onStatus, onState, log, onGiveUp)
         else GattLink(context, device, Brands.gattCandidates(), onStatus, onState, log, onGiveUp)

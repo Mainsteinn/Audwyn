@@ -45,8 +45,14 @@ class LeProtocolTest {
         assertEquals(50, s.left); assertEquals(64, s.right); assertTrue(s.leftCharging)
         assertEquals("JBL", s.protocol)
         // Switching sends exactly the published frames.
-        assertArrayEquals(hex("00dd02000100050018000100ff"), p.setNoise(NoiseMode.ANC, s).single())
-        assertArrayEquals(hex("00dd020001000500180001007f"), p.setNoise(NoiseMode.OFF, s).single())
+        val readBack = JblProtocol4.get(JblProtocol4.T_ANC, JblProtocol4.T_AMBIENT, JblProtocol4.T_TALK_THRU)
+        val anc = p.setNoise(NoiseMode.ANC, s)
+        assertArrayEquals(hex("00dd02000100050018000100ff"), anc[0]); assertArrayEquals(readBack, anc[1])
+        // Off turns ambient sound off too, not only ANC.
+        val off = p.setNoise(NoiseMode.OFF, s)
+        assertArrayEquals(hex("00dd020001000500180001007f"), off[0])
+        assertArrayEquals(hex("00dd020001000500190001007f"), off[1])
+        assertArrayEquals(readBack, off[2])
         // A truncated record and a bad status change nothing.
         val before = s
         feed("00dd030001001100000018000100")

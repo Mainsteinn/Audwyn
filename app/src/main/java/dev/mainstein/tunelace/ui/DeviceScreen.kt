@@ -1,5 +1,6 @@
 package dev.mainstein.tunelace.ui
 
+import androidx.compose.foundation.layout.imePadding
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.background
@@ -50,7 +51,8 @@ import dev.mainstein.tunelace.data.PresetRef
 @Composable
 fun Screen(content: @Composable () -> Unit) {
     // On tablets and in landscape the cards keep a readable width, centred.
-    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
+    // imePadding keeps a focused text field (EQ values) above the keyboard in edge-to-edge mode.
+    Box(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
         Column(
             // The status bar stays clear of scrolled content; the bottom space leaves room for the floating menu.
             Modifier.widthIn(max = 640.dp).fillMaxWidth().statusBarsPadding().displayCutoutPadding()
@@ -85,6 +87,9 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit) 
     val context = LocalContext.current
     val headset by core.monitor.headset.collectAsState()
     val state by core.store.state.collectAsState()
+    val permitted by core.monitor.permitted.collectAsState()
+    // The monitor may have been created before the permission was granted (by a widget or tile): check again.
+    androidx.compose.runtime.LaunchedEffect(Unit) { core.monitor.hasPermission() }
     val h = headset
     var crash by remember { mutableStateOf(CrashLog.read(context)) }
     Screen {
@@ -103,7 +108,7 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit) 
                 }
             }
         }
-        if (!core.monitor.hasPermission()) {
+        if (!permitted) {
             Header("Welcome", "Tunelace")
             Card {
                 Title("Allow Bluetooth access")
@@ -121,7 +126,7 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit) 
                 Spacer(Modifier.height(4.dp))
                 Sub("Pair or connect them in Bluetooth settings. Tunelace finds the model and loads its EQ automatically.", maxLines = 3)
                 Spacer(Modifier.height(12.dp))
-                PrimaryButton("Bluetooth settings") { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
+                PrimaryButton("Bluetooth settings") { runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) } }
             }
             return@Screen
         }
@@ -282,10 +287,9 @@ private fun SpatialCard(address: String) {
         runCatching { sp.addOnSpatializerStateChangedListener(context.mainExecutor, l) }
         onDispose { runCatching { sp.removeOnSpatializerStateChangedListener(l) } }
     }
-    val t = tick + address.length // re-read when either changes
-    val available = remember(t) { runCatching { sp.isAvailable }.getOrDefault(false) }
-    val enabled = remember(t) { runCatching { sp.isEnabled }.getOrDefault(false) }
-    val tracker = remember(t) { runCatching { sp.isHeadTrackerAvailable }.getOrDefault(false) }
+    val available = remember(tick, address) { runCatching { sp.isAvailable }.getOrDefault(false) }
+    val enabled = remember(tick, address) { runCatching { sp.isEnabled }.getOrDefault(false) }
+    val tracker = remember(tick, address) { runCatching { sp.isHeadTrackerAvailable }.getOrDefault(false) }
     Card(padding = 0.dp) {
         ListRow(
             "Spatial audio",
