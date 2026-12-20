@@ -48,6 +48,8 @@ private const val MAX_DB = -10f
 fun HearingScreen(core: Core) {
     val state by core.store.state.collectAsState()
     val headset by core.monitor.headset.collectAsState()
+    // Results and the per-headset switch follow whatever plays now, wired too; the mic test needs Bluetooth.
+    val target by core.target.collectAsState()
     var testing by remember { mutableStateOf(false) }
     Screen {
         Header("Personal sound", "Hearing test")
@@ -60,7 +62,7 @@ fun HearingScreen(core: Core) {
             }
             return@Screen
         }
-        val own = headset?.let { state.devices[it.address]?.hearing }?.takeIf { it.isValid }
+        val own = target?.let { state.devices[it.key]?.hearing }?.takeIf { it.isValid }
         val hp = own ?: state.hearing
         if (hp.isValid) {
             Card {
@@ -74,11 +76,11 @@ fun HearingScreen(core: Core) {
                 }
                 Sub("Lower on the graph means a tone had to be louder before you heard it. Half of each difference is added back, up to 10 dB.", Modifier.padding(top = 6.dp), maxLines = 4)
             }
-            headset?.let { h ->
-                val on = state.devices[h.address]?.hearingCorrection == true
+            target?.let { h ->
+                val on = state.devices[h.key]?.hearingCorrection == true
                 Card(padding = 0.dp) {
                     ListRow("Apply to ${h.name}", "Each headset can turn it on or off") {
-                        Toggle(on, { v -> core.store.updateDevice(h.address) { it.copy(hearingCorrection = v) } })
+                        Toggle(on, { v -> core.store.updateDevice(h.key) { it.copy(hearingCorrection = v) } })
                     }
                 }
             }

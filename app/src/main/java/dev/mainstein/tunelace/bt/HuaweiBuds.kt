@@ -81,7 +81,13 @@ class HuaweiBuds : BrandProtocol {
                     val mode = when (p[1].toInt()) { 0 -> NoiseMode.OFF; 1 -> NoiseMode.ANC; 2 -> NoiseMode.TRANSPARENCY; else -> null }
                     s = s.copy(noise = mode, noiseModes = ALL_MODES); changed = true
                 }
-                CMD_NOISE_CHANGED -> out += packet(CMD_NOISE_GET, listOf(1 to byteArrayOf(), 2 to byteArrayOf()))
+                CMD_NOISE_CHANGED -> {
+                    // The same notification also carries the wear sensor (tag 8 or 9, 1 = worn), as documented by
+                    // OpenFreebuds. Read only and not per earbud: shown in Headset details, not yet used to pause.
+                    val wear = (params[8] ?: params[9])?.takeIf { it.size == 1 }?.let { it[0].toInt() == 1 }
+                    if (wear != null) { s = s.copy(leftInEar = wear, rightInEar = wear); changed = true }
+                    if (params[1] != null || wear == null) out += packet(CMD_NOISE_GET, listOf(1 to byteArrayOf(), 2 to byteArrayOf()))
+                }
             }
         }
         return out to (if (changed) s.copy(protocol = name) else null)

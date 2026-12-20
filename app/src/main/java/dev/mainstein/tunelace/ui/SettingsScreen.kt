@@ -169,6 +169,7 @@ fun SettingsScreen(core: Core) {
                 append("Control: ").append(h.brand?.protocol ?: h.link ?: "none").append('\n')
                 h.brand?.firmware?.let { append("Firmware: ").append(it).append('\n') }
                 h.codec?.let { append("Codec: ").append(it.label).append('\n') }
+                h.brand?.let { wearLine(it) }?.let { append("Wear sensor: ").append(it).append('\n') }
                 append("Services:")
                 h.services.forEach { append('\n').append(it) }
             }
@@ -351,3 +352,12 @@ private fun BackupCard(core: Core) {
         ListRow("Restore settings", message ?: "Load a backup file. This replaces your current settings.", onClick = { open.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) })
     }
 }
+
+/** "L in · R out" for headsets that report where the earbuds are, with a note while the reading is unconfirmed. */
+fun wearLine(b: dev.mainstein.tunelace.bt.BrandState): String? {
+    fun side(v: Boolean?) = when (v) { true -> "in"; false -> "out"; null -> "?" }
+    if (b.leftInEar == null && b.rightInEar == null) return null
+    val text = if (b.leftInEar == b.rightInEar) (if (b.leftInEar == true) "in ear" else "out") else "L ${side(b.leftInEar)} · R ${side(b.rightInEar)}"
+    return if (b.wearTrusted) text else "$text (not used to pause yet)"
+}
+

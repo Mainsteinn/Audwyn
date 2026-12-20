@@ -63,7 +63,7 @@
 | JBL (Tune, Live, Vibe, Wave, Tour and Endurance models from 2023 on), over Bluetooth LE | ✓ | ✓ | earbuds | ✓ |
 | Bose (QC35, NC 700), Jabra, Ugreen, Baseus, 1MORE | ✓ | ✓ | when reported | ✓ |
 
-Support depends on each model's firmware. If something is missing for yours, Settings › Headset details › Share report sends the messages the headset exchanged (never its address), so support can be added.
+Support depends on each model's firmware. If something is missing for yours, Settings › Headset details › Share report sends the messages the headset exchanged (never its address), so support can be added. Open a [headset report](../../issues/new?template=headset-report.yml) issue with it; `tools/log_diff.py` shows which bytes changed around each step you marked.
 
 Brand protocols come from open documentation and open-source projects, and more brands are added over time.
 

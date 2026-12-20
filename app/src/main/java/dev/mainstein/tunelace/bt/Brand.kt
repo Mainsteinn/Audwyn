@@ -30,6 +30,11 @@ data class BrandState(
     /** Whether each earbud is in an ear, for headsets that report it; null when unknown. */
     val leftInEar: Boolean? = null,
     val rightInEar: Boolean? = null,
+    /**
+     * True once users confirmed this brand's wear sensor reading. Only then does it pause music; until then it is only
+     * shown in Settings › Headset details.
+     */
+    val wearTrusted: Boolean = false,
 ) {
     /** True when an earbud is known to be in an ear, false when all known ones are out, null when not reported. */
     val inEar: Boolean? get() = when {

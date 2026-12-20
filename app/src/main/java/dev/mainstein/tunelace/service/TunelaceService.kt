@@ -86,7 +86,7 @@ class TunelaceService : Service() {
                     val s = core.store.state.value
                     val warn = lowBattery.check(h, s.lowBatteryLevel.coerceIn(5, 50), s.caseAlert)
                     if (s.lowBatteryAlert && h != null) BatteryAlerts.show(this@TunelaceService, h.name, warn)
-                    val act = earPause.update(h?.address, h?.brand?.inEar, s.earPause, EarPause.isPlaying(this@TunelaceService), SystemClock.elapsedRealtime())
+                    val act = earPause.update(h?.address, h?.brand?.takeIf { it.wearTrusted }?.inEar, s.earPause, EarPause.isPlaying(this@TunelaceService), SystemClock.elapsedRealtime())
                     EarPause.send(this@TunelaceService, act)
                 }
             }

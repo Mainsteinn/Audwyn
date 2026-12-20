@@ -1,0 +1,49 @@
+name: Headset report
+description: Help add battery, noise control or in-ear detection for your headphones
+labels: [headset]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! A report holds the messages your headset sent while Tunelace was open, without its Bluetooth address.
+        Please follow these steps in order:
+
+        1. Connect the headset and open Tunelace › Settings › Headset details.
+        2. Turn on **Keep whole messages**.
+        3. Take one earbud out, then tap **Took one out**.
+        4. Put it back, then tap **Put it back**.
+        5. If you can: open the case and tap **Opened the case**, change the noise mode on the headset and tap **Changed noise mode on the headset**.
+        6. Tap **Share report** and paste it below.
+  - type: input
+    id: model
+    attributes:
+      label: Headset model
+      placeholder: e.g. Redmi Buds 6 Pro
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Tunelace and Android version
+      placeholder: Tunelace 1.11.1, Android 16
+  - type: checkboxes
+    id: missing
+    attributes:
+      label: What is missing or wrong?
+      options:
+        - label: Earbud or case battery
+        - label: Noise control
+        - label: In-ear detection
+        - label: Something else (describe below)
+  - type: textarea
+    id: report
+    attributes:
+      label: Headset report
+      description: Paste the whole report from Share report.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else

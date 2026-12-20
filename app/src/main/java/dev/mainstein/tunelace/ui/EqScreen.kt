@@ -212,7 +212,7 @@ fun EqScreen(core: Core) {
                 range = if (advanced) range else GraphicEq.RANGE,
                 selected = if (advanced) selected else -1,
                 editable = advanced,
-                applied = if (advanced) remember(shown) { dev.mainstein.tunelace.audio.Bands.gains(shown) } else null,
+                applied = if (advanced) remember(graphShown) { dev.mainstein.tunelace.audio.Bands.gains(graphShown) } else null,
                 onSelect = { selected = it },
                 onEdit = ::edit,
             )

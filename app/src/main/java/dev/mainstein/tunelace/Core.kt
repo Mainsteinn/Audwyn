@@ -95,7 +95,8 @@ class Core private constructor(val context: Context) {
                 }
         }
         scope.launch {
-            combine(monitor.headset, store.state) { h, s -> h to h?.let { s.devices[it.address]?.eqEnabled } }
+            // The tiles and widget show the headset and the EQ of whatever plays now, wired included.
+            combine(monitor.headset, target, store.state) { h, t, s -> Triple(h, t, t?.let { s.devices[it.key]?.eqEnabled }) }
                 .distinctUntilChanged()
                 .debounce(400)
                 .collect { runCatching { onSurfacesChanged?.invoke() } }

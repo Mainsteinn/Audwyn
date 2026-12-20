@@ -87,10 +87,10 @@ class SamsungBuds(private val model: Model) : BrandProtocol {
         if (p.size <= at) return s
         val v = p[at].toInt() and 0xFF
         return if (model.legacy) {
-            if (v !in setOf(0, 1, 16, 17)) s else s.copy(leftInEar = v and 0x10 != 0, rightInEar = v and 0x01 != 0)
+            if (v !in setOf(0, 1, 16, 17)) s else s.copy(leftInEar = v and 0x10 != 0, rightInEar = v and 0x01 != 0, wearTrusted = true)
         } else {
             fun side(n: Int) = when (n) { 1 -> true; 2, 3, 4 -> false; else -> null }
-            s.copy(leftInEar = side(v shr 4), rightInEar = side(v and 0x0F))
+            s.copy(leftInEar = side(v shr 4), rightInEar = side(v and 0x0F), wearTrusted = true)
         }
     }
 

@@ -103,6 +103,18 @@ class BrandProtocolsTest {
         assertEquals(1, probe.sent.size)
     }
 
+    @Test fun huaweiWearIsShownButNotTrusted() {
+        val probe = Probe(HuaweiBuds())
+        probe.feed(HuaweiBuds.packet(HuaweiBuds.CMD_NOISE_CHANGED, listOf(8 to hex("01"))))
+        assertEquals(true, probe.s.inEar)
+        assertEquals(false, probe.s.wearTrusted)
+        // A pure wear notification doesn't ask for the noise mode again.
+        assertEquals(0, probe.sent.size)
+        probe.feed(HuaweiBuds.packet(HuaweiBuds.CMD_NOISE_CHANGED, listOf(9 to hex("00"))))
+        assertEquals(false, probe.s.inEar)
+        assertEquals("out (not used to pause yet)", dev.mainstein.tunelace.ui.wearLine(probe.s))
+    }
+
     private fun soundcoreReply(command: Int, payload: ByteArray): ByteArray {
         val total = 10 + payload.size
         val f = byteArrayOf(0xFF.toByte(), 0x09, 0, 0, 1, command.toByte(), (command shr 8).toByte(), total.toByte(), 0) +
