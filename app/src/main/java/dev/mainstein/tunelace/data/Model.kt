@@ -36,6 +36,12 @@ data class DeviceProfile(
     val hearing: HearingProfile? = null,
     /** Adds bass and a little treble as the media volume goes down (see Loudness). */
     val loudness: Boolean = false,
+    /** Source of the AutoEq measurement used for [model]; null is AutoEq's recommended one. */
+    val measurement: String? = null,
+    /** How much of the preset curve plays, 0..1 (1 = as measured). Tone controls are not scaled. */
+    val strength: Float = 1f,
+    /** Media volume in percent to set when this headset connects; null leaves it alone. */
+    val connectVolume: Int? = null,
 )
 
 /**

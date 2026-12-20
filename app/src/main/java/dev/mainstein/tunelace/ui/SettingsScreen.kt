@@ -75,7 +75,10 @@ fun SettingsScreen(core: Core) {
     }
     val label = { pkg: String -> apps.firstOrNull { it.pkg == pkg }?.label ?: pkg }
     val h = headset
-    val profile = h?.let { state.devices[it.address] ?: DeviceProfile(name = it.name) }
+    // App rules belong to whatever plays now: a Bluetooth headset, wired headphones or a USB DAC.
+    val target by core.target.collectAsState()
+    val t = target
+    val profile = t?.let { state.devices[it.key] ?: DeviceProfile(name = it.name) }
 
     Screen {
         Header("Tunelace", "Settings")
@@ -85,7 +88,7 @@ fun SettingsScreen(core: Core) {
                 Toggle(state.perAppEq, { on -> core.store.update { it.copy(perAppEq = on) } })
             }
             if (state.perAppEq) {
-                if (h == null || profile == null) {
+                if (t == null || profile == null) {
                     Sub("Connect a headset to set app presets.", Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 } else {
                     (profile.appPresets.keys + profile.appNoise.keys).forEach { pkg ->
@@ -94,7 +97,7 @@ fun SettingsScreen(core: Core) {
                         val noise = profile.appNoise[pkg]?.let { " · " + noiseLabel(it) } ?: ""
                         ListRow(label(pkg), (ref?.let { presetLabel(it, profile) } ?: "Headset preset") + noise, onClick = { presetFor = pkg }) {
                             Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable {
-                                core.store.updateDevice(h.address) { it.copy(appPresets = it.appPresets - pkg, appNoise = it.appNoise - pkg) }
+                                core.store.updateDevice(t.key) { it.copy(appPresets = it.appPresets - pkg, appNoise = it.appNoise - pkg) }
                             }.padding(4.dp)) { Icon(R.drawable.ic_trash, p.muted, 18.dp, "Remove") }
                         }
                     }
@@ -264,7 +267,7 @@ fun SettingsScreen(core: Core) {
         }
     }
     val pkg = presetFor
-    if (pkg != null && h != null && profile != null) {
+    if (pkg != null && t != null && profile != null) {
         val refs = buildList {
             profile.model?.let { add(PresetRef(PresetKind.AUTOEQ, it)) }
             add(PresetRef(PresetKind.FLAT))
@@ -273,21 +276,23 @@ fun SettingsScreen(core: Core) {
             state.saved.keys.forEach { add(PresetRef(PresetKind.SAVED, it)) }
         }
         PickerDialog("Settings for ${label(pkg)}", onDismiss = { presetFor = null }) {
-            Sub("Noise control while it plays")
-            Spacer(Modifier.height(6.dp))
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                val current = profile.appNoise[pkg]
-                Chip("Keep", current == null) { core.store.updateDevice(h.address) { it.copy(appNoise = it.appNoise - pkg) } }
-                dev.mainstein.tunelace.bt.NoiseMode.entries.forEach { m ->
-                    Chip(noiseLabel(m), current == m) { core.store.updateDevice(h.address) { it.copy(appNoise = it.appNoise + (pkg to m)) } }
+            if (!t.wired) {
+                Sub("Noise control while it plays")
+                Spacer(Modifier.height(6.dp))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val current = profile.appNoise[pkg]
+                    Chip("Keep", current == null) { core.store.updateDevice(t.key) { it.copy(appNoise = it.appNoise - pkg) } }
+                    dev.mainstein.tunelace.bt.NoiseMode.entries.forEach { m ->
+                        Chip(noiseLabel(m), current == m) { core.store.updateDevice(t.key) { it.copy(appNoise = it.appNoise + (pkg to m)) } }
+                    }
                 }
+                Spacer(Modifier.height(10.dp))
             }
-            Spacer(Modifier.height(10.dp))
             Sub("Preset")
             Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) { refs.forEach { r ->
                 Text(
                     presetLabel(r, profile), Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
-                        core.store.updateDevice(h.address) { it.copy(appPresets = it.appPresets + (pkg to r)) }
+                        core.store.updateDevice(t.key) { it.copy(appPresets = it.appPresets + (pkg to r)) }
                         presetFor = null
                     }.padding(12.dp),
                     fontSize = 14.sp, color = p.text,

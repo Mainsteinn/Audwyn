@@ -70,6 +70,13 @@ data class EqCurve(
     val preamp: Float = 0f,
     val filters: List<EqFilter> = emptyList(),
 ) {
+    /** Every gain (and the preamp) times [k] in 0..1: a gentler version of the same curve. */
+    fun scaled(k: Float): EqCurve {
+        val f = if (k.isFinite()) k.coerceIn(0f, 1f) else 1f
+        if (f == 1f) return this
+        return EqCurve(preamp * f, filters.map { it.copy(gain = it.gain * f) })
+    }
+
     fun sanitized() = EqCurve((if (preamp.isNaN()) 0f else preamp).coerceIn(-EqFilter.MAX_GAIN, EqFilter.MAX_GAIN), filters.take(MAX_FILTERS).map { it.sanitized() })
 
     fun responseDb(f: Double): Double = filters.sumOf { it.responseDb(f) }

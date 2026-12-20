@@ -55,7 +55,7 @@ class TunelaceService : Service() {
         core = Core.get(this)
         createChannel()
         try {
-            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(core.monitor.headset.value), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(core.monitor.headset.value, core.target.value), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         } catch (e: Exception) {
             // Missing Bluetooth permission or a background start the system refuses: try again when the app opens.
             Log.w(TAG, "Can't start in foreground: ${e.message}")
@@ -75,11 +75,12 @@ class TunelaceService : Service() {
                     core.monitor.headset,
                     core.store.state.map { it.lockScreenBattery }.distinctUntilChanged(),
                     core.batteryHistory.all,
-                ) { h, lock, history ->
+                    core.target,
+                ) { h, lock, history, t ->
                     // The history counts too: the time-left estimate appears once enough samples exist.
-                    listOf(h?.let { Triple(it.name, it.brand?.let { b -> listOf(b.left, b.right, b.case, b.single) }, it.battery) }, lock, h?.let { history[it.address]?.size })
+                    listOf(t, h?.let { Triple(it.name, it.brand?.let { b -> listOf(b.left, b.right, b.case, b.single) }, it.battery) }, lock, h?.let { history[it.address]?.size })
                 }.distinctUntilChanged()
-                    .collect { getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(core.monitor.headset.value)) }
+                    .collect { getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(core.monitor.headset.value, core.target.value)) }
             }
             launch {
                 core.monitor.headset.collect { h ->
@@ -96,7 +97,7 @@ class TunelaceService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // Every startForegroundService call must be answered with startForeground, even when already running.
         if (job != null) runCatching {
-            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(core.monitor.headset.value), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(core.monitor.headset.value, core.target.value), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         }
         return START_STICKY
     }
@@ -122,9 +123,10 @@ class TunelaceService : Service() {
         BatteryAlerts.createChannel(this)
     }
 
-    private fun notification(h: Headset?): Notification {
+    private fun notification(h: Headset?, t: dev.mainstein.tunelace.audio.Target?): Notification {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val text = when {
+            h == null && t != null -> t.name
             h == null -> getString(R.string.no_headset)
             else -> {
                 val b = h.brand

@@ -1,5 +1,7 @@
 package dev.mainstein.tunelace.ui
 
+import kotlin.math.pow
+import androidx.compose.foundation.horizontalScroll
 import dev.mainstein.tunelace.audio.MicTest
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
@@ -100,6 +102,7 @@ fun HearingScreen(core: Core) {
             Spacer(Modifier.height(8.dp))
             PrimaryButton("Start", Modifier.fillMaxWidth()) { testing = true }
         }
+        SoundCheckCard(core)
         MicTestCard(headset != null)
     }
 }
@@ -256,6 +259,70 @@ private fun GainsGraph(left: FloatArray, right: FloatArray, base: FloatArray) {
             val path = Path()
             g.forEachIndexed { i, v -> val o = pt(i, v, g.size); if (i == 0) path.moveTo(o.x, o.y) else path.lineTo(o.x, o.y) }
             drawPath(path, color, style = Stroke(if (color == p.muted) 1.5.dp.toPx() else 2.5.dp.toPx()))
+        }
+    }
+}
+
+private enum class Check(val label: String) { LEFT("Left"), RIGHT("Right"), BOTH("Both"), PHASE("Out of phase"), SWEEP("Sweep") }
+
+/**
+ * Channel, polarity and frequency checks with test tones: is left really left, are both sides in phase (out of phase
+ * sounds hollow, "inside the head" goes away), and where a sharp peak sits, so it can be cut in the EQ.
+ */
+@Composable
+private fun SoundCheckCard(core: Core) {
+    val p = LocalPalette.current
+    var check by remember { mutableStateOf<Check?>(null) }
+    var sweep by remember { mutableFloatStateOf(0.5f) }
+    var added by remember { mutableStateOf<String?>(null) }
+    val target by core.target.collectAsState()
+    fun freqOf(f: Float) = (20.0 * 1000.0.pow(f.toDouble())).toFloat()
+    val synth = remember { ToneSynth() }
+    DisposableEffect(check != null) {
+        if (check != null) synth.start()
+        onDispose { synth.stop() }
+    }
+    LaunchedEffect(check, sweep) {
+        val c = check ?: return@LaunchedEffect
+        synth.both = c != Check.LEFT && c != Check.RIGHT
+        synth.leftEar = c != Check.RIGHT
+        synth.inverted = c == Check.PHASE
+        synth.freq = when (c) { Check.SWEEP -> freqOf(sweep).toDouble(); Check.BOTH, Check.PHASE -> 250.0; else -> 1000.0 }
+        synth.levelDb = -24.0
+    }
+    Card {
+        Title("Sound check")
+        Spacer(Modifier.height(4.dp))
+        Sub("Turn the volume down first. Left and Right should come from that side only; Out of phase should sound hollow and spread compared with Both. The sweep helps find a harsh peak.", maxLines = 5)
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Check.entries.forEach { c -> Chip(c.label, check == c) { check = if (check == c) null else c; added = null } }
+        }
+        if (check == Check.SWEEP) {
+            val f = freqOf(sweep)
+            Spacer(Modifier.height(8.dp))
+            Text(hz(f), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = p.text)
+            Slider(
+                sweep, { sweep = it; added = null }, Modifier.fillMaxWidth(),
+                colors = SliderDefaults.colors(thumbColor = p.primary, activeTrackColor = p.primary, inactiveTrackColor = p.line),
+            )
+            val t = target
+            if (t != null) SecondaryButton("Cut 3 dB here") {
+                val prof = core.store.state.value.devices[t.key] ?: dev.mainstein.tunelace.data.DeviceProfile(name = t.name)
+                val base = core.curveOf(prof.preset, prof)
+                if (base.filters.size < dev.mainstein.tunelace.audio.EqCurve.MAX_FILTERS) {
+                    val cut = dev.mainstein.tunelace.audio.EqFilter(dev.mainstein.tunelace.audio.FilterType.PEAK, f, -3f, 4f).sanitized()
+                    core.store.updateDevice(t.key) {
+                        it.copy(custom = base.copy(filters = base.filters + cut).sanitized(), preset = dev.mainstein.tunelace.data.PresetRef(dev.mainstein.tunelace.data.PresetKind.CUSTOM), eqEnabled = true)
+                    }
+                    added = "Added a 3 dB cut at ${hz(f)} to ${t.name}'s custom EQ."
+                } else added = "The custom EQ already has the most filters it can hold."
+            }
+            added?.let { Sub(it, Modifier.padding(top = 6.dp), maxLines = 2) }
+        }
+        if (check != null) {
+            Spacer(Modifier.height(8.dp))
+            SecondaryButton("Stop", Modifier.fillMaxWidth()) { check = null }
         }
     }
 }

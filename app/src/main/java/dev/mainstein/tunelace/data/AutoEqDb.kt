@@ -21,7 +21,16 @@ class AutoEqEntry(val name: String, val source: String, val form: Form, val curv
  * The AutoEq presets bundled in assets/autoeq.bin (see tools/autoeq_import.py). The file is read once, on first
  * use, from a background thread; the parser checks every length so a damaged asset fails instead of misreading.
  */
-class AutoEqDb(val entries: List<AutoEqEntry>) {
+class AutoEqDb(val entries: List<AutoEqEntry>, alternates: List<AutoEqEntry> = emptyList()) {
+    /** Other measurements of the same models (another source or rig), by model name. Not searched or matched. */
+    private val others: Map<String, List<AutoEqEntry>> = alternates.groupBy { it.name }
+
+    /** Every measurement of [name], the recommended one first. */
+    fun variants(name: String): List<AutoEqEntry> = listOfNotNull(byName[name]) + others[name].orEmpty()
+
+    /** [name] as measured by [source]; the recommended measurement when [source] is null or unknown. */
+    fun find(name: String, source: String?): AutoEqEntry? =
+        source?.let { s -> others[name]?.firstOrNull { it.source == s } } ?: byName[name]
 
     private val byName: Map<String, AutoEqEntry> = HashMap<String, AutoEqEntry>(entries.size * 2).apply { for (e in this@AutoEqDb.entries) putIfAbsent(e.name, e) }
 
@@ -80,7 +89,12 @@ class AutoEqDb(val entries: List<AutoEqEntry>) {
         @Volatile private var cached: AutoEqDb? = null
 
         fun get(context: Context): AutoEqDb = cached ?: synchronized(this) {
-            cached ?: context.assets.open("autoeq.bin").use(::parse).also { cached = it }
+            cached ?: run {
+                val main = context.assets.open("autoeq.bin").use(::parse)
+                // The alternates are optional: a missing or broken file only hides the measurement switcher.
+                val alt = runCatching { context.assets.open("autoeq-alt.bin").use(::parse).entries }.getOrDefault(emptyList())
+                AutoEqDb(main.entries, alt)
+            }.also { cached = it }
         }
 
         fun parse(input: InputStream): AutoEqDb {

@@ -16,6 +16,18 @@ class VolumeWatch(context: Context) {
     private val _level = MutableStateFlow(read())
     val level: StateFlow<Float> = _level.asStateFlow()
 
+    /** Sets the media volume to [percent] of its range, without showing the volume panel. */
+    fun set(percent: Int) {
+        val a = audio ?: return
+        runCatching {
+            val max = a.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            val min = a.getStreamMinVolume(AudioManager.STREAM_MUSIC)
+            val index = min + Math.round((max - min) * percent.coerceIn(0, 100) / 100f)
+            a.setStreamVolume(AudioManager.STREAM_MUSIC, index, 0)
+        }
+        _level.value = read()
+    }
+
     private fun read(): Float {
         val a = audio ?: return 1f
         return runCatching {
@@ -26,12 +38,26 @@ class VolumeWatch(context: Context) {
     }
 
     init {
-        // Volume changes are written to system settings; there is no public broadcast for them.
+        // Two sources, as phones differ: the system's volume broadcast (not in the public API, but sent by every
+        // Android version, also with Bluetooth absolute volume) and the settings the volume is stored in.
+        runCatching {
+            androidx.core.content.ContextCompat.registerReceiver(context, object : android.content.BroadcastReceiver() {
+                override fun onReceive(c: Context?, intent: android.content.Intent?) {
+                    val stream = intent?.getIntExtra(EXTRA_STREAM, AudioManager.STREAM_MUSIC) ?: return
+                    if (stream == AudioManager.STREAM_MUSIC) _level.value = read()
+                }
+            }, android.content.IntentFilter(VOLUME_CHANGED), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        }
         runCatching {
             context.contentResolver.registerContentObserver(Settings.System.CONTENT_URI, true, object : ContentObserver(Handler(Looper.getMainLooper())) {
                 override fun onChange(selfChange: Boolean) { _level.value = read() }
             })
         }
+    }
+
+    private companion object {
+        const val VOLUME_CHANGED = "android.media.VOLUME_CHANGED_ACTION"
+        const val EXTRA_STREAM = "android.media.EXTRA_VOLUME_STREAM_TYPE"
     }
 }
 

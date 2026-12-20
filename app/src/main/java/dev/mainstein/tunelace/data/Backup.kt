@@ -39,6 +39,9 @@ object Backup {
                 bass = finite(p.bass).coerceIn(-6f, 6f),
                 treble = finite(p.treble).coerceIn(-6f, 6f),
                 balance = finite(p.balance).coerceIn(-AppState.BALANCE, AppState.BALANCE),
+                measurement = p.measurement?.take(100),
+                strength = (if (p.strength.isFinite()) p.strength else 1f).coerceIn(0f, 1f),
+                connectVolume = p.connectVolume?.coerceIn(0, 100),
                 hearing = p.hearing?.let(::hearing)?.takeIf { it.isValid },
             )
         },

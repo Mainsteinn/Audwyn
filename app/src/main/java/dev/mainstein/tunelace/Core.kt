@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -108,6 +109,14 @@ class Core private constructor(val context: Context) {
             }
         }
         scope.launch {
+            // Volume on connect: wait for the phone's own volume restore (Bluetooth absolute volume) to finish first.
+            target.map { it?.key }.distinctUntilChanged().collectLatest { key ->
+                val pct = key?.let { store.state.value.devices[it]?.connectVolume } ?: return@collectLatest
+                kotlinx.coroutines.delay(1500)
+                if (target.value?.key == key) volume.set(pct)
+            }
+        }
+        scope.launch {
             monitor.headset.map { it?.address }.distinctUntilChanged().collect { appNoise.reset() }
         }
         scope.launch {
@@ -144,7 +153,7 @@ class Core private constructor(val context: Context) {
 
     fun curveOf(ref: PresetRef, p: DeviceProfile): EqCurve = when (ref.kind) {
         PresetKind.FLAT -> EqCurve.FLAT
-        PresetKind.AUTOEQ -> _db.value?.find(ref.name)?.curve ?: EqCurve.FLAT
+        PresetKind.AUTOEQ -> _db.value?.find(ref.name, p.measurement.takeIf { ref.name == p.model })?.curve ?: EqCurve.FLAT
         PresetKind.BUILTIN -> BuiltinPresets.all[ref.name] ?: EqCurve.FLAT
         PresetKind.CUSTOM -> p.custom
         PresetKind.SAVED -> store.state.value.saved[ref.name] ?: p.custom
@@ -152,7 +161,13 @@ class Core private constructor(val context: Context) {
 
     /** The curve a device actually plays: its preset plus the quick bass and treble. */
     fun effectiveCurve(p: DeviceProfile, ref: PresetRef = p.preset): EqCurve =
-        dev.mainstein.tunelace.audio.Tone.apply(curveOf(ref, p), p.bass, p.treble)
+        dev.mainstein.tunelace.audio.Tone.apply(curveOf(ref, p).scaled(p.strength), p.bass, p.treble)
+
+    /** What the headset plays without per-app rules: the curve with tone and, when on, dynamic loudness at [volume]. */
+    fun playedCurve(p: DeviceProfile, volume: Float = this.volume.level.value): EqCurve {
+        val toned = effectiveCurve(p)
+        return if (p.loudness) dev.mainstein.tunelace.audio.Loudness.apply(toned, volume) else toned
+    }
 
     /** The EQ for a session owned by [pkg] (null for the global mix) on the connected headset. */
     fun resolve(pkg: String?): EqOutput {
@@ -160,7 +175,7 @@ class Core private constructor(val context: Context) {
         val (_, p) = profile(state) ?: return EqOutput.OFF
         if (!p.eqEnabled || bypass) return EqOutput.OFF
         val ref = (if (state.perAppEq && pkg != null) p.appPresets[pkg] else null) ?: p.preset
-        val base = curveOf(ref, p)
+        val base = curveOf(ref, p).scaled(p.strength)
         val toned = dev.mainstein.tunelace.audio.Tone.apply(base, p.bass, p.treble)
         val curve = if (p.loudness) dev.mainstein.tunelace.audio.Loudness.apply(toned, volume.level.value) else toned
         val hearing = (p.hearing ?: state.hearing).takeIf { p.hearingCorrection && it.isValid }

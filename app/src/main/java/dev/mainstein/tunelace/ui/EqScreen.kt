@@ -124,6 +124,8 @@ fun EqScreen(core: Core) {
     val scroll = rememberScrollState()
     var graphEnd by remember { mutableIntStateOf(Int.MAX_VALUE) }
     var mini by remember { mutableStateOf<EqCurve?>(null) }
+    var miniRange by remember { mutableFloatStateOf(12f) }
+    val volume by core.volume.level.collectAsState()
     val pinned by remember { derivedStateOf { scroll.value > graphEnd } }
     Screen(scroll, overlay = {
         androidx.compose.animation.AnimatedVisibility(
@@ -137,7 +139,7 @@ fun EqScreen(core: Core) {
                 Modifier.widthIn(max = 640.dp).fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 6.dp)
                     .shadow(8.dp, RoundedCornerShape(18.dp), ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.14f))
                     .clip(RoundedCornerShape(18.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(18.dp)).padding(10.dp),
-            ) { mini?.let { CurveGraph(it, Modifier.fillMaxWidth().height(56.dp), range = 12f) } }
+            ) { mini?.let { CurveGraph(it, Modifier.fillMaxWidth().height(56.dp), range = miniRange) } }
         }
     }) {
         if (editing == null) {
@@ -186,9 +188,22 @@ fun EqScreen(core: Core) {
                 Column(Modifier.weight(1f)) {
                     Sub("Headphone model")
                     Text(model?.name ?: "Not matched — choose yours", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = LocalPalette.current.text)
-                    if (model != null) Sub("AutoEq · measured by ${model.source}")
+                    if (model != null) Sub("AutoEq · measured by ${profile.measurement ?: model.source}")
                 }
                 Icon(R.drawable.ic_search, LocalPalette.current.muted)
+            }
+            // The same model measured elsewhere often sounds a little different; one tap compares them.
+            val variants = remember(model, db) { model?.let { db?.variants(it.name) }.orEmpty() }
+            if (variants.size > 1) {
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    variants.forEachIndexed { i, v ->
+                        val source = if (i == 0) null else v.source
+                        Chip(if (i == 0) "${v.source} · recommended" else v.source, profile.measurement == source) {
+                            update { it.copy(measurement = source, preset = PresetRef(PresetKind.AUTOEQ, v.name), eqEnabled = true) }
+                        }
+                    }
+                }
             }
         }
 
@@ -199,7 +214,9 @@ fun EqScreen(core: Core) {
         }
 
         val graphShown = if (comparing) EqCurve.FLAT else shown
-        SideEffect { mini = graphShown }
+        // What plays: the preset plus bass, treble and dynamic loudness at the current volume.
+        val played = if (comparing) EqCurve.FLAT else core.playedCurve(profile, volume)
+        SideEffect { mini = played; miniRange = if (advanced) range else GraphicEq.RANGE }
         Card(Modifier.onGloballyPositioned { graphEnd = (it.positionInParent().y + it.size.height).toInt() }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Title(presetLabel(profile.preset, profile), Modifier.weight(1f))
@@ -207,7 +224,8 @@ fun EqScreen(core: Core) {
             }
             Spacer(Modifier.height(8.dp))
             EditableGraph(
-                curve = graphShown,
+                // Simple mode shows what you hear; Advanced shows the filters you edit, with their handles.
+                curve = if (advanced) graphShown else played,
                 compare = model?.curve?.takeIf { profile.preset.kind == PresetKind.CUSTOM },
                 range = if (advanced) range else GraphicEq.RANGE,
                 selected = if (advanced) selected else -1,
@@ -226,6 +244,13 @@ fun EqScreen(core: Core) {
             }
             Spacer(Modifier.height(10.dp))
             PresetChips(profile, compact = true) { ref -> update { it.copy(preset = ref, eqEnabled = true) } }
+            if (profile.preset.kind != PresetKind.FLAT) {
+                val pct = Math.round(profile.strength * 100)
+                LabeledSlider("Strength", "$pct%", profile.strength) { f ->
+                    val v = (Math.round(f * 20) / 20f).coerceIn(0f, 1f)
+                    if (v != profile.strength) update { it.copy(strength = v) }
+                }
+            }
             Spacer(Modifier.height(10.dp))
             CompareRow(core, profile.eqEnabled && !offline) { comparing = it }
         }
@@ -263,6 +288,15 @@ fun EqScreen(core: Core) {
 
         ToneCard(profile, onLoudness = { on -> update { it.copy(loudness = on) } }, onBalance = { b -> update { it.copy(balance = b) } }) { bass, treble -> update { it.copy(bass = bass, treble = treble) } }
 
+        Card(padding = 0.dp) {
+            ListRow("Volume when it connects", "Sets the media volume as soon as this headset connects") {}
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf<Int?>(null, 20, 30, 40, 50, 60).forEach { v ->
+                    Chip(v?.let { "$it%" } ?: "Leave", profile.connectVolume == v) { update { it.copy(connectVolume = v) } }
+                }
+            }
+        }
+
         if ((profile.hearing ?: state.hearing).isValid) {
             Card(padding = 0.dp) {
                 ListRow("Personal hearing correction", if (profile.hearing != null) "From this headset's hearing test, applied per ear" else "From your hearing test, applied per ear") {
@@ -276,10 +310,12 @@ fun EqScreen(core: Core) {
         }) { imported -> update { it.copy(custom = imported, preset = PresetRef(PresetKind.CUSTOM), eqEnabled = true) } }
     }
     if (searching) {
-        ModelSearch(core, onDismiss = { searching = false }) { entry ->
+        // The name of the headset being edited, connected or not.
+        val editingName = (target?.key ?: picked)?.let { k -> state.devices[k]?.name?.ifEmpty { null } } ?: target?.name.orEmpty()
+        ModelSearch(core, editingName, onDismiss = { searching = false }) { entry ->
             searching = false
             val address = core.target.value?.key ?: picked ?: return@ModelSearch
-            core.store.updateDevice(address) { it.copy(model = entry.name, preset = PresetRef(PresetKind.AUTOEQ, entry.name), custom = entry.curve, eqEnabled = true) }
+            core.store.updateDevice(address) { it.copy(model = entry.name, measurement = null, preset = PresetRef(PresetKind.AUTOEQ, entry.name), custom = entry.curve, eqEnabled = true) }
         }
     }
 }
@@ -637,10 +673,10 @@ fun LabeledSlider(label: String, value: String, fraction: Float, onChange: (Floa
 }
 
 @Composable
-private fun ModelSearch(core: Core, onDismiss: () -> Unit, onPick: (AutoEqEntry) -> Unit) {
+private fun ModelSearch(core: Core, name: String, onDismiss: () -> Unit, onPick: (AutoEqEntry) -> Unit) {
     val p = LocalPalette.current
     val db by core.db.collectAsState()
-    var query by remember { mutableStateOf(dev.mainstein.tunelace.data.cleanName(core.target.value?.name.orEmpty())) }
+    var query by remember { mutableStateOf(dev.mainstein.tunelace.data.cleanName(name)) }
     var form by remember { mutableStateOf<dev.mainstein.tunelace.data.Form?>(null) }
     val results = remember(query, db, form) { db?.search(query, form = form).orEmpty() }
     // Nothing for the full name: offer the brand's models (its first word) instead of an empty list.
