@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -216,6 +217,12 @@ fun SettingsScreen(core: Core) {
 
         BackupCard(core)
 
+        var notice by remember { mutableIntStateOf(0) }
+        when (notice) {
+            1 -> ChangesDialog(dev.mainstein.audwyn.data.WhatsNew.releases) { notice = 0 }
+            2 -> FeatureDialog(dev.mainstein.audwyn.data.WhatsNew.tour) { notice = 0 }
+            3 -> DisclaimerDialog { notice = 0 }
+        }
         Card {
             Title("About")
             Spacer(Modifier.height(6.dp))
@@ -224,6 +231,10 @@ fun SettingsScreen(core: Core) {
             Sub("Headset protocols implemented from public documentation by Galaxy Buds Client, SonyHeadphonesClient, Gadgetbridge, OpenFreebuds, MiuixMoondrop and JBL Protocol4. Not affiliated with any headphone maker; brand names belong to their owners.", maxLines = 6)
             Sub("Works offline. No internet permission, no tracking.", maxLines = 2)
             Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(4.dp))
+            ListRow("What's new", "Changes in the latest versions", onClick = { notice = 1 }, padding = 0.dp)
+            ListRow("Feature tour", "What Audwyn can do, one screen at a time", onClick = { notice = 2 }, padding = 0.dp)
+            ListRow("Disclaimer", "What Audwyn is and isn't", onClick = { notice = 3 }, padding = 0.dp)
             Text(
                 "Source code", Modifier.clip(RoundedCornerShape(8.dp)).clickable {
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Mainsteinn/Audwyn"))) }

@@ -127,6 +127,7 @@ fun App(core: Core, askPermissions: () -> Unit, initial: Tab = Tab.DEVICE) {
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()).background(p.bg))
         UndoBar(undo, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 84.dp))
         FloatingNav(tab, Modifier.align(Alignment.BottomCenter)) { tab = it }
+        StartNotices(core)
     }
     }
 }

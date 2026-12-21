@@ -43,7 +43,7 @@ class ScreenshotTest {
         val model = db.match("WF-1000XM5")!!
         val address = "00:11:22:33:44:55"
         core.store.update { s ->
-            s.copy(onboarded = true, hearing = HearingProfile(listOf(250f, 500f, 1000f, 2000f, 3000f, 4000f, 6000f, 8000f),
+            s.copy(onboarded = true, disclaimerAccepted = true, seenVersion = BuildConfig.VERSION_CODE, hearing = HearingProfile(listOf(250f, 500f, 1000f, 2000f, 3000f, 4000f, 6000f, 8000f),
                 listOf(2f, 0f, 0f, 3f, 5f, 8f, 12f, 16f), listOf(0f, 1f, 1f, 2f, 6f, 10f, 14f, 20f), 1766000000000))
         }
         core.store.updateDevice(address) {
@@ -64,6 +64,22 @@ class ScreenshotTest {
         compose.waitForIdle()
         scrollTo?.let { compose.onNodeWithText(it).performScrollTo(); compose.waitForIdle() }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+    }
+
+    /** The notices are dialogs in their own window, so the whole screen is captured. */
+    private fun notice(name: String, change: (dev.mainstein.audwyn.data.AppState) -> dev.mainstein.audwyn.data.AppState) {
+        core.store.update(change)
+        compose.setContent { AudwynTheme { App(core, {}, Tab.DEVICE) } }
+        compose.waitForIdle()
+        com.github.takahirom.roborazzi.captureScreenRoboImage("build/outputs/roborazzi/$name.png")
+    }
+
+    @Test fun disclaimer() = notice("notice-disclaimer") { it.copy(disclaimerAccepted = false) }
+    @Test fun changes() = notice("notice-changes") { it.copy(seenVersion = 11300) }
+    @Test fun tour() {
+        compose.setContent { AudwynTheme { dev.mainstein.audwyn.ui.FeatureDialog(dev.mainstein.audwyn.data.WhatsNew.tour) {} } }
+        compose.waitForIdle()
+        com.github.takahirom.roborazzi.captureScreenRoboImage("build/outputs/roborazzi/notice-tour.png")
     }
 
     @Test fun device() = shot(Tab.DEVICE, "device")

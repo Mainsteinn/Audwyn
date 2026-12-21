@@ -1,5 +1,5 @@
-Tunelace is now **Audwyn**. Same app, same features, a new name.
+Notices that keep you informed, without getting in the way.
 
-- The app has a new name and a new package id, so Android installs it as a new app next to the old one.
-- To keep your settings: in the old app, Settings › Back up settings; in Audwyn, Settings › Restore settings. Backups made by Tunelace restore in Audwyn. Then uninstall the old app.
-- The signing key is unchanged.
+- A short disclaimer on first launch: what Audwyn is, how headset controls work and how to look after your hearing.
+- After every update, a list of what changed. When a big new feature arrives, a short tour introduces it instead.
+- Settings › About opens the changes, the feature tour and the disclaimer at any time.
