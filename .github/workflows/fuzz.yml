@@ -5,7 +5,7 @@ name: Fuzz
 on:
   push:
     branches: [main]
-    paths: ["app/src/main/java/dev/mainstein/audwyn/bt/**", "app/src/test/java/dev/mainstein/audwyn/FuzzTargets.kt", "app/src/test/java/dev/mainstein/audwyn/ProtocolFuzzer.java"]
+    paths: ["app/src/main/java/dev/mainstein/audwyn/bt/**", "app/src/test/java/dev/mainstein/audwyn/FuzzTargets.kt", "app/src/test/java/dev/mainstein/audwyn/ProtocolFuzzer.kt"]
   schedule:
     - cron: "0 3 * * 1"
   workflow_dispatch:
@@ -42,5 +42,4 @@ jobs:
           path: |
             app/build/fuzz/*.log
             app/build/fuzz/crash-*
-            app/build/fuzz/Crash_*.java
           if-no-files-found: ignore
