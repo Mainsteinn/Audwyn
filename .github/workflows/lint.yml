@@ -1,6 +1,7 @@
-name: CodeQL
+name: Lint
 
-# Static analysis of the Kotlin code on every change and once a week with updated queries.
+# Android lint, including its security checks, on every change and once a week.
+# Findings appear under Security › Code scanning.
 on:
   push:
     branches: [main]
@@ -14,7 +15,7 @@ permissions:
   contents: read
 
 jobs:
-  analyze:
+  lint:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -27,15 +28,13 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
-        with:
-          languages: java-kotlin
-          build-mode: manual
-          queries: security-and-quality
-      - name: Build
+      - uses: gradle/actions/setup-gradle@9de80aa3c95575db3e2f0b073e31fbed0151b9b6 # v6.5.0
+      - name: Run lint
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon --no-build-cache :app:compileDebugKotlin
-      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+          ./gradlew --no-daemon :app:lintRelease
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        if: always()
         with:
-          category: "/language:java-kotlin"
+          sarif_file: app/build/reports/lint-results-release.sarif
+          category: android-lint

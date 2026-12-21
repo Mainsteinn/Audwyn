@@ -8,6 +8,10 @@ plugins {
 val ksPath: String? = System.getenv("TL_KEYSTORE")
 
 android {
+    lint {
+        // A SARIF copy of the report feeds GitHub code scanning.
+        sarifReport = true
+    }
     namespace = "dev.mainstein.tunelace"
     compileSdk {
         version = release(37) { minorApiLevel = 1 }
