@@ -130,7 +130,7 @@ fun Segmented(items: List<Segment>, selected: Any?, enabled: Boolean = true, onS
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    if (s.icon != null) { Icon(s.icon, fg, 20.dp); Spacer(Modifier.height(4.dp)) }
+                    if (s.icon != null) { Icon(s.icon, fg, 24.dp); Spacer(Modifier.height(4.dp)) }
                     Text(s.label, Modifier.padding(horizontal = 4.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }

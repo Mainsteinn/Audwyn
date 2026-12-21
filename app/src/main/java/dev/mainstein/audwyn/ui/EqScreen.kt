@@ -268,7 +268,7 @@ fun EqScreen(core: Core) {
 
         // Below the graph, one section at a time keeps the screen short.
         var section by rememberSaveable(address) { mutableIntStateOf(0) }
-        Segmented(listOf(Segment(S(R.string.adjust), null, 0), Segment(S(R.string.tone), null, 1), Segment(S(R.string.tools), null, 2)), section) { section = it as Int }
+        Segmented(listOf(Segment(S(R.string.adjust), null, 0), Segment(S(R.string.tone), null, 1), Segment(S(R.string.presets_tab), null, 2), Segment(S(R.string.apps), null, 3)), section) { section = it as Int }
 
         when (section) {
             0 -> {
@@ -319,6 +319,7 @@ fun EqScreen(core: Core) {
                     }
                 }
             }
+            3 -> PerAppSection(core)
             else -> {
                 TemplatesCard(model) { c -> edit(c) }
                 SavedCard(core, address, profile, shown) { ref -> lastPreset[0] = ref; update { it.copy(preset = ref, eqEnabled = true) } }

@@ -49,15 +49,12 @@ private const val MIN_DB = -90f
 private const val MAX_DB = -10f
 
 @Composable
-fun HearingScreen(core: Core) {
+fun HearingTestPage(core: Core, onBack: () -> Unit) {
     val state by core.store.state.collectAsState()
-    val headset by core.monitor.headset.collectAsState()
     // Results and the per-headset switch follow whatever plays now, wired too; the mic test needs Bluetooth.
     val target by core.target.collectAsState()
     var testing by remember { mutableStateOf(false) }
-    var page by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
-    Screen {
-        Header(S(R.string.personal_sound), S(R.string.hearing))
+    SubPage(S(R.string.hearing_test), onBack = { if (testing) testing = false else onBack() }) {
         if (testing) {
             Test(core, state.pulsedTone, onCancel = { testing = false }) { result ->
                 core.store.update { it.copy(hearing = result) }
@@ -65,11 +62,8 @@ fun HearingScreen(core: Core) {
                 core.target.value?.key?.let { a -> core.store.updateDevice(a) { it.copy(hearingCorrection = true, hearing = result) } }
                 testing = false
             }
-            return@Screen
+            return@SubPage
         }
-        Segmented(listOf(Segment(S(R.string.hearing_test), null, 0), Segment(S(R.string.sound_check), null, 1), Segment(S(R.string.microphone), null, 2)), page) { page = it as Int }
-        if (page == 1) { SoundCheckCard(core); return@Screen }
-        if (page == 2) { MicTestCard(headset != null); return@Screen }
         val own = target?.let { state.devices[it.key]?.hearing }?.takeIf { it.isValid }
         val hp = own ?: state.hearing
         if (hp.isValid) {
@@ -112,7 +106,7 @@ fun HearingScreen(core: Core) {
 }
 
 @Composable
-private fun MicTestCard(connected: Boolean) {
+internal fun MicTestCard(connected: Boolean) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val p = LocalPalette.current
     val test = remember { dev.mainstein.audwyn.audio.MicTest(context) }
@@ -235,9 +229,9 @@ private fun Test(core: Core, pulsed: Boolean, onCancel: () -> Unit, onDone: (Hea
 }
 
 @Composable
-private fun ThresholdGraph(hp: HearingProfile) {
+internal fun ThresholdGraph(hp: HearingProfile, modifier: Modifier = Modifier.fillMaxWidth().height(120.dp), dots: Boolean = true) {
     val p = LocalPalette.current
-    Canvas(Modifier.fillMaxWidth().height(120.dp)) {
+    Canvas(modifier) {
         val lo = ln(hp.freqs.first().toDouble()); val hi = ln(hp.freqs.last().toDouble())
         val max = maxOf(30f, (hp.left + hp.right).max())
         fun pt(i: Int, v: Float) = Offset(((ln(hp.freqs[i].toDouble()) - lo) / (hi - lo) * size.width).toFloat(), v / max * (size.height - 8f) + 4f)
@@ -246,7 +240,7 @@ private fun ThresholdGraph(hp: HearingProfile) {
             val path = Path()
             ear.forEachIndexed { i, v -> val o = pt(i, v); if (i == 0) path.moveTo(o.x, o.y) else path.lineTo(o.x, o.y) }
             drawPath(path, color, style = Stroke(3.dp.toPx()))
-            ear.forEachIndexed { i, v -> drawCircle(color, 4.dp.toPx(), pt(i, v)) }
+            if (dots) ear.forEachIndexed { i, v -> drawCircle(color, 4.dp.toPx(), pt(i, v)) }
         }
     }
 }
@@ -274,7 +268,7 @@ private enum class Check(@androidx.annotation.StringRes val label: Int) { LEFT(R
  * sounds hollow, "inside the head" goes away), and where a sharp peak sits, so it can be cut in the EQ.
  */
 @Composable
-private fun SoundCheckCard(core: Core) {
+internal fun SoundCheckCard(core: Core) {
     val p = LocalPalette.current
     var check by remember { mutableStateOf<Check?>(null) }
     var sweep by remember { mutableFloatStateOf(0.5f) }

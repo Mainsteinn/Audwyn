@@ -32,7 +32,7 @@ data class BrandState(
     val rightInEar: Boolean? = null,
     /**
      * True once users confirmed this brand's wear sensor reading. Only then does it pause music; until then it is only
-     * shown in Settings › Headset details.
+     * shown in Tools › Headset report.
      */
     val wearTrusted: Boolean = false,
 ) {

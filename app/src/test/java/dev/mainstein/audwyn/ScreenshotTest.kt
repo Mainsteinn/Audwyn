@@ -56,11 +56,33 @@ class ScreenshotTest {
                     noiseModes = listOf(NoiseMode.OFF, NoiseMode.TRANSPARENCY, NoiseMode.ANC)),
             ),
         )
+        // A week of listening for the Tools and listening-time screenshots, with real-looking app names.
+        val pm = Shadows.shadowOf(app.packageManager)
+        listOf("com.spotify.music" to "Spotify", "com.apple.android.music" to "Apple Music", "com.google.android.youtube" to "YouTube").forEach { (pkg, label) ->
+            pm.installPackage(android.content.pm.PackageInfo().apply {
+                packageName = pkg
+                applicationInfo = android.content.pm.ApplicationInfo().apply { packageName = pkg; nonLocalizedLabel = label }
+            })
+        }
+        core.store.update { it.copy(listeningTime = true) }
+        android.provider.Settings.Secure.putString(app.contentResolver, "enabled_notification_listeners",
+            android.content.ComponentName(app, dev.mainstein.audwyn.service.ListeningService::class.java).flattenToString())
+        core.listening.clear()
+        val now = System.currentTimeMillis()
+        listOf(38, 62, 45, 80, 55, 92, 70).forEachIndexed { i, m ->
+            val t = now - (6 - i) * 86_400_000L
+            core.listening.add("com.spotify.music", address, m * 60L, t)
+            core.listening.add("com.apple.android.music", address, m * 25L, t)
+            core.listening.add("com.google.android.youtube", "wired:jack", m * 12L, t)
+        }
+        core.batteryHistory.forget(address)
+        val sec = now / 1000
+        listOf(100, 96, 91, 85, 80, 77).forEachIndexed { i, l -> core.batteryHistory.record(address, l, sec - (5 - i) * 1800L) }
         Thread.sleep(300) // let the preset database finish loading
     }
 
-    private fun shot(tab: Tab, name: String, scrollTo: String? = null) {
-        compose.setContent { AudwynTheme { App(core, {}, tab) } }
+    private fun shot(tab: Tab, name: String, scrollTo: String? = null, tool: dev.mainstein.audwyn.ui.Tool? = null, page: dev.mainstein.audwyn.ui.SettingsPage? = null) {
+        compose.setContent { AudwynTheme { App(core, {}, tab, tool, page) } }
         compose.waitForIdle()
         scrollTo?.let { compose.onNodeWithText(it).performScrollTo(); compose.waitForIdle() }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
@@ -83,16 +105,22 @@ class ScreenshotTest {
     }
 
     @Test fun device() = shot(Tab.DEVICE, "device")
-    @Test fun equalizer() = shot(Tab.EQ, "equalizer")
-    @Test fun equalizerBands() = shot(Tab.EQ, "equalizer-bands", scrollTo = "16k")
-    @Test fun hearing() = shot(Tab.HEARING, "hearing")
+    @Test fun equalizer() = shot(Tab.SOUND, "equalizer")
+    @Test fun equalizerBands() = shot(Tab.SOUND, "equalizer-bands", scrollTo = "16k")
+    @Test fun hearing() = shot(Tab.TOOLS, "hearing", tool = dev.mainstein.audwyn.ui.Tool.HEARING)
+    @Test fun tools() = shot(Tab.TOOLS, "tools")
+    @Test fun listening() = shot(Tab.TOOLS, "listening", tool = dev.mainstein.audwyn.ui.Tool.LISTENING)
+    @Test fun appearance() = shot(Tab.SETTINGS, "settings-appearance", page = dev.mainstein.audwyn.ui.SettingsPage.APPEARANCE)
+
+    @Config(qualifiers = "w400dp-h860dp-night-xxhdpi")
+    @Test fun toolsDark() = shot(Tab.TOOLS, "tools-dark")
     @Test fun settings() = shot(Tab.SETTINGS, "settings")
 
     @Config(qualifiers = "+tr")
     @Test fun deviceTurkish() = shot(Tab.DEVICE, "device-tr")
 
     @Config(qualifiers = "+de")
-    @Test fun equalizerGerman() = shot(Tab.EQ, "equalizer-de")
+    @Test fun equalizerGerman() = shot(Tab.SOUND, "equalizer-de")
 
     @Config(qualifiers = "+fr")
     @Test fun settingsFrench() = shot(Tab.SETTINGS, "settings-fr")

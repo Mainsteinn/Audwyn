@@ -59,8 +59,8 @@ import dev.mainstein.audwyn.service.AudwynService
 
 enum class Tab(@androidx.annotation.StringRes val label: Int, val icon: Int) {
     DEVICE(R.string.tab_device, R.drawable.ic_device),
-    EQ(R.string.tile_eq, R.drawable.ic_eq),
-    HEARING(R.string.hearing, R.drawable.ic_hearing),
+    SOUND(R.string.tab_sound, R.drawable.ic_eq),
+    TOOLS(R.string.tools, R.drawable.ic_tools),
     SETTINGS(R.string.settings, R.drawable.ic_settings),
 }
 
@@ -75,11 +75,14 @@ class MainActivity : ComponentActivity() {
         dev.mainstein.audwyn.Strings.attach(this)
         core = Core.get(this)
         val initialDynamic = core.store.state.value.dynamicColor
+        val initialMode = core.store.state.value.theme
         setContent {
             // Only the colour setting: the whole tree shouldn't recompose on every settings change.
             val dynamic by remember { core.store.state.map { it.dynamicColor }.distinctUntilChanged() }
                 .collectAsState(initialDynamic)
-            AudwynTheme(dynamic) { App(core, ::askPermissions) }
+            val mode by remember { core.store.state.map { it.theme }.distinctUntilChanged() }
+                .collectAsState(initialMode)
+            AudwynTheme(dynamic, mode) { App(core, ::askPermissions) }
         }
         if (core.monitor.hasPermission()) onPermissions() else askPermissions()
     }
@@ -107,18 +110,22 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun App(core: Core, askPermissions: () -> Unit, initial: Tab = Tab.DEVICE) {
+fun App(core: Core, askPermissions: () -> Unit, initial: Tab = Tab.DEVICE, initialTool: Tool? = null, initialSettings: SettingsPage? = null) {
     val p = LocalPalette.current
     var tab by rememberSaveable { mutableStateOf(initial) }
+    // The page open inside Tools and Settings; tapping the tab again goes back to its top.
+    var tool by rememberSaveable { mutableStateOf(initialTool) }
+    var settingsPage by rememberSaveable { mutableStateOf(initialSettings) }
+    val go: (Tab) -> Unit = { t -> if (t == tab) { tool = null; settingsPage = null }; tab = t }
     val undo = remember { UndoState() }
     androidx.compose.runtime.CompositionLocalProvider(LocalUndo provides undo) {
     Box(Modifier.fillMaxSize().background(p.bg)) {
         AnimatedContent(tab, transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(150)) }, label = "tab") { t ->
             when (t) {
-                Tab.DEVICE -> DeviceScreen(core, askPermissions, onOpen = { tab = it })
-                Tab.EQ -> EqScreen(core)
-                Tab.HEARING -> HearingScreen(core)
-                Tab.SETTINGS -> SettingsScreen(core)
+                Tab.DEVICE -> DeviceScreen(core, askPermissions, onOpen = { tab = it }, onTool = { tool = it; tab = Tab.TOOLS })
+                Tab.SOUND -> EqScreen(core)
+                Tab.TOOLS -> ToolsScreen(core, tool) { tool = it }
+                Tab.SETTINGS -> SettingsScreen(core, settingsPage) { settingsPage = it }
             }
         }
         // Content fades out under the menu instead of showing hard edges through it.
@@ -128,7 +135,7 @@ fun App(core: Core, askPermissions: () -> Unit, initial: Tab = Tab.DEVICE) {
         )
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()).background(p.bg))
         UndoBar(undo, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 84.dp))
-        FloatingNav(tab, Modifier.align(Alignment.BottomCenter)) { tab = it }
+        FloatingNav(tab, Modifier.align(Alignment.BottomCenter), go)
         StartNotices(core)
     }
     }

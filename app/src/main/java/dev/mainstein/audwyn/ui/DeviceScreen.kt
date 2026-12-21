@@ -102,7 +102,7 @@ fun presetLabel(ref: PresetRef, p: DeviceProfile): String = when (ref.kind) {
 }
 
 @Composable
-fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit) {
+fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit, onTool: (Tool) -> Unit = {}) {
     val p = LocalPalette.current
     val context = LocalContext.current
     val headset by core.monitor.headset.collectAsState()
@@ -148,18 +148,25 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit) 
                 return@Screen
             }
             Header(S(R.string.not_connected), S(R.string.no_headset_2))
-            if (state.devices.isNotEmpty()) Card(onClick = { onOpen(Tab.EQ) }) {
+            if (state.devices.isNotEmpty()) Card(onClick = { onOpen(Tab.SOUND) }) {
                 Title(S(R.string.saved_headsets))
                 Sub(state.devices.values.joinToString(" · ") { Labels.of(it.name).ifEmpty { S(R.string.headset) } }, maxLines = 2)
                 Sub(S(R.string.tap_to_look_at_or_change), maxLines = 2)
             }
-            Card {
-                Title(S(R.string.connect_your_headphones))
+            Card(padding = 20.dp) {
+                Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(96.dp).clip(androidx.compose.foundation.shape.CircleShape).background(p.soft), contentAlignment = Alignment.Center) {
+                        Icon(R.drawable.ic_bt, p.primary, 44.dp)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(S(R.string.connect_your_headphones), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = p.text)
                 Spacer(Modifier.height(4.dp))
                 Sub(S(R.string.pair_or_connect_them_in_bluetooth), maxLines = 3)
-                Spacer(Modifier.height(12.dp))
-                PrimaryButton(S(R.string.bluetooth_settings)) { runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) } }
+                Spacer(Modifier.height(16.dp))
+                PrimaryButton(S(R.string.bluetooth_settings), Modifier.fillMaxWidth()) { runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) } }
             }
+            ListeningCard(core) { onTool(Tool.LISTENING) }
             return@Screen
         }
         val profile = state.devices[h.address] ?: DeviceProfile(name = h.name)
@@ -192,19 +199,24 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit) 
         h.brand?.extras?.takeIf { it.isNotEmpty() }?.let { ControlsCard(core, it) }
         if (android.os.Build.VERSION.SDK_INT >= 33) SpatialCard(h.address)
         EqCard(core, h.address, profile, onOpen)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Card(Modifier.weight(1f), padding = 14.dp, onClick = { onOpen(Tab.EQ) }) {
+        Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Card(Modifier.weight(1f).fillMaxHeight(), padding = 16.dp, onClick = { onOpen(Tab.SOUND) }) {
+                IconBadge(R.drawable.ic_search, ToolColors.blue, 36.dp)
+                Spacer(Modifier.height(12.dp))
                 Sub(S(R.string.model_2))
-                Text(profile.model ?: S(R.string.not_matched), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(profile.model ?: S(R.string.not_matched), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = p.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            Card(Modifier.weight(1f), padding = 14.dp, onClick = { onOpen(Tab.HEARING) }) {
+            Card(Modifier.weight(1f).fillMaxHeight(), padding = 16.dp, onClick = { onTool(Tool.HEARING) }) {
+                IconBadge(R.drawable.ic_ear, ToolColors.blue, 36.dp)
+                Spacer(Modifier.height(12.dp))
                 Sub(S(R.string.hearing_test))
                 Text(
                     when { !(profile.hearing ?: state.hearing).isValid -> S(R.string.not_taken); profile.hearingCorrection -> S(R.string.applied); else -> S(R.string.off) },
-                    fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = p.text,
+                    fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = p.text,
                 )
             }
         }
+        ListeningCard(core) { onTool(Tool.LISTENING) }
     }
 }
 
@@ -250,7 +262,7 @@ private fun BatteryCard(core: Core, h: Headset) {
                 }
             }
             Spacer(Modifier.height(6.dp))
-            BatteryGraph(recent, now, Modifier.fillMaxWidth().height(44.dp))
+            BatteryGraph(recent, now, Modifier.fillMaxWidth().height(56.dp))
         }
     }
 }
@@ -263,13 +275,14 @@ internal fun formatDuration(minutes: Int): String = when {
 
 /** Battery level over the last day, as steps (the level holds until the next reading). Gaps over an hour stay empty. */
 @Composable
-private fun BatteryGraph(samples: List<dev.mainstein.audwyn.data.BatterySample>, now: Long, modifier: Modifier) {
+internal fun BatteryGraph(samples: List<dev.mainstein.audwyn.data.BatterySample>, now: Long, modifier: Modifier, hours: Int = 24) {
     val p = LocalPalette.current
     androidx.compose.foundation.Canvas(modifier) {
         val w = size.width
         val h = size.height
-        val from = now - 24 * 3600
-        fun x(t: Long) = ((t - from).toFloat() / (24 * 3600) * w).coerceIn(0f, w)
+        val span = hours * 3600L
+        val from = now - span
+        fun x(t: Long) = ((t - from).toFloat() / span * w).coerceIn(0f, w)
         fun y(l: Int) = h - l / 100f * h
         drawLine(p.line, androidx.compose.ui.geometry.Offset(0f, h), androidx.compose.ui.geometry.Offset(w, h), 1.dp.toPx())
         val stroke = 2.dp.toPx()
@@ -389,7 +402,7 @@ private fun EqCard(core: Core, address: String, profile: DeviceProfile, onOpen: 
     val curve = core.effectiveCurve(profile)
     val state by core.store.state.collectAsState()
     val saved = remember(state.saved) { state.saved.keys.toList() }
-    Card(onClick = { onOpen(Tab.EQ) }) {
+    Card(onClick = { onOpen(Tab.SOUND) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Title(S(R.string.tile_eq))
@@ -549,3 +562,27 @@ private fun BatteryRing(name: String, value: Int?, charging: Boolean, low: Int, 
     }
 }
 
+
+
+/** Today's and this week's listening, when the user has turned listening time on. */
+@Composable
+private fun ListeningCard(core: Core, onClick: () -> Unit) {
+    val state by core.store.state.collectAsState()
+    if (!state.listeningTime) return
+    val p = LocalPalette.current
+    val all by core.listening.days.collectAsState()
+    val today = dev.mainstein.audwyn.data.ListeningMath.dayOf(System.currentTimeMillis())
+    val week = dev.mainstein.audwyn.data.ListeningMath.window(all, today, 7)
+    Card(padding = 16.dp, onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(R.drawable.ic_clock, p.primary, 36.dp)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Title(S(R.string.listening_time))
+                Sub(S(R.string.today_and_week, listenDuration(week.last().total), listenDuration(week.sumOf { it.total })))
+            }
+            Icon(R.drawable.ic_chevron, p.muted, 18.dp)
+        }
+        Spacer(Modifier.height(12.dp))
+        DayBars(week.map { it.total }, week.map { it.day }, p.primary, p.muted, today, Modifier.fillMaxWidth().height(70.dp))
+    }
+}

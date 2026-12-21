@@ -1,0 +1,188 @@
+package dev.mainstein.audwyn.ui
+
+import dev.mainstein.audwyn.S
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import dev.mainstein.audwyn.BuildConfig
+import dev.mainstein.audwyn.Core
+import dev.mainstein.audwyn.R
+import dev.mainstein.audwyn.data.BuiltinPresets
+import dev.mainstein.audwyn.data.DeviceProfile
+import dev.mainstein.audwyn.data.PresetKind
+import dev.mainstein.audwyn.data.PresetRef
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.rememberCoroutineScope
+import dev.mainstein.audwyn.data.Backup
+import kotlinx.coroutines.withContext
+
+
+private class AppInfo(val pkg: String, val label: String)
+
+/** App rules (preset and noise control per app) and global mode: shown in the Sound tab's Apps section. */
+@Composable
+fun PerAppSection(core: Core) {
+    val p = LocalPalette.current
+    val context = LocalContext.current
+    val state by core.store.state.collectAsState()
+    var picking by remember { mutableStateOf(false) }
+    var presetFor by remember { mutableStateOf<String?>(null) }
+    var apps by remember { mutableStateOf<List<AppInfo>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        apps = withContext(Dispatchers.IO) {
+            val pm = context.packageManager
+            pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_ALL)
+                .map { AppInfo(it.activityInfo.packageName, it.loadLabel(pm).toString()) }
+                .filter { it.pkg != context.packageName }
+                .distinctBy { it.pkg }
+                .sortedBy { it.label.lowercase() }
+        }
+    }
+    val label = { pkg: String -> apps.firstOrNull { it.pkg == pkg }?.label ?: pkg }
+    // App rules belong to whatever plays now: a Bluetooth headset, wired headphones or a USB DAC.
+    val target by core.target.collectAsState()
+    val t = target
+    val profile = t?.let { state.devices[it.key] ?: DeviceProfile(name = it.name) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Card(padding = 0.dp) {
+            ListRow(S(R.string.per_app), S(R.string.different_presets_and_noise_control_for)) {
+                Toggle(state.perAppEq, { on -> core.store.update { it.copy(perAppEq = on) } })
+            }
+            if (state.perAppEq) {
+                if (t == null || profile == null) {
+                    Sub(S(R.string.connect_a_headset_to_set_app), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                } else {
+                    (profile.appPresets.keys + profile.appNoise.keys).forEach { pkg ->
+                        val ref = profile.appPresets[pkg]
+                        HorizontalDivider(color = p.line)
+                        val noise = profile.appNoise[pkg]?.let { " · " + noiseLabel(it) } ?: ""
+                        ListRow(label(pkg), (ref?.let { presetLabel(it, profile) } ?: S(R.string.headset_preset)) + noise, onClick = { presetFor = pkg }) {
+                            Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable {
+                                core.store.updateDevice(t.key) { it.copy(appPresets = it.appPresets - pkg, appNoise = it.appNoise - pkg) }
+                            }.padding(4.dp)) { Icon(R.drawable.ic_trash, p.muted, 18.dp, S(R.string.remove)) }
+                        }
+                    }
+                    HorizontalDivider(color = p.line)
+                    ListRow(S(R.string.add_an_app), onClick = { picking = true }) { Icon(R.drawable.ic_add, p.primary) }
+                    Sub(
+                        S(R.string.works_with_players_that_announce_their),
+                        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), maxLines = 3,
+                    )
+                }
+            }
+        }
+
+        Card(padding = 0.dp) {
+            ListRow(S(R.string.global_mode), S(R.string.also_equalize_apps_that_don_t)) {
+                Toggle(state.globalMode, { on -> core.store.update { it.copy(globalMode = on) } })
+            }
+        }
+
+    }
+
+    if (picking) {
+        PickerDialog(S(R.string.choose_an_app), onDismiss = { picking = false }) {
+            var filter by remember { mutableStateOf("") }
+            SearchField(filter, S(R.string.search_apps)) { filter = it.take(40) }
+            Spacer(Modifier.height(8.dp))
+            val shown = remember(apps, filter) { apps.filter { filter.isBlank() || it.label.contains(filter.trim(), ignoreCase = true) || it.pkg.contains(filter.trim(), ignoreCase = true) } }
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 460.dp)) {
+                items(shown, key = { it.pkg }) { a ->
+                    Text(
+                        a.label, Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { picking = false; presetFor = a.pkg }.padding(12.dp),
+                        fontSize = 14.sp, color = p.text,
+                    )
+                }
+            }
+        }
+    }
+    val pkg = presetFor
+    if (pkg != null && t != null && profile != null) {
+        val refs = buildList {
+            profile.model?.let { add(PresetRef(PresetKind.AUTOEQ, it)) }
+            add(PresetRef(PresetKind.FLAT))
+            BuiltinPresets.all.keys.forEach { add(PresetRef(PresetKind.BUILTIN, it)) }
+            add(PresetRef(PresetKind.CUSTOM))
+            state.saved.keys.forEach { add(PresetRef(PresetKind.SAVED, it)) }
+        }
+        PickerDialog(S(R.string.settings_for, label(pkg)), onDismiss = { presetFor = null }) {
+            if (!t.wired) {
+                Sub(S(R.string.noise_control_while_it_plays))
+                Spacer(Modifier.height(6.dp))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val current = profile.appNoise[pkg]
+                    Chip(S(R.string.keep), current == null) { core.store.updateDevice(t.key) { it.copy(appNoise = it.appNoise - pkg) } }
+                    dev.mainstein.audwyn.bt.NoiseMode.entries.forEach { m ->
+                        Chip(noiseLabel(m), current == m) { core.store.updateDevice(t.key) { it.copy(appNoise = it.appNoise + (pkg to m)) } }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+            }
+            Sub(S(R.string.preset))
+            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) { refs.forEach { r ->
+                Text(
+                    presetLabel(r, profile), Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
+                        core.store.updateDevice(t.key) { it.copy(appPresets = it.appPresets + (pkg to r)) }
+                        presetFor = null
+                    }.padding(12.dp),
+                    fontSize = 14.sp, color = p.text,
+                )
+            } }
+        }
+    }
+}
+
+private fun noiseLabel(m: dev.mainstein.audwyn.bt.NoiseMode) = when (m) {
+    dev.mainstein.audwyn.bt.NoiseMode.OFF -> S(R.string.off)
+    dev.mainstein.audwyn.bt.NoiseMode.TRANSPARENCY -> S(R.string.transparency)
+    dev.mainstein.audwyn.bt.NoiseMode.ANC -> "ANC"
+}
+
+@Composable
+private fun PickerDialog(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    val p = LocalPalette.current
+    Sheet(onDismiss) {
+        Title(title)
+        Spacer(Modifier.height(8.dp))
+        content()
+    }
+}
+

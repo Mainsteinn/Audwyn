@@ -53,207 +53,143 @@ import androidx.compose.runtime.rememberCoroutineScope
 import dev.mainstein.audwyn.data.Backup
 import kotlinx.coroutines.withContext
 
-private class AppInfo(val pkg: String, val label: String)
+import dev.mainstein.audwyn.service.ListeningService
+
+/** The groups on the Settings tab; each opens its own page. */
+enum class SettingsPage { HEADSETS, NOTIFICATIONS, PLAYBACK, APPEARANCE, PRIVACY, ABOUT }
+
+const val RELEASES_URL = "https://github.com/Mainsteinn/Audwyn/releases/latest"
 
 @Composable
-fun SettingsScreen(core: Core) {
+fun SettingsScreen(core: Core, open: SettingsPage?, onOpen: (SettingsPage?) -> Unit) {
     val p = LocalPalette.current
     val context = LocalContext.current
     val state by core.store.state.collectAsState()
-    val headset by core.monitor.headset.collectAsState()
-    var picking by remember { mutableStateOf(false) }
-    var presetFor by remember { mutableStateOf<String?>(null) }
     var forgetting by remember { mutableStateOf<String?>(null) }
-    var apps by remember { mutableStateOf<List<AppInfo>>(emptyList()) }
-    LaunchedEffect(Unit) {
-        apps = withContext(Dispatchers.IO) {
-            val pm = context.packageManager
-            pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_ALL)
-                .map { AppInfo(it.activityInfo.packageName, it.loadLabel(pm).toString()) }
-                .filter { it.pkg != context.packageName }
-                .distinctBy { it.pkg }
-                .sortedBy { it.label.lowercase() }
-        }
-    }
-    val label = { pkg: String -> apps.firstOrNull { it.pkg == pkg }?.label ?: pkg }
-    val h = headset
-    // App rules belong to whatever plays now: a Bluetooth headset, wired headphones or a USB DAC.
-    val target by core.target.collectAsState()
-    val t = target
-    val profile = t?.let { state.devices[it.key] ?: DeviceProfile(name = it.name) }
+    val back = { onOpen(null) }
 
-    Screen {
-        Header(S(R.string.app_name), S(R.string.settings))
-
-        Card(padding = 0.dp) {
-            ListRow(S(R.string.per_app), S(R.string.different_presets_and_noise_control_for)) {
-                Toggle(state.perAppEq, { on -> core.store.update { it.copy(perAppEq = on) } })
-            }
-            if (state.perAppEq) {
-                if (t == null || profile == null) {
-                    Sub(S(R.string.connect_a_headset_to_set_app), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                } else {
-                    (profile.appPresets.keys + profile.appNoise.keys).forEach { pkg ->
-                        val ref = profile.appPresets[pkg]
-                        HorizontalDivider(color = p.line)
-                        val noise = profile.appNoise[pkg]?.let { " · " + noiseLabel(it) } ?: ""
-                        ListRow(label(pkg), (ref?.let { presetLabel(it, profile) } ?: S(R.string.headset_preset)) + noise, onClick = { presetFor = pkg }) {
-                            Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable {
-                                core.store.updateDevice(t.key) { it.copy(appPresets = it.appPresets - pkg, appNoise = it.appNoise - pkg) }
-                            }.padding(4.dp)) { Icon(R.drawable.ic_trash, p.muted, 18.dp, S(R.string.remove)) }
-                        }
-                    }
-                    HorizontalDivider(color = p.line)
-                    ListRow(S(R.string.add_an_app), onClick = { picking = true }) { Icon(R.drawable.ic_add, p.primary) }
-                    Sub(
-                        S(R.string.works_with_players_that_announce_their),
-                        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), maxLines = 3,
-                    )
-                }
-            }
-        }
-
-        Card(padding = 0.dp) {
-            ListRow(S(R.string.global_mode), S(R.string.also_equalize_apps_that_don_t)) {
-                Toggle(state.globalMode, { on -> core.store.update { it.copy(globalMode = on) } })
-            }
-        }
-
-        Card(padding = 0.dp) {
-            ListRow(S(R.string.low_battery_alert), S(R.string.notify_when_an_earbud_or_the, state.lowBatteryLevel)) {
-                Toggle(state.lowBatteryAlert, { on -> core.store.update { it.copy(lowBatteryAlert = on) } })
-            }
-            if (state.lowBatteryAlert) {
-                Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(10, 15, 20, 30).forEach { v ->
-                        Chip("$v%", state.lowBatteryLevel == v) { core.store.update { it.copy(lowBatteryLevel = v) } }
-                    }
-                }
-                ListRow(S(R.string.include_the_case), S(R.string.warn_when_the_charging_case_runs)) {
-                    Toggle(state.caseAlert, { on -> core.store.update { it.copy(caseAlert = on) } })
-                }
-            }
-            HorizontalDivider(color = p.line)
-            ListRow(S(R.string.battery_on_lock_screen), S(R.string.show_the_headset_battery_in_the)) {
-                Toggle(state.lockScreenBattery, { on -> core.store.update { it.copy(lockScreenBattery = on) } })
-            }
-        }
-
-        Card(padding = 0.dp) {
-            ListRow(S(R.string.pause_when_taken_out), S(R.string.pause_music_when_both_earbuds_come)) {
-                Toggle(state.earPause, { on -> core.store.update { it.copy(earPause = on) } })
-            }
-        }
-
-        if (android.os.Build.VERSION.SDK_INT >= 33) {
-            // Android 13+ keeps a language per app; its own settings page lists the ones in locales_config.
-            val language = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].let { it.getDisplayLanguage(it).replaceFirstChar { c -> c.titlecase(it) } }
-            Card(padding = 0.dp) {
-                ListRow(S(R.string.language), language, onClick = {
-                    runCatching {
-                        context.startActivity(Intent(android.provider.Settings.ACTION_APP_LOCALE_SETTINGS, Uri.fromParts("package", context.packageName, null)))
-                    }
-                })
-            }
-        }
-
-        if (android.os.Build.VERSION.SDK_INT >= 31) {
-            Card(padding = 0.dp) {
-                ListRow(S(R.string.wallpaper_colours), S(R.string.use_the_colours_of_your_wallpaper)) {
-                    Toggle(state.dynamicColor, { on -> core.store.update { it.copy(dynamicColor = on) } })
-                }
-            }
-        }
-
-        if (state.devices.isNotEmpty()) {
-            Card(padding = 0.dp) {
-                Title(S(R.string.headsets), Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp))
-                Sub(S(R.string.each_keeps_its_own_eq_and), Modifier.padding(horizontal = 16.dp), maxLines = 2)
-                state.devices.forEach { (address, d) ->
-                    HorizontalDivider(color = p.line, modifier = Modifier.padding(top = 8.dp))
-                    ListRow(Labels.of(d.name).ifEmpty { S(R.string.headset) }, d.model ?: S(R.string.no_model)) {
-                        Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable { forgetting = address }.padding(4.dp)) {
-                            Icon(R.drawable.ic_trash, p.muted, 18.dp, S(R.string.forget))
+    when (open) {
+        SettingsPage.HEADSETS -> SubPage(S(R.string.headsets), back) {
+            if (state.devices.isEmpty()) Card { Sub(S(R.string.no_saved_headsets_yet), maxLines = 3) }
+            if (state.devices.isNotEmpty()) {
+                Card(padding = 0.dp) {
+                    Title(S(R.string.headsets), Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp))
+                    Sub(S(R.string.each_keeps_its_own_eq_and), Modifier.padding(horizontal = 16.dp), maxLines = 2)
+                    state.devices.forEach { (address, d) ->
+                        HorizontalDivider(color = p.line, modifier = Modifier.padding(top = 8.dp))
+                        ListRow(Labels.of(d.name).ifEmpty { S(R.string.headset) }, d.model ?: S(R.string.no_model)) {
+                            Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable { forgetting = address }.padding(4.dp)) {
+                                Icon(R.drawable.ic_trash, p.muted, 18.dp, S(R.string.forget))
+                            }
                         }
                     }
                 }
             }
-        }
 
-        if (h != null) {
-            val details = buildString {
-                append(h.name).append('\n')
-                append("Control: ").append(h.brand?.protocol ?: h.link ?: "none").append('\n')
-                h.brand?.firmware?.let { append("Firmware: ").append(it).append('\n') }
-                h.codec?.let { append("Codec: ").append(it.label).append('\n') }
-                h.brand?.let { wearLine(it) }?.let { append("Wear sensor: ").append(it).append('\n') }
-                append("Services:")
-                h.services.forEach { append('\n').append(it) }
+        }
+        SettingsPage.NOTIFICATIONS -> SubPage(S(R.string.notifications), back) {
+            Card(padding = 0.dp) {
+                ListRow(S(R.string.low_battery_alert), S(R.string.notify_when_an_earbud_or_the, state.lowBatteryLevel)) {
+                    Toggle(state.lowBatteryAlert, { on -> core.store.update { it.copy(lowBatteryAlert = on) } })
+                }
+                if (state.lowBatteryAlert) {
+                    Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(10, 15, 20, 30).forEach { v ->
+                            Chip("$v%", state.lowBatteryLevel == v) { core.store.update { it.copy(lowBatteryLevel = v) } }
+                        }
+                    }
+                    ListRow(S(R.string.include_the_case), S(R.string.warn_when_the_charging_case_runs)) {
+                        Toggle(state.caseAlert, { on -> core.store.update { it.copy(caseAlert = on) } })
+                    }
+                }
+                HorizontalDivider(color = p.line)
+                ListRow(S(R.string.battery_on_lock_screen), S(R.string.show_the_headset_battery_in_the)) {
+                    Toggle(state.lockScreenBattery, { on -> core.store.update { it.copy(lockScreenBattery = on) } })
+                }
+            }
+
+        }
+        SettingsPage.PLAYBACK -> SubPage(S(R.string.playback), back) {
+            Card(padding = 0.dp) {
+                ListRow(S(R.string.pause_when_taken_out), S(R.string.pause_music_when_both_earbuds_come)) {
+                    Toggle(state.earPause, { on -> core.store.update { it.copy(earPause = on) } })
+                }
+            }
+
+            Card(padding = 0.dp) {
+                ListRow(S(R.string.per_app_and_global_mode), S(R.string.now_in_the_sound_tab), padding = 16.dp)
+            }
+        }
+        SettingsPage.APPEARANCE -> SubPage(S(R.string.appearance), back) {
+            Card {
+                Title(S(R.string.theme))
+                Spacer(Modifier.height(10.dp))
+                Segmented(
+                    listOf(Segment(S(R.string.theme_system), null, AppTheme.SYSTEM), Segment(S(R.string.theme_light), null, AppTheme.LIGHT), Segment(S(R.string.theme_dark), null, AppTheme.DARK)),
+                    state.theme,
+                ) { m -> core.store.update { it.copy(theme = m as Int) } }
+            }
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                Card(padding = 0.dp) {
+                    ListRow(S(R.string.wallpaper_colours), S(R.string.use_the_colours_of_your_wallpaper)) {
+                        Toggle(state.dynamicColor, { on -> core.store.update { it.copy(dynamicColor = on) } })
+                    }
+                }
+            }
+
+            LanguageCard()
+        }
+        SettingsPage.PRIVACY -> SubPage(S(R.string.privacy_and_data), back) { PrivacyPage(core) }
+        SettingsPage.ABOUT -> SubPage(S(R.string.about), back) {
+            var notice by remember { mutableIntStateOf(0) }
+            when (notice) {
+                1 -> ChangesDialog(dev.mainstein.audwyn.data.WhatsNew.releases) { notice = 0 }
+                2 -> FeatureDialog(dev.mainstein.audwyn.data.WhatsNew.tour) { notice = 0 }
+                3 -> DisclaimerDialog { notice = 0 }
             }
             Card {
-                Title(S(R.string.headset_details))
+                Title(S(R.string.about))
                 Spacer(Modifier.height(6.dp))
-                Sub(S(R.string.if_noise_control_or_the_case), maxLines = 5)
+                Sub("Audwyn ${BuildConfig.VERSION_NAME} · GPL-3.0-or-later", maxLines = 2)
+                Sub(S(R.string.presets_autoeq_by_jaakko_pasanen_mit), maxLines = 3)
+                Sub(S(R.string.headset_protocols_implemented_from_public_docume), maxLines = 6)
+                Sub(S(R.string.works_offline_no_internet_permission_no), maxLines = 2)
                 Spacer(Modifier.height(10.dp))
-                Text(details, fontSize = 12.sp, color = p.muted, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
-                Spacer(Modifier.height(10.dp))
-                Sub(S(R.string.do_something_on_the_headset_then), maxLines = 3)
-                Spacer(Modifier.height(6.dp))
-                var marked by remember { mutableStateOf<String?>(null) }
-                Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(S(R.string.opened_the_case), S(R.string.closed_the_case), S(R.string.took_one_out), S(R.string.put_it_back), S(R.string.changed_noise_mode_on_the_headset), S(R.string.pressed_a_button))
-                        .forEach { m -> Chip(m, marked == m) { core.monitor.log.mark(m); marked = m } }
-                }
-                var full by remember { mutableStateOf(core.monitor.log.full) }
-                ListRow(S(R.string.keep_whole_messages), S(R.string.up_to_kb_each_instead_of), padding = 0.dp) {
-                    Toggle(full, { v -> full = v; core.monitor.log.full = v })
-                }
-                Spacer(Modifier.height(6.dp))
-                fun report() = buildString {
-                    append("Audwyn ").append(BuildConfig.VERSION_NAME).append(" · Android ").append(android.os.Build.VERSION.RELEASE).append('\n')
-                    append(details).append("\n\nTraffic (oldest first):\n")
-                    core.monitor.log.snapshot().forEach { append(it).append('\n') }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PrimaryButton(S(R.string.share_report)) {
-                        val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-                            .putExtra(Intent.EXTRA_SUBJECT, "Audwyn headset report: ${h.name}")
-                            .putExtra(Intent.EXTRA_TEXT, report())
-                        runCatching { context.startActivity(Intent.createChooser(send, S(R.string.share_report))) }
-                    }
-                    SecondaryButton(S(R.string.copy)) {
-                        copyText(context, "Headset report", report())
-                    }
-                }
+                ListRow(S(R.string.what_s_new), S(R.string.changes_in_the_latest_versions), onClick = { notice = 1 }, padding = 0.dp)
+                ListRow(S(R.string.feature_tour), S(R.string.what_audwyn_can_do_one_screen), onClick = { notice = 2 }, padding = 0.dp)
+                ListRow(S(R.string.disclaimer), S(R.string.what_audwyn_is_and_isn_t), onClick = { notice = 3 }, padding = 0.dp)
+                ListRow(S(R.string.check_for_updates), S(R.string.opens_the_latest_release), onClick = {
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES_URL))) }
+                }, padding = 0.dp)
+                Text(
+                    S(R.string.source_code), Modifier.clip(RoundedCornerShape(8.dp)).clickable {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Mainsteinn/Audwyn"))) }
+                    }.padding(vertical = 4.dp),
+                    color = p.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                )
             }
         }
-
-        BackupCard(core)
-
-        var notice by remember { mutableIntStateOf(0) }
-        when (notice) {
-            1 -> ChangesDialog(dev.mainstein.audwyn.data.WhatsNew.releases) { notice = 0 }
-            2 -> FeatureDialog(dev.mainstein.audwyn.data.WhatsNew.tour) { notice = 0 }
-            3 -> DisclaimerDialog { notice = 0 }
-        }
-        Card {
-            Title(S(R.string.about))
-            Spacer(Modifier.height(6.dp))
-            Sub("Audwyn ${BuildConfig.VERSION_NAME} · GPL-3.0-or-later", maxLines = 2)
-            Sub(S(R.string.presets_autoeq_by_jaakko_pasanen_mit), maxLines = 3)
-            Sub(S(R.string.headset_protocols_implemented_from_public_docume), maxLines = 6)
-            Sub(S(R.string.works_offline_no_internet_permission_no), maxLines = 2)
-            Spacer(Modifier.height(10.dp))
-            Spacer(Modifier.height(4.dp))
-            ListRow(S(R.string.what_s_new), S(R.string.changes_in_the_latest_versions), onClick = { notice = 1 }, padding = 0.dp)
-            ListRow(S(R.string.feature_tour), S(R.string.what_audwyn_can_do_one_screen), onClick = { notice = 2 }, padding = 0.dp)
-            ListRow(S(R.string.disclaimer), S(R.string.what_audwyn_is_and_isn_t), onClick = { notice = 3 }, padding = 0.dp)
-            Text(
-                S(R.string.source_code), Modifier.clip(RoundedCornerShape(8.dp)).clickable {
-                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Mainsteinn/Audwyn"))) }
-                }.padding(vertical = 4.dp),
-                color = p.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-            )
+        null -> Screen {
+            Header(S(R.string.app_name), S(R.string.settings))
+            Card(padding = 0.dp) {
+                GroupRow(R.drawable.ic_device, ToolColors.blue, S(R.string.headsets), if (state.devices.isEmpty()) S(R.string.none_yet) else S(R.string.n_saved, state.devices.size)) { onOpen(SettingsPage.HEADSETS) }
+                HorizontalDivider(color = p.line)
+                GroupRow(R.drawable.ic_bell, ToolColors.indigo, S(R.string.notifications), if (state.lowBatteryAlert) S(R.string.low_battery_at, state.lowBatteryLevel) else S(R.string.off)) { onOpen(SettingsPage.NOTIFICATIONS) }
+                HorizontalDivider(color = p.line)
+                GroupRow(R.drawable.ic_play, ToolColors.sky, S(R.string.playback), S(R.string.pause_when_taken_out)) { onOpen(SettingsPage.PLAYBACK) }
+            }
+            Card(padding = 0.dp) {
+                GroupRow(R.drawable.ic_palette, ToolColors.steel, S(R.string.appearance), S(R.string.theme_colours_and_language)) { onOpen(SettingsPage.APPEARANCE) }
+                HorizontalDivider(color = p.line)
+                GroupRow(R.drawable.ic_shield, ToolColors.sky, S(R.string.privacy_and_data), if (state.listeningTime) S(R.string.listening_time_on) else S(R.string.works_offline_short)) { onOpen(SettingsPage.PRIVACY) }
+            }
+            Card(padding = 0.dp) {
+                GroupRow(R.drawable.ic_info, ToolColors.blue, S(R.string.about), "Audwyn ${BuildConfig.VERSION_NAME}") { onOpen(SettingsPage.ABOUT) }
+                HorizontalDivider(color = p.line)
+                GroupRow(R.drawable.ic_refresh, ToolColors.indigo, S(R.string.check_for_updates), S(R.string.opens_the_latest_release)) {
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES_URL))) }
+                }
+            }
         }
     }
 
@@ -274,77 +210,139 @@ fun SettingsScreen(core: Core) {
         )
     }
 
-    if (picking) {
-        PickerDialog(S(R.string.choose_an_app), onDismiss = { picking = false }) {
-            var filter by remember { mutableStateOf("") }
-            SearchField(filter, S(R.string.search_apps)) { filter = it.take(40) }
-            Spacer(Modifier.height(8.dp))
-            val shown = remember(apps, filter) { apps.filter { filter.isBlank() || it.label.contains(filter.trim(), ignoreCase = true) || it.pkg.contains(filter.trim(), ignoreCase = true) } }
-            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 460.dp)) {
-                items(shown, key = { it.pkg }) { a ->
-                    Text(
-                        a.label, Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { picking = false; presetFor = a.pkg }.padding(12.dp),
-                        fontSize = 14.sp, color = p.text,
-                    )
-                }
-            }
-        }
-    }
-    val pkg = presetFor
-    if (pkg != null && t != null && profile != null) {
-        val refs = buildList {
-            profile.model?.let { add(PresetRef(PresetKind.AUTOEQ, it)) }
-            add(PresetRef(PresetKind.FLAT))
-            BuiltinPresets.all.keys.forEach { add(PresetRef(PresetKind.BUILTIN, it)) }
-            add(PresetRef(PresetKind.CUSTOM))
-            state.saved.keys.forEach { add(PresetRef(PresetKind.SAVED, it)) }
-        }
-        PickerDialog(S(R.string.settings_for, label(pkg)), onDismiss = { presetFor = null }) {
-            if (!t.wired) {
-                Sub(S(R.string.noise_control_while_it_plays))
-                Spacer(Modifier.height(6.dp))
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    val current = profile.appNoise[pkg]
-                    Chip(S(R.string.keep), current == null) { core.store.updateDevice(t.key) { it.copy(appNoise = it.appNoise - pkg) } }
-                    dev.mainstein.audwyn.bt.NoiseMode.entries.forEach { m ->
-                        Chip(noiseLabel(m), current == m) { core.store.updateDevice(t.key) { it.copy(appNoise = it.appNoise + (pkg to m)) } }
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-            }
-            Sub(S(R.string.preset))
-            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) { refs.forEach { r ->
-                Text(
-                    presetLabel(r, profile), Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
-                        core.store.updateDevice(t.key) { it.copy(appPresets = it.appPresets + (pkg to r)) }
-                        presetFor = null
-                    }.padding(12.dp),
-                    fontSize = 14.sp, color = p.text,
-                )
-            } }
-        }
-    }
-}
-
-private fun noiseLabel(m: dev.mainstein.audwyn.bt.NoiseMode) = when (m) {
-    dev.mainstein.audwyn.bt.NoiseMode.OFF -> S(R.string.off)
-    dev.mainstein.audwyn.bt.NoiseMode.TRANSPARENCY -> S(R.string.transparency)
-    dev.mainstein.audwyn.bt.NoiseMode.ANC -> "ANC"
 }
 
 @Composable
-private fun PickerDialog(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+private fun GroupRow(icon: Int, tint: androidx.compose.ui.graphics.Color, title: String, subtitle: String, onClick: () -> Unit) {
     val p = LocalPalette.current
-    Sheet(onDismiss) {
-        Title(title)
-        Spacer(Modifier.height(8.dp))
-        content()
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        IconBadge(icon, tint, 40.dp)
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = p.text)
+            Sub(subtitle, maxLines = 2)
+        }
+        Icon(R.drawable.ic_chevron, p.muted, 18.dp)
     }
+}
+
+@Composable
+private fun LanguageCard() {
+    if (android.os.Build.VERSION.SDK_INT < 33) return
+    val context = LocalContext.current
+    // Android 13+ keeps a language per app; its own settings page lists the ones in locales_config.
+    val language = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].let { it.getDisplayLanguage(it).replaceFirstChar { c -> c.titlecase(it) } }
+    Card(padding = 0.dp) {
+        ListRow(S(R.string.language), language, onClick = {
+            runCatching {
+                context.startActivity(Intent(android.provider.Settings.ACTION_APP_LOCALE_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+            }
+        })
+    }
+}
+
+@Composable
+private fun PrivacyPage(core: Core) {
+    val p = LocalPalette.current
+    val context = LocalContext.current
+    val state by core.store.state.collectAsState()
+    val granted = rememberListeningAccess()
+    var deleting by remember { mutableStateOf(false) }
+    Card {
+        Title(S(R.string.on_this_phone_only))
+        Spacer(Modifier.height(6.dp))
+        Sub(S(R.string.works_offline_no_internet_permission_no), maxLines = 3)
+    }
+    Card(padding = 0.dp) {
+        ListRow(S(R.string.listening_time), S(R.string.listening_privacy)) {
+            Toggle(state.listeningTime, { on ->
+                core.store.update { it.copy(listeningTime = on) }
+                if (on && !granted) runCatching { context.startActivity(ListeningService.accessIntent(context)) }
+            })
+        }
+        if (state.listeningTime || granted) {
+            HorizontalDivider(color = p.line)
+            ListRow(S(R.string.notification_access), if (granted) S(R.string.allowed_turn_off_in_system) else S(R.string.not_allowed_yet), onClick = {
+                runCatching { context.startActivity(ListeningService.accessIntent(context)) }
+            }) { Icon(R.drawable.ic_chevron, p.muted, 18.dp) }
+        }
+        HorizontalDivider(color = p.line)
+        ListRow(S(R.string.delete_listening_data), S(R.string.removes_every_day_counted_so_far), onClick = { deleting = true }) {
+            Icon(R.drawable.ic_trash, p.danger, 20.dp)
+        }
+    }
+    if (deleting) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { deleting = false },
+            title = { Text(S(R.string.delete_listening_data)) },
+            text = { Text(S(R.string.removes_every_day_counted_so_far)) },
+            confirmButton = { androidx.compose.material3.TextButton({ core.listening.clear(); deleting = false }) { Text(S(R.string.delete), color = p.danger) } },
+            dismissButton = { androidx.compose.material3.TextButton({ deleting = false }) { Text(S(R.string.cancel)) } },
+        )
+    }
+}
+
+/** Headset details and the traffic log, for adding support for a model: a page under Tools. */
+@Composable
+internal fun HeadsetReportCard(core: Core) {
+    val p = LocalPalette.current
+    val context = LocalContext.current
+    val headset by core.monitor.headset.collectAsState()
+    val h = headset
+    if (h == null) Card { Sub(S(R.string.connect_a_headset_to_make_a_report), maxLines = 3) }
+    if (h != null) {
+        val details = buildString {
+            append(h.name).append('\n')
+            append("Control: ").append(h.brand?.protocol ?: h.link ?: "none").append('\n')
+            h.brand?.firmware?.let { append("Firmware: ").append(it).append('\n') }
+            h.codec?.let { append("Codec: ").append(it.label).append('\n') }
+            h.brand?.let { wearLine(it) }?.let { append("Wear sensor: ").append(it).append('\n') }
+            append("Services:")
+            h.services.forEach { append('\n').append(it) }
+        }
+        Card {
+            Title(S(R.string.headset_details))
+            Spacer(Modifier.height(6.dp))
+            Sub(S(R.string.if_noise_control_or_the_case), maxLines = 5)
+            Spacer(Modifier.height(10.dp))
+            Text(details, fontSize = 12.sp, color = p.muted, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+            Spacer(Modifier.height(10.dp))
+            Sub(S(R.string.do_something_on_the_headset_then), maxLines = 3)
+            Spacer(Modifier.height(6.dp))
+            var marked by remember { mutableStateOf<String?>(null) }
+            Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(S(R.string.opened_the_case), S(R.string.closed_the_case), S(R.string.took_one_out), S(R.string.put_it_back), S(R.string.changed_noise_mode_on_the_headset), S(R.string.pressed_a_button))
+                    .forEach { m -> Chip(m, marked == m) { core.monitor.log.mark(m); marked = m } }
+            }
+            var full by remember { mutableStateOf(core.monitor.log.full) }
+            ListRow(S(R.string.keep_whole_messages), S(R.string.up_to_kb_each_instead_of), padding = 0.dp) {
+                Toggle(full, { v -> full = v; core.monitor.log.full = v })
+            }
+            Spacer(Modifier.height(6.dp))
+            fun report() = buildString {
+                append("Audwyn ").append(BuildConfig.VERSION_NAME).append(" · Android ").append(android.os.Build.VERSION.RELEASE).append('\n')
+                append(details).append("\n\nTraffic (oldest first):\n")
+                core.monitor.log.snapshot().forEach { append(it).append('\n') }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PrimaryButton(S(R.string.share_report)) {
+                    val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(Intent.EXTRA_SUBJECT, "Audwyn headset report: ${h.name}")
+                        .putExtra(Intent.EXTRA_TEXT, report())
+                    runCatching { context.startActivity(Intent.createChooser(send, S(R.string.share_report))) }
+                }
+                SecondaryButton(S(R.string.copy)) {
+                    copyText(context, "Headset report", report())
+                }
+            }
+        }
+    }
+
+
 }
 
 /** Save all settings to a file of the user's choosing, or restore them from one. */
 @Composable
-private fun BackupCard(core: Core) {
+internal fun BackupCard(core: Core) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf<String?>(null) }

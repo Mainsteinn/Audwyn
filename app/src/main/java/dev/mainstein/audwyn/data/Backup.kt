@@ -32,6 +32,9 @@ object Backup {
             onboarded = true,
             disclaimerAccepted = s.disclaimerAccepted || current?.disclaimerAccepted == true,
             seenVersion = maxOf(s.seenVersion, current?.seenVersion ?: 0),
+            // Listening time depends on notification access on this phone: a backup never turns it on.
+            listeningTime = current?.listeningTime ?: false,
+            theme = s.theme.coerceIn(0, 2),
         )
     }
 

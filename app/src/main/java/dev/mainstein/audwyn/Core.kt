@@ -42,6 +42,7 @@ class Core private constructor(val context: Context) {
     val wired = dev.mainstein.audwyn.audio.WiredWatch(context)
     val volume = dev.mainstein.audwyn.audio.VolumeWatch(context)
     val batteryHistory = dev.mainstein.audwyn.data.BatteryHistory.get(context)
+    val listening = dev.mainstein.audwyn.data.ListeningLog.get(context)
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, e -> Log.w("Core", "Background task failed", e) })
 
     /** What the EQ plays for: the connected Bluetooth headset, else wired headphones, else nothing. */

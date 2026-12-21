@@ -29,18 +29,19 @@
 | **Measured EQ** | Presets come from the [AutoEq](https://github.com/jaakkopasanen/AutoEq) project, built from measurements by oratory1990, crinacle, Rtings and others, so the sound moves toward a neutral, research-based target. A Strength slider plays anywhere from none to all of the correction. |
 | **Easy custom EQ** | Simple mode gives you ten band sliders and ready templates (Bass boost, V-shape, Vocal, Bright, Warm, Podcast, Low volume, Less harsh, Gaming). Save your own curves by name (Home, Bus, Gym) and switch between them. Advanced mode lets you drag points or type each filter's frequency, gain and Q, and shows the 40 bands the processor really plays. Hold A/B to hear the music without EQ. Bass, treble and left/right balance sit on top of any curve, and dynamic loudness adds bass back as you turn the volume down. A small graph stays pinned at the top while you edit. |
 | **Import and export** | Share your EQ as Equalizer APO parametric text or GraphicEQ, or a headset's whole sound profile as readable text, and import any of them from a file or the clipboard. |
+| **Listening time** | Optional and off until you turn it on: minutes per day over the last 7 or 30 days, which apps you listen with most and on which headset. Only durations are stored, never song names, for 30 days on the phone. It needs notification access, the only way Android shows other apps' players, but never reads a notification. |
 | **Hearing test** | A three-minute test plays tones (steady or beeping) in each ear and adds a gentle correction for what you hear less well, compared with normal hearing. Each headset keeps its own result; you can step back a tone and preview the corrected EQ before saving. A sound check plays left, right, in-phase and out-of-phase tones and a 20 Hz–20 kHz sweep that can drop a cut on a harsh peak. |
 | **Battery** | Headset battery on every model that reports it, and each earbud plus the case on supported brands, each in its own ring with a small icon that shows whether the earbud is in your ear. A 24-hour graph, an estimate of the time left, low battery alerts (for the case too, if you like), colour-coded levels and, if you like, the battery on the lock screen. |
-| **Noise control** | Off, Transparency and ANC with one tap, from the app, the widget or a Quick Settings tile, over classic Bluetooth or Bluetooth LE. |
+| **Noise control** | Off, Transparency and ANC with one tap, with the familiar Android icons, from the app, the widget or a Quick Settings tile, over classic Bluetooth or Bluetooth LE. |
 | **Codec** | Shows the Bluetooth codec, sample rate and bit rate in use: SBC, AAC, aptX, aptX HD, LDAC, LC3. |
 | **A profile per headset** | Every headset keeps its own EQ and switches automatically when it connects. With two headsets connected, pick which one to control. Wired headphones and USB-C DACs get profiles too, and saved headsets can be edited while they're away. Each can set the media volume when it connects. |
 | **Per app** | Different presets and noise control for your music player, podcasts and video; the noise mode goes back when the app stops. |
 | **Headset controls** | Extra settings where the headset offers them: find my earbuds, the earbuds' own EQ and touch lock on Galaxy Buds, standard, adaptive or wind ANC on Qualcomm based earbuds. Firmware version and Android's spatial audio state are shown too. |
 | **Pause when taken out** | Music pauses when both earbuds come out and resumes when one goes back in, on headsets that report it (Galaxy Buds). |
-| **Tidy screens** | The Equalizer splits into Adjust, Tone and Tools; the Hearing tab switches between the hearing test, the sound check and the microphone test. The curve glides between presets, and clearing filters, resetting bands or deleting a preset can be undone for a few seconds. |
+| **Four tabs** | Device shows everything at a glance. Sound holds the EQ in Adjust, Tone, Presets and Apps. Tools gathers listening time, the hearing test, sound check, microphone test, battery history, headset report and backup. Settings is grouped into short pages, with light, dark or system theme. The curve glides between presets, and clearing filters, resetting bands or deleting a preset can be undone for a few seconds. |
 | **Backup** | Save every setting to a file and restore it after a reinstall or on a new phone. |
 | **Microphone test** | Records five seconds through the headset microphone and plays them back, as often as you like, so you hear what callers hear. Nothing is saved. |
-| **Your language** | English, German, Turkish and French. Audwyn follows the phone's language, and on Android 13 and newer you can pick its language separately in Settings › Language. |
+| **Your language** | English, German, Turkish and French. Audwyn follows the phone's language, and on Android 13 and newer you can pick its language separately in Settings › Appearance › Language. |
 | **Widget and tiles** | Battery, charging, noise control and an EQ switch on the home screen in light, dark or your wallpaper colours, also as a one-row widget; EQ and noise control in Quick Settings. |
 
 ## Screenshots
@@ -50,6 +51,8 @@
   <img src="docs/screenshots/device-dark.webp" width="220" alt="Device dashboard in dark mode">
   <img src="docs/screenshots/equalizer.webp" width="220" alt="Equalizer">
   <img src="docs/screenshots/equalizer-bands.webp" width="220" alt="Equalizer bands and templates">
+  <img src="docs/screenshots/tools.webp" width="220" alt="Tools">
+  <img src="docs/screenshots/listening.webp" width="220" alt="Listening time">
   <img src="docs/screenshots/hearing.webp" width="220" alt="Hearing test">
   <img src="docs/screenshots/settings.webp" width="220" alt="Settings">
 </p>
@@ -66,7 +69,7 @@
 | JBL (Tune, Live, Vibe, Wave, Tour and Endurance models from 2023 on), over Bluetooth LE | ✓ | ✓ | earbuds | ✓ |
 | Bose (QC35, NC 700), Jabra, Ugreen, Baseus, 1MORE | ✓ | ✓ | when reported | ✓ |
 
-Support depends on each model's firmware. If something is missing for yours, Settings › Headset details › Share report sends the messages the headset exchanged (never its address), so support can be added. Open a [headset report](../../issues/new?template=headset-report.yml) issue with it; `tools/log_diff.py` shows which bytes changed around each step you marked.
+Support depends on each model's firmware. If something is missing for yours, Tools › Headset report › Share report sends the messages the headset exchanged (never its address), so support can be added. Open a [headset report](../../issues/new?template=headset-report.yml) issue with it; `tools/log_diff.py` shows which bytes changed around each step you marked.
 
 Brand protocols come from open documentation and open-source projects, and more brands are added over time.
 
@@ -76,7 +79,9 @@ Brand protocols come from open documentation and open-source projects, and more 
 2. Open Audwyn and allow **Nearby devices** so it can see your headphones. Notifications are optional: they show the status and battery alerts.
 3. Connect your headphones. Audwyn finds the model and turns on its measured EQ; switch it off or pick another preset on the Equalizer tab.
 
-New versions install over the old one and keep your settings. Before a reinstall, Settings › Back up settings saves everything to a file.
+To hear about new versions, open the repository on GitHub, choose **Watch › Custom › Releases**, and GitHub tells you when one comes out. In the app, Settings › Check for updates opens the latest release (Audwyn itself never goes online).
+
+New versions install over the old one and keep your settings. Before a reinstall, Tools › Back up and restore saves everything to a file.
 
 Coming from Tunelace (the app's earlier name)? Audwyn installs as a separate app. Back up your settings in Tunelace, restore the file in Audwyn, then uninstall Tunelace.
 
@@ -123,7 +128,7 @@ Found a security problem? Please report it privately as described in [SECURITY.m
 
 ## Privacy
 
-Audwyn has no internet permission at all. The microphone is only used by the microphone test, and the recording never leaves memory. The preset database ships inside the app, settings stay on the phone and are excluded from cloud backups, and there are no ads, accounts or analytics.
+Audwyn has no internet permission at all. The microphone is only used by the microphone test, and the recording never leaves memory. Listening time is off unless you turn it on; it keeps only minutes per app and headset, on the phone, and can be deleted at any time. The preset database ships inside the app, settings stay on the phone and are excluded from cloud backups, and there are no ads, accounts or analytics.
 
 <details>
 <summary>Technical details</summary>
@@ -133,7 +138,7 @@ Audwyn has no internet permission at all. The microphone is only used by the mic
 - Sony headsets use the MDR protocol (V1 and V2) over RFCOMM, as documented by [SonyHeadphonesClient](https://github.com/mos9527/SonyHeadphonesClient). Galaxy Buds use the SPP protocol documented by [Galaxy Buds Client](https://github.com/timschneeb/GalaxyBudsClient). Other brands follow the protocol notes of Gadgetbridge, OpenFreebuds, MiuixMoondrop and [JBL Protocol4](https://github.com/NeoHBz/JBLProtocol4). Every frame is length- and checksum-checked and read into a bounded buffer, and every protocol is fuzz tested.
 - RFCOMM is tried first; brands whose control protocol lives on Bluetooth LE (JBL, some Moondrop models) are reached over GATT. The LE link only sends anything once it has found the matching service, and only reads, a heartbeat and noise-control writes are ever built.
 - The AutoEq data is converted at build time by `tools/autoeq_import.py` into a compact binary file; the app parses it with strict bounds checks.
-- The only components other apps can reach are the launcher activity, the widget, the Quick Settings tiles (system-only), a receiver for system Bluetooth broadcasts, and the standard audio-session broadcasts, whose values are validated.
+- The only components other apps can reach are the launcher activity, the widget, the Quick Settings tiles (system-only), the optional listening-time notification listener (system-only), a receiver for system Bluetooth broadcasts, and the standard audio-session broadcasts, whose values are validated.
 
 </details>
 

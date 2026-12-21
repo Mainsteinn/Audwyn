@@ -12,6 +12,9 @@ import org.junit.Test
 class Release115Test {
     private val now = BuildConfig.VERSION_CODE
 
+    /** A release with new features opens with its tour; otherwise the list of changes. */
+    private val expected get() = if (WhatsNew.releases.first().features.isNotEmpty()) Notice.FEATURES else Notice.LOG
+
     @Test fun freshInstallShowsOnlyTheDisclaimer() {
         val fresh = AppState()
         assertEquals(Notice.DISCLAIMER, WhatsNew.pending(fresh, now))
@@ -20,13 +23,13 @@ class Release115Test {
 
     @Test fun earlierUsersSeeWhatChangedAfterTheDisclaimer() {
         val accepted = WhatsNew.accept(AppState(onboarded = true), now)
-        assertEquals(Notice.LOG, WhatsNew.pending(accepted, now))
+        assertEquals(expected, WhatsNew.pending(accepted, now))
         assertEquals(listOf(now), WhatsNew.since(accepted.seenVersion, now).map { it.code })
     }
 
     @Test fun updatesShowTheirChangesOnce() {
         val seen = AppState(disclaimerAccepted = true, seenVersion = 11400)
-        assertEquals(Notice.LOG, WhatsNew.pending(seen, now))
+        assertEquals(expected, WhatsNew.pending(seen, now))
         assertNull(WhatsNew.pending(seen.copy(seenVersion = now), now))
         assertTrue(WhatsNew.tour.isNotEmpty())
     }

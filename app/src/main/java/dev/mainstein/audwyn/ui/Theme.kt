@@ -52,9 +52,19 @@ fun dynamicPalette(context: Context, dark: Boolean): Palette {
 }
 
 @Composable
-fun AudwynTheme(dynamic: Boolean = false, content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
+fun AudwynTheme(dynamic: Boolean = false, mode: Int = AppTheme.SYSTEM, content: @Composable () -> Unit) {
+    val dark = when (mode) { AppTheme.LIGHT -> false; AppTheme.DARK -> true; else -> isSystemInDarkTheme() }
     val context = LocalContext.current
+    // A chosen light or dark mode can differ from the system's: the status and navigation bar icons follow the app.
+    val view = androidx.compose.ui.platform.LocalView.current
+    if (!view.isInEditMode) androidx.compose.runtime.SideEffect {
+        (view.context as? android.app.Activity)?.window?.let { w ->
+            androidx.core.view.WindowCompat.getInsetsController(w, view).apply {
+                isAppearanceLightStatusBars = !dark
+                isAppearanceLightNavigationBars = !dark
+            }
+        }
+    }
     val p = if (dynamic && Build.VERSION.SDK_INT >= 31) dynamicPalette(context, dark) else if (dark) DarkPalette else LightPalette
     val scheme = if (dark) darkColorScheme(
         primary = p.primary, onPrimary = p.onPrimary, secondary = p.accent, background = p.bg, surface = p.surface,
@@ -66,4 +76,11 @@ fun AudwynTheme(dynamic: Boolean = false, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalPalette provides p) {
         MaterialTheme(colorScheme = scheme, content = content)
     }
+}
+
+/** Light or dark: follow the system, or always one of them. */
+object AppTheme {
+    const val SYSTEM = 0
+    const val LIGHT = 1
+    const val DARK = 2
 }
