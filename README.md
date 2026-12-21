@@ -16,6 +16,8 @@
   <img alt="AutoEq models" src="https://img.shields.io/badge/EQ%20presets-6%2C032%20models-4F86C6">
   <img alt="No internet permission" src="https://img.shields.io/badge/internet%20permission-none-4F86C6">
   <img alt="License GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-6B7686">
+  <a href="https://scorecard.dev/viewer/?uri=github.com/Mainsteinn/Tunelace"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/Mainsteinn/Tunelace/badge"></a>
+  <a href="https://github.com/Mainsteinn/Tunelace/actions/workflows/codeql.yml"><img alt="CodeQL" src="https://github.com/Mainsteinn/Tunelace/actions/workflows/codeql.yml/badge.svg"></a>
 </p>
 
 ## Features
@@ -101,6 +103,16 @@ cd Tunelace
 The APK is in `app/build/outputs/apk/debug/`. `./gradlew :app:testDebugUnitTest` runs the tests.
 
 </details>
+
+## Security checks
+
+You don't have to take the APK on trust:
+
+- **Built in the open.** Every release APK is built from this repository by [GitHub Actions](https://github.com/Mainsteinn/Tunelace/actions/workflows/android.yml), not on a personal computer, and carries a signed build provenance attestation. `gh attestation verify Tunelace-X.Y.Z.apk -R Mainsteinn/Tunelace` proves which commit and workflow produced your file.
+- **VirusTotal.** Each release APK is scanned by VirusTotal's antivirus engines after it is published and again every Monday. The result and a link to the full report are at the end of the [release notes](https://github.com/Mainsteinn/Tunelace/releases/latest).
+- **CodeQL.** GitHub's static analysis checks the Kotlin code on every change and once a week with updated rules.
+- **OpenSSF Scorecard.** The repository's security practices (pinned dependencies, token permissions, signed releases and more) are scored every week; the badge above links to the full report.
+- **Same key every time.** The signing certificate fingerprint is listed under [Getting started](#getting-started).
 
 ## Privacy
 
