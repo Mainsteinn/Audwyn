@@ -17,6 +17,7 @@
   <img alt="No internet permission" src="https://img.shields.io/badge/internet%20permission-none-4F86C6">
   <img alt="License GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-6B7686">
   <a href="https://scorecard.dev/viewer/?uri=github.com/Mainsteinn/Audwyn"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/Mainsteinn/Audwyn/badge"></a>
+  <a href="https://www.bestpractices.dev/projects/18461"><img alt="OpenSSF Best Practices" src="https://www.bestpractices.dev/projects/18461/badge"></a>
   <a href="https://github.com/Mainsteinn/Audwyn/actions/workflows/lint.yml"><img alt="Lint" src="https://github.com/Mainsteinn/Audwyn/actions/workflows/lint.yml/badge.svg"></a>
 </p>
 
@@ -111,6 +112,7 @@ You don't have to take the APK on trust:
 - **Built in the open.** Every release APK is built from this repository by [GitHub Actions](https://github.com/Mainsteinn/Audwyn/actions/workflows/android.yml), not on a personal computer, and carries a signed build provenance attestation, also attached to the release as `Audwyn-X.Y.Z.intoto.jsonl`. `gh attestation verify Audwyn-X.Y.Z.apk -R Mainsteinn/Audwyn` proves which commit and workflow produced your file.
 - **VirusTotal.** Each release APK is scanned by VirusTotal's antivirus engines after it is published and again every Monday. The result and a link to the full report are at the end of the [release notes](https://github.com/Mainsteinn/Audwyn/releases/latest).
 - **Static analysis.** Android lint, with its security checks, runs on every change and once a week; findings go to GitHub code scanning. The unit tests run before every build, and every headset protocol parser is fuzzed with [Jazzer](https://github.com/CodeIntelligenceTesting/jazzer) each week and whenever a parser changes.
+- **OpenSSF Best Practices.** The project meets the [passing criteria](https://www.bestpractices.dev/projects/18461) of the OpenSSF Best Practices Badge.
 - **OpenSSF Scorecard.** The repository's security practices (pinned dependencies, token permissions, signed releases and more) are scored every week; the badge above links to the full report.
 - **Same key every time.** The signing certificate fingerprint is listed under [Getting started](#getting-started).
 
