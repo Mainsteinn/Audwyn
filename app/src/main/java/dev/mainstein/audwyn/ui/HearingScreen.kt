@@ -44,6 +44,7 @@ import dev.mainstein.audwyn.data.HearingProfile
 import java.text.DateFormat
 import java.util.Date
 import kotlin.math.ln
+import kotlin.math.roundToInt
 
 private const val MIN_DB = -90f
 private const val MAX_DB = -10f
@@ -196,6 +197,17 @@ private fun Test(core: Core, pulsed: Boolean, onCancel: () -> Unit, onDone: (Hea
         return
     }
 
+    // Every tone is compared at one media volume: changing it mid-test shifts the later answers.
+    val volume by core.volume.level.collectAsState()
+    val startVolume = remember { volume }
+    val pct = { v: Float -> (v * 100).roundToInt() }
+    val moved = kotlin.math.abs(pct(volume) - pct(startVolume)) >= 3
+    Card(padding = 0.dp) {
+        ListRow(
+            S(R.string.media_volume_n, pct(volume)),
+            if (moved) S(R.string.volume_changed_set_back, pct(startVolume)) else S(R.string.keep_the_volume_during_the_test),
+        ) { if (moved) Icon(R.drawable.ic_info, p.danger, 20.dp) }
+    }
     Card {
         Sub(S(R.string.ear_tone_of, if (left) S(R.string.left) else S(R.string.right), step + 1, total))
         Text(hz(freq), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = p.text)

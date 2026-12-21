@@ -41,11 +41,19 @@ class AutoEqDb(val entries: List<AutoEqEntry>, alternates: List<AutoEqEntry> = e
         val pool = entries.asSequence().filter { form == null || it.form == form }
         if (q.isEmpty()) return pool.take(limit).toList()
         val words = query.lowercase(Locale.ROOT).split(' ', '-', '_').map(::normalize).filter { it.isNotEmpty() }
-        return pool
+        val exact = pool
             .filter { e -> e.key.contains(q) || words.all { e.key.contains(it) } }
             .sortedBy { if (it.key.startsWith(q) || it.key.endsWith(q)) 0 else 1 }
             .take(limit)
             .toList()
+        if (exact.isNotEmpty()) return exact
+        // Extra words ("Alex", "my", a nickname) shouldn't hide the model: retry with the model-like words alone,
+        // those with a digit ("buds2", "xm5"), shortest names first.
+        // A number on its own belongs to the word before it: "Buds 2" is "buds2".
+        val joined = words.fold(emptyList<String>()) { l, w -> if (l.isNotEmpty() && w.all { it.isDigit() }) l.dropLast(1) + (l.last() + w) else l + w }
+        val model = joined.filter { w -> w.length >= 2 && w.any { it.isDigit() } }
+        if (model.isEmpty() || model == words) return exact
+        return pool.filter { e -> model.all { e.key.contains(it) } }.sortedBy { it.key.length }.take(limit).toList()
     }
 
     /**
@@ -54,7 +62,7 @@ class AutoEqDb(val entries: List<AutoEqEntry>, alternates: List<AutoEqEntry> = e
      * over sample-specific ones.
      */
     fun match(deviceName: String): AutoEqEntry? {
-        val d = normalize(stripNoise(deviceName))
+        val d = normalize(stripNoise(withoutOwner(deviceName)))
         if (d.length < 3) return null
         var best: AutoEqEntry? = null
         var bestScore = 0
@@ -136,7 +144,7 @@ internal fun normalize(s: String): String = buildString(s.length) {
 
 /** Drops words that Bluetooth names add but measurement names don't ("LE-", "Hands-Free", trailing ids). */
 /** A Bluetooth name without the parts measurement names never have, for the search box. */
-internal fun cleanName(s: String): String = stripNoise(s)
+internal fun cleanName(s: String): String = stripNoise(withoutOwner(s))
 
 private fun stripNoise(s: String): String = s
     .replace(LE_PREFIX, "")
@@ -144,6 +152,25 @@ private fun stripNoise(s: String): String = s
     .replace(PARENS, "")
     .replace(HEX_ID, "")
     .trim()
+
+/**
+ * Drops the owner phones add to a headset's name: "Alex's Buds2", "Alex adlı kişiye ait Buds2", "Buds2 von Alex",
+ * "Buds2 de Alex". The rest is kept only if something model-like is left.
+ */
+internal fun withoutOwner(s: String): String {
+    for (r in OWNER) {
+        val m = r.find(s) ?: continue
+        val rest = (m.groups[1]?.value ?: "").trim()
+        if (normalize(rest).length >= 3) return rest
+    }
+    return s
+}
+
+private val OWNER = listOf(
+    Regex("^.+?\\s+adl[ıi]\\s+ki[şs]iye\\s+ait\\s+(.+)$", RegexOption.IGNORE_CASE),
+    Regex("^.+?['’]s\\s+(.+)$", RegexOption.IGNORE_CASE),
+    Regex("^(.+?)\\s+(?:von|de|di|van)\\s+\\S+$", RegexOption.IGNORE_CASE),
+)
 
 // Compiled once: matching runs these on every preset name.
 private val LE_PREFIX = Regex("^(LE[-_ ])", RegexOption.IGNORE_CASE)

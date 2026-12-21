@@ -15,6 +15,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,6 +34,8 @@ data class Headset(
     val link: String? = null,
     /** True while a control link is still being tried, so the UI can say it is connecting. */
     val linking: Boolean = false,
+    /** False for car stereos, radios, speakers and other devices that aren't worn: they are only shown, never controlled. */
+    val headphones: Boolean = true,
 )
 
 /**
@@ -57,6 +60,20 @@ class HeadsetMonitor(private val context: Context) {
     val log = LinkLog()
     private var linkAddress: String? = null
     private var started = false
+    /** True while the control link is left to the headset's own app (see DeviceProfile.shareLink). */
+    private var holdLink = false
+    /** A link start that waits for a new audio connection to settle. */
+    private var pendingLink: Runnable? = null
+    private var arrived: Pair<String, Long>? = null
+
+    /** Closes the control link and keeps it closed while [on], so the maker's app can use the headset. */
+    fun hold(on: Boolean) {
+        if (holdLink == on) return
+        holdLink = on
+        closeLink()
+        if (on) _headset.update { h -> h?.copy(brand = null, link = HELD, linking = false) }
+        if (started) refresh()
+    }
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, intent: Intent) {
@@ -66,7 +83,7 @@ class HeadsetMonitor(private val context: Context) {
                     val st = intent.getIntExtra(BluetoothProfile.EXTRA_STATE, -1)
                     // refresh() also rebuilds the list of connected headsets, for whichever one came or went.
                     // A headset that just connected becomes the one shown, and stays so: refresh() won't switch back.
-                    if (st == BluetoothProfile.STATE_CONNECTED) { preferred = device.address; select(device); updateList(device); _arrivals.tryEmit(device.address) }
+                    if (st == BluetoothProfile.STATE_CONNECTED) { arrived = device.address to SystemClock.elapsedRealtime(); preferred = device.address; select(device); updateList(device); _arrivals.tryEmit(device.address) }
                     else if (st == BluetoothProfile.STATE_DISCONNECTED) refresh()
                 }
                 ACTION_BATTERY_LEVEL_CHANGED -> {
@@ -168,9 +185,10 @@ class HeadsetMonitor(private val context: Context) {
 
     private fun selectChecked(device: BluetoothDevice) {
         val name = nameOf(device)
+        val headphones = Brands.isHeadphones(runCatching { device.bluetoothClass?.deviceClass }.getOrNull())
         val prev = _headset.value
         _headset.value = if (prev != null && prev.address == device.address) prev.copy(name = name)
-        else Headset(device.address, name, battery = batteryOf(device), codec = codecOf(device))
+        else Headset(device.address, name, battery = batteryOf(device), codec = codecOf(device), headphones = headphones)
         if (linkAddress != device.address) {
             closeLink()
             val uuids = runCatching { device.uuids?.map { it.uuid } }.getOrNull().orEmpty()
@@ -179,10 +197,27 @@ class HeadsetMonitor(private val context: Context) {
             log.event("Headset: $name")
             log.event("RFCOMM services: " + uuids.joinToString())
             _headset.update { h -> h?.copy(services = uuids.map { it.toString() }) }
+            if (holdLink) {
+                log.event("Control link left to the headset's own app")
+                _headset.update { h -> h?.copy(brand = null, link = HELD, linking = false) }
+                return
+            }
+            if (!headphones) {
+                log.event("Not headphones: no control link")
+                _headset.update { h -> h?.copy(link = "Not headphones: left alone", linking = false) }
+                return
+            }
             // RFCOMM first for most brands; LE first for brands whose control protocol only lives there.
             val rfcomm = Brands.candidates(name, uuids)
-            val order = if (Brands.prefersGatt(name)) listOf(GATT, RFCOMM) else listOf(RFCOMM, GATT)
-            startLink(device, order, rfcomm)
+            val order = when {
+                Brands.prefersGatt(name) -> listOf(GATT, RFCOMM)
+                Brands.mayUseGatt(name) -> listOf(RFCOMM, GATT)
+                else -> listOf(RFCOMM)
+            }
+            // Right after connecting, Android is still setting up music, calls and media buttons: stay out of the way.
+            val wait = arrived?.takeIf { it.first == device.address }?.let { it.second + SETTLE_MS - SystemClock.elapsedRealtime() } ?: 0L
+            if (wait <= 0) startLink(device, order, rfcomm)
+            else pendingLink = Runnable { pendingLink = null; startLink(device, order, rfcomm) }.also { main.postDelayed(it, wait) }
         }
     }
 
@@ -209,6 +244,8 @@ class HeadsetMonitor(private val context: Context) {
     }
 
     private fun closeLink() {
+        pendingLink?.let(main::removeCallbacks)
+        pendingLink = null
         link?.close()
         link = null
         linkAddress = null
@@ -235,6 +272,9 @@ class HeadsetMonitor(private val context: Context) {
     companion object {
         private const val RFCOMM = 0
         private const val GATT = 1
+        private const val SETTLE_MS = 4_000L
+        /** Link status while the link is held back; the UI shows its own text for it. */
+        const val HELD = "Shared with the headset's own app"
         const val ACTION_BATTERY_LEVEL_CHANGED = "android.bluetooth.device.action.BATTERY_LEVEL_CHANGED"
         const val EXTRA_BATTERY_LEVEL = "android.bluetooth.device.extra.BATTERY_LEVEL"
         const val ACTION_CODEC_CONFIG_CHANGED = "android.bluetooth.a2dp.profile.action.CODEC_CONFIG_CHANGED"

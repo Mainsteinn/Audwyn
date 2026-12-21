@@ -179,7 +179,10 @@ fun EqScreen(core: Core) {
             update { it.copy(custom = c.sanitized(), preset = PresetRef(PresetKind.CUSTOM)) }
         }
 
-        Header(if (offline) S(R.string.equalizer_not_connected) else S(R.string.tile_eq), hName) { Toggle(profile.eqEnabled, { on -> update { it.copy(eqEnabled = on) } }) }
+        Header(if (offline) S(R.string.equalizer_not_connected) else S(R.string.tile_eq), hName) {
+            InfoButton(S(R.string.tile_eq), S(R.string.eq_explained))
+            Toggle(profile.eqEnabled, { on -> update { it.copy(eqEnabled = on) } })
+        }
         if (offline) Row(verticalAlignment = Alignment.CenterVertically) {
             Sub(S(R.string.changes_apply_when_it_connects), Modifier.weight(1f).padding(start = 4.dp))
             SmallAction(S(R.string.close), true) { picked = null }
@@ -310,6 +313,7 @@ fun EqScreen(core: Core) {
                         }
                     }
                 }
+                MonoAudioRow()
                 Card(padding = 0.dp) {
                     ListRow(S(R.string.volume_when_it_connects), S(R.string.sets_the_media_volume_as_soon)) {}
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

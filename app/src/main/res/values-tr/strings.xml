@@ -447,4 +447,25 @@
     <string name="theme_light">Açık</string>
     <string name="theme_dark">Koyu</string>
     <string name="theme_colours_and_language">Tema, renkler ve dil</string>
+    <string name="spatial_audio_explained">Uzamsal ses, stereoyu kafanın içinden değil etrafından geliyormuş gibi duyurur. Kafa takibiyle başını çevirdiğinde ses yerinde kalır. Android bunu her kulaklık için Bluetooth ayarlarından açar. Audwyn yalnızca açık olup olmadığını gösterir.</string>
+    <string name="eq_explained">Ekolayzır bazı frekansları yükseltir ya da alçaltır: grafiğin solunda bas, ortasında sesler, sağında zil ve parlaklık. Önerilen, kulaklık modelinin ölçümünü kullanarak sesi daha dengeli hale getirir. Hızlı değişiklik için bir şablon seç ya da bantları kendin kaydır. Farkı duymak için A/B\'yi basılı tut.</string>
+    <string name="media_volume_n">Medya sesi %%%1$d</string>
+    <string name="volume_changed_set_back">Test başladığından beri değişti. Tüm tonların aynı seste karşılaştırılması için %%%1$d\'e geri al.</string>
+    <string name="keep_the_volume_during_the_test">Test bitene kadar sesi değiştirme: tüm tonlar bu seviyede karşılaştırılır.</string>
+    <string name="what_is_this">Bu nedir?</string>
+    <string name="mono_audio">Mono ses</string>
+    <string name="mono_audio_hint">İki kulak da aynı sesi duyar. Android bu anahtarı Erişilebilirlik\'te tutar (Samsung\'da: İşitme geliştirmeleri).</string>
+    <string name="music_and_video">Müzik ve video</string>
+    <string name="now_playing">Şimdi çalıyor</string>
+    <string name="share_with_the_headsets_own_app">Kulaklığın kendi uygulamasıyla paylaş</string>
+    <string name="share_on_hint">Audwyn kontrolleri yalnızca açıkken kullanır</string>
+    <string name="share_off_hint">Galaxy Wearable kulaklığa ulaşamıyorsa aç</string>
+    <string name="galaxy_wearable_found">Galaxy Wearable kurulu. İki uygulama da çalışsın diye aç</string>
+    <string name="share_explained">Kulaklığın kontrollerine aynı anda yalnızca bir uygulama bağlanabilir. Bu açıkken Audwyn kontrollere yalnızca ekranı açıkken bağlanır ve sen çıktıktan birkaç saniye sonra bırakır. Böylece Galaxy Wearable ya da üreticinin uygulaması pili okuyabilir, yazılımı güncelleyebilir ve ayarları değiştirebilir. Ekolayzır, uygulamaya göre ses ve Android\'in gösterdiği pil seviyesi her zaman çalışmaya devam eder.</string>
+    <string name="wn_share_link">Galaxy Wearable ve diğer üretici uygulamaları artık Audwyn ile birlikte çalışabilir: Cihaz ekranında Kulaklığın kendi uygulamasıyla paylaş seçeneğini aç.</string>
+    <string name="wn_widget_more">Büyük widget tek dokunuşla geçilen presetleri ve çalan şarkıyı gösterir.</string>
+    <string name="wn_model_search_owner">Model arama “Ali adlı kişiye ait Galaxy Buds2” gibi sahip adlarını yok sayar.</string>
+    <string name="wn_mono_and_info">Mono ses durumunu gösterir ve sistem ayarını açar. Uzamsal ses ve ekolayzır için (i) düğmesinin arkasında kısa açıklamalar var.</string>
+    <string name="wn_hearing_volume">İşitme testi medya ses seviyesini gösterir ve test sırasında değişirse uyarır. Uygulama seçicide müzik ve video uygulamaları önce gelir.</string>
+    <string name="wn_only_headphones">Araç teypleri, radyolar ve hoparlörler rahat bırakılır: Audwyn onlara hiç bağlanmaz ve ekolayzırları kapalı başlar.</string>
 </resources>

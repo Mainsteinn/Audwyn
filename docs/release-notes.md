@@ -1,7 +1,10 @@
-A new layout with four tabs, and optional listening time.
+Feedback fixes: room for the maker's app, a busier widget, and clearer explanations.
 
-- **Device, Sound, Tools, Settings.** Sound holds the EQ in Adjust, Tone, Presets and Apps (per-app rules and global mode moved here). Tools gathers listening time, the hearing test, sound check, microphone test, battery history, headset report and backup.
-- **Listening time** (optional, off by default): minutes per day over 7 or 30 days, by app and by headset. Only durations are stored, on the phone, for 30 days. It needs notification access but never reads notifications.
-- Settings are grouped into pages, with a new light, dark or system theme choice.
-- Noise control uses the familiar Android icons.
-- Settings › Check for updates opens the latest release. To be told about new versions, choose Watch › Custom › Releases on GitHub. The app still has no internet permission.
+- **Share with the headset's own app** (Device screen, shown for Galaxy headsets): Audwyn uses the earbud controls only while it is open and lets go a few seconds after you leave, so Galaxy Wearable or another maker's app can connect. EQ and per-app sound keep working.
+- The larger widget shows up to four presets to switch with one tap, and the song that is playing.
+- Model search ignores owner names in the headset name, such as "Alex's Galaxy Buds2" or the Turkish "X adlı kişiye ait".
+- Mono audio shows its state in Sound › Tone and Settings › Playback and opens the system switch (apps can't change it themselves).
+- Spatial audio and the equalizer have short explanations behind an (i) button.
+- The hearing test shows the media volume and warns if it changes during the test.
+- Music and video apps come first in the per-app picker.
+- **Car stereos, radios and speakers are left alone.** Audwyn opens no control connection to them and their EQ starts off. For headphones it waits a few seconds after they connect, and it tries Bluetooth LE only on brands known to use it.

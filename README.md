@@ -42,7 +42,8 @@
 | **Backup** | Save every setting to a file and restore it after a reinstall or on a new phone. |
 | **Microphone test** | Records five seconds through the headset microphone and plays them back, as often as you like, so you hear what callers hear. Nothing is saved. |
 | **Your language** | English, German, Turkish and French. Audwyn follows the phone's language, and on Android 13 and newer you can pick its language separately in Settings › Appearance › Language. |
-| **Widget and tiles** | Battery, charging, noise control and an EQ switch on the home screen in light, dark or your wallpaper colours, also as a one-row widget; EQ and noise control in Quick Settings. |
+| **Widget and tiles** | Battery, charging, noise control and an EQ switch on the home screen in light, dark or your wallpaper colours; the larger size adds one-tap presets and the song that is playing, and there is a one-row size too. EQ and noise control in Quick Settings. |
+| **Works with the maker's app** | Only one app can use the earbud controls at a time. Turn on *Share with the headset's own app* and Audwyn uses them only while it is open, so Galaxy Wearable and other makers' apps can connect the rest of the time. |
 
 ## Screenshots
 

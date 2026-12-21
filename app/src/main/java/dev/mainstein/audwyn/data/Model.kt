@@ -42,6 +42,8 @@ data class DeviceProfile(
     val strength: Float = 1f,
     /** Media volume in percent to set when this headset connects; null leaves it alone. */
     val connectVolume: Int? = null,
+    /** Opens the control link only while Audwyn is on screen, so the headset maker's app can connect the rest of the time. */
+    val shareLink: Boolean = false,
 )
 
 /**

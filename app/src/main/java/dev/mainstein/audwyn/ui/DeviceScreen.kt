@@ -198,6 +198,7 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit, 
         NoiseCard(core, h)
         h.brand?.extras?.takeIf { it.isNotEmpty() }?.let { ControlsCard(core, it) }
         if (android.os.Build.VERSION.SDK_INT >= 33) SpatialCard(h.address)
+        ShareCard(core, h, profile)
         EqCard(core, h.address, profile, onOpen)
         Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Card(Modifier.weight(1f).fillMaxHeight(), padding = 16.dp, onClick = { onOpen(Tab.SOUND) }) {
@@ -368,9 +369,35 @@ private fun SpatialCard(address: String) {
                 else -> S(R.string.off_turn_it_on_in_the)
             },
             onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
-        ) { Icon(R.drawable.ic_chevron, LocalPalette.current.muted, 18.dp) }
+        ) {
+            InfoButton(S(R.string.spatial_audio), S(R.string.spatial_audio_explained))
+            Icon(R.drawable.ic_chevron, LocalPalette.current.muted, 18.dp)
+        }
     }
 }
+
+/**
+ * Galaxy Wearable and other makers' apps can't reach the headset's controls while Audwyn holds the link. With sharing on,
+ * Audwyn opens the link only while it's on screen. Shown for Galaxy headsets, and for any headset where it's turned on.
+ */
+@Composable
+private fun ShareCard(core: Core, h: dev.mainstein.audwyn.bt.Headset, profile: DeviceProfile) {
+    val context = LocalContext.current
+    val galaxy = h.name.contains("galaxy", ignoreCase = true)
+    if (!galaxy && !profile.shareLink) return
+    val wearable = remember { runCatching { context.packageManager.getPackageInfo(WEARABLE, 0); true }.getOrDefault(false) }
+    Card(padding = 0.dp) {
+        ListRow(
+            S(R.string.share_with_the_headsets_own_app),
+            if (profile.shareLink) S(R.string.share_on_hint) else if (wearable) S(R.string.galaxy_wearable_found) else S(R.string.share_off_hint),
+        ) {
+            InfoButton(S(R.string.share_with_the_headsets_own_app), S(R.string.share_explained))
+            Toggle(profile.shareLink, { on -> core.store.updateDevice(h.address) { it.copy(name = it.name.ifEmpty { h.name }, shareLink = on) } })
+        }
+    }
+}
+
+private const val WEARABLE = "com.samsung.android.app.watchmanager"
 
 @Composable
 private fun ControlsCard(core: Core, extras: List<dev.mainstein.audwyn.bt.Extra>) {

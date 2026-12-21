@@ -447,4 +447,25 @@
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
     <string name="theme_colours_and_language">Theme, colours and language</string>
+    <string name="spatial_audio_explained">Spatial audio makes stereo sound as if it came from around you instead of inside your head. With head tracking, the sound stays in place when you turn your head. Android turns it on per headset in its Bluetooth settings; Audwyn only shows whether it is on.</string>
+    <string name="eq_explained">An equalizer turns some frequencies up or down: bass on the left of the graph, voices in the middle, cymbals and air on the right. Recommended uses a measurement of your headphone model to bring it closer to a neutral sound. Pick a template for a quick change, or drag the bands yourself. Hold A/B to hear the difference.</string>
+    <string name="media_volume_n">Media volume %1$d%%</string>
+    <string name="volume_changed_set_back">Changed since the test began. Set it back to %1$d%% so every tone is compared at the same volume.</string>
+    <string name="keep_the_volume_during_the_test">Leave the volume where it is until the test ends: every tone is compared at this level.</string>
+    <string name="what_is_this">What is this?</string>
+    <string name="mono_audio">Mono audio</string>
+    <string name="mono_audio_hint">Both ears hear the same sound. Android keeps this switch in Accessibility (on Samsung: Hearing enhancements).</string>
+    <string name="music_and_video">Music and video</string>
+    <string name="now_playing">Now playing</string>
+    <string name="share_with_the_headsets_own_app">Share with the headset\'s own app</string>
+    <string name="share_on_hint">Audwyn uses the controls only while it is open</string>
+    <string name="share_off_hint">Turn on if Galaxy Wearable can\'t reach the earbuds</string>
+    <string name="galaxy_wearable_found">Galaxy Wearable is installed. Turn on so both apps work</string>
+    <string name="share_explained">Only one app at a time can talk to the earbuds\' controls. When this is on, Audwyn connects to them only while its screen is open and lets go a few seconds after you leave, so Galaxy Wearable or the maker\'s app can read the battery, update the firmware and change settings. Equalizer, per-app sound and the battery level from Android keep working all the time.</string>
+    <string name="wn_share_link">Galaxy Wearable and other makers\' apps can now work alongside Audwyn: turn on Share with the headset\'s own app on the Device screen.</string>
+    <string name="wn_widget_more">The larger widget shows presets to switch with one tap and the song that is playing.</string>
+    <string name="wn_model_search_owner">Model search ignores owner names such as “Alex\'s Galaxy Buds2”.</string>
+    <string name="wn_mono_and_info">Mono audio shows its state and opens the system switch. Spatial audio and the equalizer have short explanations behind the (i) button.</string>
+    <string name="wn_hearing_volume">The hearing test shows the media volume and warns if it changes during the test. Music and video apps come first in the app picker.</string>
+    <string name="wn_only_headphones">Car stereos, radios and speakers are left alone: Audwyn makes no connection to them, and their equalizer starts off.</string>
 </resources>

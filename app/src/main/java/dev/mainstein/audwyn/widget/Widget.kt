@@ -2,6 +2,8 @@ package dev.mainstein.audwyn.widget
 
 import dev.mainstein.audwyn.S
 import dev.mainstein.audwyn.R
+import dev.mainstein.audwyn.data.PresetKind
+import dev.mainstein.audwyn.data.PresetRef
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -55,7 +57,7 @@ private val NavyPal = Pal(Navy, Surface, OnNavy, Muted, Soft)
 
 class AudwynWidget : GlanceAppWidget() {
     // One row when the widget is resized low; the full card otherwise.
-    override val sizeMode = androidx.glance.appwidget.SizeMode.Responsive(setOf(androidx.compose.ui.unit.DpSize(180.dp, 48.dp), androidx.compose.ui.unit.DpSize(180.dp, 120.dp)))
+    override val sizeMode = androidx.glance.appwidget.SizeMode.Responsive(setOf(androidx.compose.ui.unit.DpSize(180.dp, 48.dp), androidx.compose.ui.unit.DpSize(180.dp, 120.dp), androidx.compose.ui.unit.DpSize(180.dp, 210.dp)))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val core = Core.get(context)
@@ -64,18 +66,21 @@ class AudwynWidget : GlanceAppWidget() {
             val state by core.store.state.collectAsState()
             val target by core.target.collectAsState()
             val eq = target?.let { state.devices[it.key]?.eqEnabled ?: true }
+            val playing by dev.mainstein.audwyn.service.ListeningService.nowPlaying.collectAsState()
+            val profile = target?.let { state.devices[it.key] ?: dev.mainstein.audwyn.data.DeviceProfile(name = it.name) }
             androidx.glance.GlanceTheme {
                 val c = androidx.glance.GlanceTheme.colors
                 val pal = if (state.dynamicColor && android.os.Build.VERSION.SDK_INT >= 31) {
                     Pal(c.primary, c.widgetBackground, c.onPrimary, c.onSurfaceVariant, c.secondaryContainer)
                 } else NavyPal
-                if (androidx.glance.LocalSize.current.height < 100.dp) Compact(h, pal) else Content(h, pal, eq)
+                val height = androidx.glance.LocalSize.current.height
+                if (height < 100.dp) Compact(h, pal) else Content(h, pal, eq, if (height >= 200.dp) profile else null, if (height >= 200.dp) playing else null, state.saved.keys.take(2))
             }
         }
     }
 
     @Composable
-    private fun Content(h: Headset?, pal: Pal, eq: Boolean?) {
+    private fun Content(h: Headset?, pal: Pal, eq: Boolean?, profile: dev.mainstein.audwyn.data.DeviceProfile?, playing: dev.mainstein.audwyn.service.ListeningService.NowPlaying?, saved: List<String>) {
         Column(
             GlanceModifier.fillMaxSize().background(pal.surface).cornerRadius(24.dp).padding(14.dp)
                 .clickable(actionStartActivity<MainActivity>()),
@@ -122,7 +127,45 @@ class AudwynWidget : GlanceAppWidget() {
                     }
                 }
             }
+            // The tall widget: quick presets for what plays now, and the track playing (when listening access is on).
+            if (profile != null) {
+                Spacer(GlanceModifier.height(12.dp))
+                Text(S(R.string.preset), style = TextStyle(fontSize = 11.sp, color = pal.muted))
+                Spacer(GlanceModifier.height(4.dp))
+                val refs = buildList {
+                    profile.model?.let { add(PresetRef(PresetKind.AUTOEQ, it)) }
+                    add(PresetRef(PresetKind.FLAT))
+                    saved.forEach { add(PresetRef(PresetKind.SAVED, it)) }
+                    if (profile.preset.kind == PresetKind.CUSTOM || size < 3) add(PresetRef(PresetKind.CUSTOM))
+                }.take(4)
+                Row(GlanceModifier.fillMaxWidth()) {
+                    refs.forEach { r ->
+                        val on = profile.eqEnabled && profile.preset == r
+                        Box(GlanceModifier.defaultWeight().height(34.dp).padding(horizontal = 2.dp), contentAlignment = Alignment.Center) {
+                            Box(
+                                GlanceModifier.fillMaxSize().cornerRadius(12.dp).background(if (on) pal.accent else pal.soft)
+                                    .clickable(actionRunCallback<SetPreset>(actionParametersOf(KindKey to r.kind.name, NameKey to r.name))),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(dev.mainstein.audwyn.ui.presetLabel(r, profile), style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = if (on) pal.onAccent else pal.accent), maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            }
+            if (playing != null) {
+                Spacer(GlanceModifier.height(12.dp))
+                Text(S(R.string.now_playing), style = TextStyle(fontSize = 11.sp, color = pal.muted))
+                Text(playing.title ?: appName(playing.pkg), style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 14.sp, color = pal.accent), maxLines = 1)
+                Text(listOfNotNull(playing.artist, appName(playing.pkg)).joinToString(" · "), style = TextStyle(fontSize = 12.sp, color = pal.muted), maxLines = 1)
+            }
         }
+    }
+
+    @Composable
+    private fun appName(pkg: String): String {
+        val context = androidx.glance.LocalContext.current
+        return runCatching { context.packageManager.let { pm -> pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() } }.getOrDefault(pkg)
     }
 
     @Composable
@@ -154,6 +197,8 @@ class AudwynWidget : GlanceAppWidget() {
 
     companion object {
         val ModeKey = ActionParameters.Key<String>("mode")
+        val KindKey = ActionParameters.Key<String>("kind")
+        val NameKey = ActionParameters.Key<String>("name")
         suspend fun update(context: Context) = AudwynWidget().updateAll(context)
     }
 }
@@ -162,6 +207,19 @@ class SetNoise : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val mode = NoiseMode.entries.firstOrNull { it.name == parameters[AudwynWidget.ModeKey] } ?: return
         Core.get(context).monitor.setNoise(mode)
+    }
+}
+
+class SetPreset : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val kind = PresetKind.entries.firstOrNull { it.name == parameters[AudwynWidget.KindKey] } ?: return
+        val name = parameters[AudwynWidget.NameKey].orEmpty().take(200)
+        val core = Core.get(context)
+        val t = core.target.value ?: return
+        // Only presets that still exist: a saved one deleted since the widget was drawn is ignored.
+        if (kind == PresetKind.SAVED && name !in core.store.state.value.saved) return
+        core.store.updateDevice(t.key) { it.copy(preset = PresetRef(kind, name), eqEnabled = true) }
+        AudwynWidget.update(context)
     }
 }
 

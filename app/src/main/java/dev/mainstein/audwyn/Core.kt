@@ -38,6 +38,8 @@ import kotlinx.coroutines.withContext
 class Core private constructor(val context: Context) {
     val store = Store.get(context)
     val monitor = HeadsetMonitor(context)
+    /** Whether an Audwyn screen is visible; MainActivity sets it. */
+    val foreground = MutableStateFlow(false)
     val engine = EqEngine()
     val wired = dev.mainstein.audwyn.audio.WiredWatch(context)
     val volume = dev.mainstein.audwyn.audio.VolumeWatch(context)
@@ -123,6 +125,18 @@ class Core private constructor(val context: Context) {
             monitor.headset.map { it?.address }.distinctUntilChanged().collect { appNoise.reset() }
         }
         scope.launch {
+            // A shared headset gets the control link only while Audwyn is on screen. Leaving waits a few seconds,
+            // so switching apps briefly or rotating doesn't drop and reopen the link.
+            var wasVisible = foreground.value
+            combine(monitor.headset.map { it?.address }.distinctUntilChanged(), store.state.map { it.devices }.distinctUntilChanged(), foreground) { a, d, v ->
+                (a != null && d[a]?.shareLink == true && !v) to v
+            }.distinctUntilChanged().collectLatest { (hold, visible) ->
+                if (hold && wasVisible) kotlinx.coroutines.delay(5_000)
+                wasVisible = visible
+                monitor.hold(hold)
+            }
+        }
+        scope.launch {
             monitor.headset.collect { h ->
                 val level = h?.let { dev.mainstein.audwyn.data.BatteryMath.levelOf(it) } ?: return@collect
                 batteryHistory.record(h.address, level)
@@ -137,11 +151,14 @@ class Core private constructor(val context: Context) {
     /** First connection of a headset: find its AutoEq model by name and start from that preset. */
     private suspend fun adopt(t: dev.mainstein.audwyn.audio.Target, db: AutoEqDb) {
         // Matching scans every preset: off the main thread. A plain jack has no name to match.
-        val match = if (t.key == "wired:jack") null else withContext(Dispatchers.Default) { runCatching { db.match(t.name) }.getOrNull() }
+        // A car stereo, radio or speaker isn't a headphone model either: its EQ starts off, so its sound isn't touched.
+        val speaker = monitor.headset.value?.let { it.address == t.key && !it.headphones } == true
+        val match = if (t.key == "wired:jack" || speaker) null else withContext(Dispatchers.Default) { runCatching { db.match(t.name) }.getOrNull() }
         if (store.state.value.devices[t.key] != null) return
         store.updateDevice(t.key) {
             DeviceProfile(
                 name = t.name,
+                eqEnabled = !speaker,
                 model = match?.name,
                 preset = if (match != null) PresetRef(PresetKind.AUTOEQ, match.name) else PresetRef(),
                 custom = match?.curve ?: EqCurve.FLAT,

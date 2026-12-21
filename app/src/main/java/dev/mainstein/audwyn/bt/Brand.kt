@@ -1,5 +1,6 @@
 package dev.mainstein.audwyn.bt
 
+import android.bluetooth.BluetoothClass
 import java.util.UUID
 
 enum class NoiseMode { OFF, TRANSPARENCY, ANC }
@@ -146,4 +147,19 @@ object Brands {
 
     /** Brands whose control protocol is only on Bluetooth LE, so that is tried before RFCOMM. */
     fun prefersGatt(name: String): Boolean = JblProtocol4.matches(name.lowercase())
+
+    /** Whether to try Bluetooth LE at all: only for brands known to answer there, never as a blind attempt. */
+    fun mayUseGatt(name: String): Boolean = prefersGatt(name) || QualcommGaia.likelyByName(name.lowercase())
+
+    /**
+     * Whether a device says it is something worn on the head. Car stereos, radios, speakers, TVs and receivers get no
+     * control link at all, so nothing but Android itself talks to them. An unset class still counts: some earbuds
+     * leave it empty, and they need a known name or service before anything is opened.
+     */
+    fun isHeadphones(deviceClass: Int?): Boolean = when (deviceClass) {
+        null, BluetoothClass.Device.Major.UNCATEGORIZED, BluetoothClass.Device.AUDIO_VIDEO_UNCATEGORIZED,
+        BluetoothClass.Device.AUDIO_VIDEO_WEARABLE_HEADSET, BluetoothClass.Device.AUDIO_VIDEO_HANDSFREE,
+        BluetoothClass.Device.AUDIO_VIDEO_HEADPHONES -> true
+        else -> false
+    }
 }

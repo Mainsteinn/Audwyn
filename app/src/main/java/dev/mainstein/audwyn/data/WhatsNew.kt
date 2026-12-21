@@ -16,6 +16,17 @@ object WhatsNew {
     /** Newest first. Add the new release at the top with every version bump. */
     val releases = listOf(
         Release(
+            11800, "1.18.0",
+            listOf(
+                R.string.wn_only_headphones,
+                R.string.wn_share_link,
+                R.string.wn_widget_more,
+                R.string.wn_model_search_owner,
+                R.string.wn_mono_and_info,
+                R.string.wn_hearing_volume,
+            ),
+        ),
+        Release(
             11700, "1.17.0",
             listOf(
                 R.string.wn_new_tabs,

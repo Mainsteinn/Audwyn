@@ -87,6 +87,16 @@ class MainActivity : ComponentActivity() {
         if (core.monitor.hasPermission()) onPermissions() else askPermissions()
     }
 
+    override fun onStart() {
+        super.onStart()
+        core.foreground.value = true
+    }
+
+    override fun onStop() {
+        super.onStop()
+        core.foreground.value = false
+    }
+
     override fun onResume() {
         super.onResume()
         // Also picks up a permission granted in system settings while the app was away.

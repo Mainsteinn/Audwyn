@@ -447,4 +447,25 @@
     <string name="theme_light">Clair</string>
     <string name="theme_dark">Sombre</string>
     <string name="theme_colours_and_language">Thème, couleurs et langue</string>
+    <string name="spatial_audio_explained">L\'audio spatial fait sonner la stéréo comme si elle venait d\'autour de vous plutôt que de l\'intérieur de la tête. Avec le suivi de la tête, le son reste en place quand vous tournez la tête. Android l\'active par casque dans ses réglages Bluetooth ; Audwyn indique seulement s\'il est activé.</string>
+    <string name="eq_explained">Un égaliseur monte ou baisse certaines fréquences : les basses à gauche du graphique, les voix au milieu, les cymbales et l\'air à droite. Recommandé utilise une mesure de votre modèle pour rapprocher le son d\'un rendu neutre. Choisissez un modèle pour un changement rapide, ou faites glisser les bandes vous-même. Maintenez A/B pour entendre la différence.</string>
+    <string name="media_volume_n">Volume multimédia %1$d %%</string>
+    <string name="volume_changed_set_back">Modifié depuis le début du test. Remettez-le à %1$d %% pour que chaque son soit comparé au même volume.</string>
+    <string name="keep_the_volume_during_the_test">Ne touchez pas au volume avant la fin du test : chaque son est comparé à ce niveau.</string>
+    <string name="what_is_this">Qu\'est-ce que c\'est ?</string>
+    <string name="mono_audio">Audio mono</string>
+    <string name="mono_audio_hint">Les deux oreilles entendent le même son. Android place ce réglage dans Accessibilité (sur Samsung : Amélioration de l\'audition).</string>
+    <string name="music_and_video">Musique et vidéo</string>
+    <string name="now_playing">En cours de lecture</string>
+    <string name="share_with_the_headsets_own_app">Partager avec l\'app du fabricant</string>
+    <string name="share_on_hint">Audwyn utilise les commandes seulement quand il est ouvert</string>
+    <string name="share_off_hint">À activer si Galaxy Wearable n\'atteint pas les écouteurs</string>
+    <string name="galaxy_wearable_found">Galaxy Wearable est installé. Activez pour que les deux apps fonctionnent</string>
+    <string name="share_explained">Une seule app à la fois peut piloter les commandes des écouteurs. Quand cette option est activée, Audwyn s\'y connecte seulement quand son écran est ouvert et les libère quelques secondes après votre départ. Galaxy Wearable ou l\'app du fabricant peut alors lire la batterie, mettre à jour le firmware et changer les réglages. L\'égaliseur, le son par app et le niveau de batterie d\'Android fonctionnent toujours.</string>
+    <string name="wn_share_link">Galaxy Wearable et les apps des autres fabricants fonctionnent maintenant avec Audwyn : activez Partager avec l\'app du fabricant sur l\'écran Appareil.</string>
+    <string name="wn_widget_more">Le grand widget affiche des préréglages à changer d\'un geste et le morceau en cours.</string>
+    <string name="wn_model_search_owner">La recherche de modèle ignore les noms de propriétaire comme « Galaxy Buds2 de Alex ».</string>
+    <string name="wn_mono_and_info">L\'audio mono affiche son état et ouvre le réglage système. Le son spatial et l\'égaliseur ont de courtes explications derrière le bouton (i).</string>
+    <string name="wn_hearing_volume">Le test auditif affiche le volume média et prévient s\'il change pendant le test. Les apps de musique et de vidéo passent en premier dans le choix d\'app.</string>
+    <string name="wn_only_headphones">Les autoradios, radios et enceintes sont laissés tranquilles : Audwyn ne s\'y connecte pas et leur égaliseur est désactivé au départ.</string>
 </resources>

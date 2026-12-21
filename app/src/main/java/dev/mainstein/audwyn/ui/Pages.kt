@@ -14,6 +14,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -67,4 +69,37 @@ object ToolColors {
     val sky = Color(0xFF1C9AD6)
     val indigo = Color(0xFF4A5FD0)
     val steel = Color(0xFF2D6AA8)
+}
+
+/** A small (i) that opens a plain explanation, for screens whose terms aren't obvious. */
+@Composable
+fun InfoButton(title: String, text: String) {
+    val p = LocalPalette.current
+    var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    Box(
+        Modifier.size(36.dp).clip(CircleShape).clickable(onClickLabel = S(R.string.what_is_this)) { open = true },
+        contentAlignment = Alignment.Center,
+    ) { Icon(R.drawable.ic_info, p.muted, 20.dp, S(R.string.what_is_this)) }
+    if (open) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { open = false },
+        confirmButton = { androidx.compose.material3.TextButton({ open = false }) { Text(S(R.string.ok)) } },
+        title = { Text(title) },
+        text = { Text(text) },
+    )
+}
+
+/** Android's own mono audio switch (in Accessibility): its state, and a tap to open it. Apps can't change it. */
+@Composable
+fun MonoAudioRow() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var on by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        on = runCatching { android.provider.Settings.System.getInt(context.contentResolver, "master_mono", 0) == 1 }.getOrDefault(false)
+        onPauseOrDispose { }
+    }
+    Card(padding = 0.dp) {
+        ListRow(S(R.string.mono_audio), (if (on) S(R.string.on) else S(R.string.off)) + " · " + S(R.string.mono_audio_hint), onClick = {
+            runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        }) { Icon(R.drawable.ic_chevron, LocalPalette.current.muted, 18.dp) }
+    }
 }

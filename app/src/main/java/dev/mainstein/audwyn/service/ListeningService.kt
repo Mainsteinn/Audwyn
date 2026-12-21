@@ -12,6 +12,7 @@ import android.service.notification.NotificationListenerService
 import android.util.Log
 import dev.mainstein.audwyn.Core
 import dev.mainstein.audwyn.data.ListeningLog
+import kotlinx.coroutines.launch
 
 /**
  * Counts how long each app plays to headphones, for the optional listening-time page.
@@ -60,6 +61,7 @@ class ListeningService : NotificationListenerService() {
         runCatching { sessions?.removeOnActiveSessionsChangedListener(changed) }
         watched.forEach { (c, cb) -> runCatching { c.unregisterCallback(cb) } }
         watched.clear()
+        nowPlaying.value = null
     }
 
     private fun watch(list: List<MediaController>) {
@@ -70,12 +72,14 @@ class ListeningService : NotificationListenerService() {
         }
         list.filter { c -> watched.keys.none { it.sessionToken == c.sessionToken } }.forEach { c ->
             val cb = object : MediaController.Callback() {
-                override fun onPlaybackStateChanged(state: PlaybackState?) = update(c.packageName, state?.state == PlaybackState.STATE_PLAYING)
-                override fun onSessionDestroyed() = update(c.packageName, false)
+                override fun onPlaybackStateChanged(state: PlaybackState?) { update(c.packageName, state?.state == PlaybackState.STATE_PLAYING); publishNowPlaying() }
+                override fun onMetadataChanged(metadata: android.media.MediaMetadata?) = publishNowPlaying()
+                override fun onSessionDestroyed() { update(c.packageName, false); publishNowPlaying() }
             }
             runCatching { c.registerCallback(cb, main); watched[c] = cb }
             update(c.packageName, c.playbackState?.state == PlaybackState.STATE_PLAYING)
         }
+        publishNowPlaying()
     }
 
     private fun update(pkg: String, isPlaying: Boolean) {
@@ -112,7 +116,24 @@ class ListeningService : NotificationListenerService() {
         ListeningLog.get(this).add(pkg, headset, ms / 1000)
     }
 
+    /** What plays now, for the widget: kept in memory only, never stored. */
+    data class NowPlaying(val pkg: String, val title: String?, val artist: String?)
+
+    private fun publishNowPlaying() {
+        val c = watched.keys.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+        val next = c?.let {
+            val m = runCatching { it.metadata }.getOrNull()
+            NowPlaying(it.packageName, m?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE)?.take(120),
+                m?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST)?.take(120))
+        }
+        if (next != nowPlaying.value) {
+            nowPlaying.value = next
+            dev.mainstein.audwyn.Core.get(this).scope.launch { dev.mainstein.audwyn.widget.AudwynWidget.update(this@ListeningService) }
+        }
+    }
+
     companion object {
+        val nowPlaying = kotlinx.coroutines.flow.MutableStateFlow<NowPlaying?>(null)
         private const val TAG = "ListeningService"
         private const val FLUSH_MS = 60_000L
 

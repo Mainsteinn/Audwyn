@@ -54,7 +54,7 @@ import dev.mainstein.audwyn.data.Backup
 import kotlinx.coroutines.withContext
 
 
-private class AppInfo(val pkg: String, val label: String)
+private class AppInfo(val pkg: String, val label: String, val media: Boolean = false)
 
 /** App rules (preset and noise control per app) and global mode: shown in the Sound tab's Apps section. */
 @Composable
@@ -68,11 +68,20 @@ fun PerAppSection(core: Core) {
     LaunchedEffect(Unit) {
         apps = withContext(Dispatchers.IO) {
             val pm = context.packageManager
+            // Music, podcast and video apps first: players that offer a media browser, or that call themselves audio or video.
+            val players = runCatching {
+                pm.queryIntentServices(Intent("android.media.browse.MediaBrowserService"), 0).map { it.serviceInfo.packageName }.toSet()
+            }.getOrDefault(emptySet())
             pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_ALL)
-                .map { AppInfo(it.activityInfo.packageName, it.loadLabel(pm).toString()) }
+                .map {
+                    val info = it.activityInfo.applicationInfo
+                    val media = it.activityInfo.packageName in players ||
+                        info.category == android.content.pm.ApplicationInfo.CATEGORY_AUDIO || info.category == android.content.pm.ApplicationInfo.CATEGORY_VIDEO
+                    AppInfo(it.activityInfo.packageName, it.loadLabel(pm).toString(), media)
+                }
                 .filter { it.pkg != context.packageName }
                 .distinctBy { it.pkg }
-                .sortedBy { it.label.lowercase() }
+                .sortedWith(compareBy({ !it.media }, { it.label.lowercase() }))
         }
     }
     val label = { pkg: String -> apps.firstOrNull { it.pkg == pkg }?.label ?: pkg }
@@ -125,7 +134,18 @@ fun PerAppSection(core: Core) {
             Spacer(Modifier.height(8.dp))
             val shown = remember(apps, filter) { apps.filter { filter.isBlank() || it.label.contains(filter.trim(), ignoreCase = true) || it.pkg.contains(filter.trim(), ignoreCase = true) } }
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 460.dp)) {
-                items(shown, key = { it.pkg }) { a ->
+                val media = shown.filter { it.media }
+                if (media.isNotEmpty()) {
+                    item(key = "h-media") { Sub(S(R.string.music_and_video), Modifier.padding(start = 12.dp, top = 6.dp, bottom = 2.dp)) }
+                    items(media, key = { "m-" + it.pkg }) { a ->
+                        Text(
+                            a.label, Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { picking = false; presetFor = a.pkg }.padding(12.dp),
+                            fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = p.text,
+                        )
+                    }
+                    item(key = "h-all") { Sub(S(R.string.all_apps), Modifier.padding(start = 12.dp, top = 10.dp, bottom = 2.dp)) }
+                }
+                items(shown.filter { !it.media }, key = { it.pkg }) { a ->
                     Text(
                         a.label, Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { picking = false; presetFor = a.pkg }.padding(12.dp),
                         fontSize = 14.sp, color = p.text,

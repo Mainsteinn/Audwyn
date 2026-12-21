@@ -116,6 +116,7 @@ fun SettingsScreen(core: Core, open: SettingsPage?, onOpen: (SettingsPage?) -> U
                 }
             }
 
+            MonoAudioRow()
             Card(padding = 0.dp) {
                 ListRow(S(R.string.per_app_and_global_mode), S(R.string.now_in_the_sound_tab), padding = 16.dp)
             }

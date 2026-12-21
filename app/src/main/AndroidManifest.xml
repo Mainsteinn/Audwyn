@@ -21,6 +21,12 @@
             <action android:name="android.intent.action.MAIN"/>
             <category android:name="android.intent.category.LAUNCHER"/>
         </intent>
+        <!-- Media players, listed first in the per-app picker. -->
+        <intent>
+            <action android:name="android.media.browse.MediaBrowserService"/>
+        </intent>
+        <!-- Galaxy Wearable, to suggest sharing the headset link with it. -->
+        <package android:name="com.samsung.android.app.watchmanager"/>
     </queries>
 
     <application
