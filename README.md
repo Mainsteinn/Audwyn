@@ -1,25 +1,21 @@
-<p align="center"><img src="docs/logo.svg" width="96" alt="Tunelace logo"></p>
+<p align="center"><img src="docs/banner.webp" alt="Tunelace: one offline companion app for all your wireless headphones"></p>
 
-<h1 align="center">Tunelace</h1>
-
-<p align="center">One companion app for all your wireless headphones.<br>Measured EQ for thousands of models, battery, noise control and a hearing test, fully offline.</p>
+<p align="center">Measured EQ for thousands of models, battery, noise control and a hearing test.<br>No internet permission, no accounts, no ads.</p>
 
 <p align="center">
-  <b><a href="https://github.com/Mainsteinn/tunelace/releases/latest">Download the APK</a></b> ·
+  <b><a href="https://github.com/Mainsteinn/Tunelace/releases/latest">Download the APK</a></b> ·
   <a href="#features">Features</a> ·
   <a href="#supported-headphones">Supported headphones</a> ·
+  <a href="#getting-started">Getting started</a> ·
   <a href="#privacy">Privacy</a>
 </p>
 
 <p align="center">
+  <a href="https://github.com/Mainsteinn/Tunelace/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Mainsteinn/Tunelace?color=1F3A5F&label=release"></a>
   <img alt="Android 9+" src="https://img.shields.io/badge/Android-9%2B-1F3A5F">
   <img alt="AutoEq models" src="https://img.shields.io/badge/EQ%20presets-6%2C032%20models-4F86C6">
+  <img alt="No internet permission" src="https://img.shields.io/badge/internet%20permission-none-4F86C6">
   <img alt="License GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-6B7686">
-</p>
-
-<p align="center">
-  <img src="docs/screenshots/device.webp" width="260" alt="Device dashboard">
-  <img src="docs/screenshots/device-dark.webp" width="260" alt="Device dashboard in dark mode">
 </p>
 
 ## Features
@@ -46,6 +42,8 @@
 ## Screenshots
 
 <p align="center">
+  <img src="docs/screenshots/device.webp" width="220" alt="Device dashboard">
+  <img src="docs/screenshots/device-dark.webp" width="220" alt="Device dashboard in dark mode">
   <img src="docs/screenshots/equalizer.webp" width="220" alt="Equalizer">
   <img src="docs/screenshots/equalizer-bands.webp" width="220" alt="Equalizer bands and templates">
   <img src="docs/screenshots/hearing.webp" width="220" alt="Hearing test">
@@ -67,6 +65,42 @@
 Support depends on each model's firmware. If something is missing for yours, Settings › Headset details › Share report sends the messages the headset exchanged (never its address), so support can be added. Open a [headset report](../../issues/new?template=headset-report.yml) issue with it; `tools/log_diff.py` shows which bytes changed around each step you marked.
 
 Brand protocols come from open documentation and open-source projects, and more brands are added over time.
+
+## Getting started
+
+1. Download `Tunelace-X.Y.Z.apk` from the [latest release](https://github.com/Mainsteinn/Tunelace/releases/latest) and open it. Android asks once to allow installs from your browser or file manager.
+2. Open Tunelace and allow **Nearby devices** so it can see your headphones. Notifications are optional: they show the status and battery alerts.
+3. Connect your headphones. Tunelace finds the model and turns on its measured EQ; switch it off or pick another preset on the Equalizer tab.
+
+New versions install over the old one and keep your settings. Before a reinstall, Settings › Back up settings saves everything to a file.
+
+<details>
+<summary>Check the APK</summary>
+
+Every release is signed with the same key. Its SHA-256 certificate fingerprint is:
+
+```
+c6:98:b1:68:ff:94:be:b9:1e:e8:92:cf:15:96:f0:fd:34:a7:47:52:98:87:b0:ea:76:34:cc:2b:15:8e:8a:7f
+```
+
+Compare it with `apksigner verify --print-certs Tunelace-X.Y.Z.apk`, or with the certificate shown by an app such as AppVerifier.
+
+</details>
+
+<details>
+<summary>Build from source</summary>
+
+You need JDK 21 and the Android SDK (platform 37.1).
+
+```
+git clone https://github.com/Mainsteinn/Tunelace.git
+cd Tunelace
+./gradlew :app:assembleDebug
+```
+
+The APK is in `app/build/outputs/apk/debug/`. `./gradlew :app:testDebugUnitTest` runs the tests.
+
+</details>
 
 ## Privacy
 
