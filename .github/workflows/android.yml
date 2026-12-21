@@ -30,6 +30,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      - uses: gradle/actions/wrapper-validation@9de80aa3c95575db3e2f0b073e31fbed0151b9b6 # v6.5.0
       - uses: gradle/actions/setup-gradle@9de80aa3c95575db3e2f0b073e31fbed0151b9b6 # v6.5.0
       - name: Read version
         id: ver
@@ -102,6 +103,7 @@ jobs:
           name: tunelace
           path: out
       - name: Attest build provenance
+        id: attest
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: out/*.apk
@@ -110,12 +112,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           V: v${{ needs.build.outputs.version }}
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
         run: |
+          # The provenance bundle goes next to the APK so anyone can check it offline.
+          cp "$BUNDLE" "out/Tunelace-${V#v}.intoto.jsonl"
           if gh release view "$V" >/dev/null 2>&1; then
-            gh release upload "$V" out/*.apk --clobber
+            gh release upload "$V" out/*.apk out/*.intoto.jsonl --clobber
           else
-            gh release create "$V" out/*.apk --title "Tunelace $V" --notes-file docs/release-notes.md --target "$GITHUB_SHA" \
-              || gh release upload "$V" out/*.apk --clobber
+            gh release create "$V" out/*.apk out/*.intoto.jsonl --title "Tunelace $V" --notes-file docs/release-notes.md --target "$GITHUB_SHA" \
+              || gh release upload "$V" out/*.apk out/*.intoto.jsonl --clobber
           fi
 
   scan:

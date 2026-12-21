@@ -108,11 +108,13 @@ The APK is in `app/build/outputs/apk/debug/`. `./gradlew :app:testDebugUnitTest`
 
 You don't have to take the APK on trust:
 
-- **Built in the open.** Every release APK is built from this repository by [GitHub Actions](https://github.com/Mainsteinn/Tunelace/actions/workflows/android.yml), not on a personal computer, and carries a signed build provenance attestation. `gh attestation verify Tunelace-X.Y.Z.apk -R Mainsteinn/Tunelace` proves which commit and workflow produced your file.
+- **Built in the open.** Every release APK is built from this repository by [GitHub Actions](https://github.com/Mainsteinn/Tunelace/actions/workflows/android.yml), not on a personal computer, and carries a signed build provenance attestation, also attached to the release as `Tunelace-X.Y.Z.intoto.jsonl`. `gh attestation verify Tunelace-X.Y.Z.apk -R Mainsteinn/Tunelace` proves which commit and workflow produced your file.
 - **VirusTotal.** Each release APK is scanned by VirusTotal's antivirus engines after it is published and again every Monday. The result and a link to the full report are at the end of the [release notes](https://github.com/Mainsteinn/Tunelace/releases/latest).
 - **Static analysis.** Android lint, with its security checks, runs on every change and once a week; findings go to GitHub code scanning. The 103 unit tests, protocol fuzz tests included, run before every build.
 - **OpenSSF Scorecard.** The repository's security practices (pinned dependencies, token permissions, signed releases and more) are scored every week; the badge above links to the full report.
 - **Same key every time.** The signing certificate fingerprint is listed under [Getting started](#getting-started).
+
+Found a security problem? Please report it privately as described in [SECURITY.md](SECURITY.md).
 
 ## Privacy
 
