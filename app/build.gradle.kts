@@ -52,7 +52,14 @@ android {
     }
     buildFeatures { compose = true; buildConfig = true }
     androidResources { noCompress += "bin" }
-    testOptions { unitTests.isIncludeAndroidResources = true }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        // -PfuzzSeconds=N runs the Jazzer fuzz test for N seconds; without it the test is skipped.
+        unitTests.all {
+            it.systemProperty("fuzz.seconds", providers.gradleProperty("fuzzSeconds").getOrElse("0"))
+            it.systemProperty("fuzz.dir", layout.buildDirectory.dir("fuzz").get().asFile.path)
+        }
+    }
     dependenciesInfo { includeInApk = false; includeInBundle = false }
     packaging {
         resources.excludes += listOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/LICENSE*", "/META-INF/NOTICE*", "DebugProbesKt.bin")
@@ -76,6 +83,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("com.code-intelligence:jazzer-api:0.30.0")
+    testImplementation("com.code-intelligence:jazzer:0.30.0")
     testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation("androidx.test.ext:junit:1.3.0")
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.81.0")

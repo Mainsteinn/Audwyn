@@ -28,16 +28,7 @@ import kotlin.random.Random
  * nor report impossible values, nor answer with an unbounded amount of data.
  */
 class ProtocolFuzzTest {
-    private val factories: List<() -> BrandProtocol> = listOf(
-        { SonyMdr(v2 = true) }, { SonyMdr(v2 = false) },
-        { SamsungBuds(SamsungBuds.modelFor("Galaxy Buds2 Pro")!!) }, { SamsungBuds(SamsungBuds.modelFor("Galaxy Buds+")!!) },
-        { SamsungBuds(SamsungBuds.modelFor("Galaxy Buds")!!) },
-        { QualcommGaia() }, { FastPairStream() }, { XiaomiBuds() }, { NothingEar(true) }, { NothingEar(false) },
-        { SoundcoreBuds.forName("soundcore liberty 4 nc", emptyList()) }, { SoundcoreBuds.forName("soundcore a30i", emptyList()) },
-        { OppoBuds() }, { HuaweiBuds() }, { SennheiserGaia() }, { BoseBmap() }, { JabraHeadset() },
-        { BaseusBuds() }, { OneMoreSonoFlow() }, { UgreenHiTune() }, { LegacyGaia.earfun() }, { LegacyGaia.soundpeats() },
-        { JblProtocol4() }, { QualcommGaia(ble = true) },
-    )
+    private val factories = FuzzTargets.factories
 
     private val heads = listOf(
         "", "55", "AA", "FF04", "FF03", "FF0400", "FF0300", "5A", "5A00", "FEDCBA", "FFFF09", "FF090000 01", "0904", "DDEEFF",
