@@ -110,8 +110,10 @@ class Core private constructor(val context: Context) {
         }
         scope.launch {
             // Volume on connect: wait for the phone's own volume restore (Bluetooth absolute volume) to finish first.
-            target.map { it?.key }.distinctUntilChanged().collectLatest { key ->
-                val pct = key?.let { store.state.value.devices[it]?.connectVolume } ?: return@collectLatest
+            // Only a headset that arrives while the app runs counts: one already connected at launch, or picking another
+            // connected headset, leaves the volume alone.
+            kotlinx.coroutines.flow.merge(monitor.arrivals, wired.arrivals).collectLatest { key ->
+                val pct = store.state.value.devices[key]?.connectVolume ?: return@collectLatest
                 kotlinx.coroutines.delay(1500)
                 if (target.value?.key == key) volume.set(pct)
             }

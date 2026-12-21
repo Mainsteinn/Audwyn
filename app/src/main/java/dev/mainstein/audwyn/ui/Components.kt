@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -114,13 +116,14 @@ fun Segmented(items: List<Segment>, selected: Any?, enabled: Boolean = true, onS
         val gap = 4.dp
         val w = (maxWidth - gap * (items.size - 1)) / items.size
         val x by androidx.compose.animation.core.animateDpAsState((w + gap) * index.coerceAtLeast(0), androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 500f), label = "seg")
-        if (index >= 0) Box(Modifier.offset(x = x).width(w).height(if (items.any { it.icon != null }) 62.dp else 36.dp).clip(RoundedCornerShape(10.dp)).background(p.primary))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+        // Large system font sizes make the row taller instead of clipping the labels; the pill follows the row's height.
+        if (index >= 0) Box(Modifier.matchParentSize()) { Box(Modifier.offset(x = x).width(w).fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(p.primary)) }
+        Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
             items.forEach { s ->
                 val on = s.key == selected
                 val fg by animateColorAsState(if (on) p.onPrimary else if (enabled) p.muted else p.track, label = "segText")
                 Column(
-                    Modifier.weight(1f).height(if (s.icon != null) 62.dp else 36.dp).clip(RoundedCornerShape(10.dp))
+                    Modifier.weight(1f).fillMaxHeight().heightIn(min = if (s.icon != null) 62.dp else 36.dp).clip(RoundedCornerShape(10.dp))
                         .clickable(enabled = enabled, role = Role.RadioButton) { onSelect(s.key) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
@@ -181,15 +184,19 @@ fun Ring(value: Int?, color: Color, modifier: Modifier = Modifier, content: @Com
 private const val GRAPH_POINTS = 96
 
 @Composable
-fun CurveGraph(curve: EqCurve, modifier: Modifier = Modifier, compare: EqCurve? = null, range: Float = 12f, grid: Boolean = false, applied: FloatArray? = null, animate: Boolean = true) {
+fun CurveGraph(curve: EqCurve, modifier: Modifier = Modifier, compare: EqCurve? = null, range: Float = 12f, grid: Boolean = false, applied: FloatArray? = null, glideKey: Any? = curve) {
     val p = LocalPalette.current
-    // A new preset glides from the old curve to the new one; while dragging (animate off) it follows at once.
+    // The curve glides only when [glideKey] changes (another preset or measurement); a slider or a dragged handle
+    // moves it at once, so the graph never trails behind the finger.
     val target = remember(curve) { FloatArray(GRAPH_POINTS + 1) { i -> curve.responseDb(20.0 * 1000.0.pow(i / GRAPH_POINTS.toDouble())).toFloat() } }
     val shown = remember { mutableStateOf(target) }
     val from = remember { mutableStateOf(target) }
     val t = remember { androidx.compose.animation.core.Animatable(1f) }
-    LaunchedEffect(target, animate) {
-        if (!animate) { shown.value = target; from.value = target; t.snapTo(1f); return@LaunchedEffect }
+    val lastKey = remember { arrayOf(glideKey) }
+    LaunchedEffect(target) {
+        val glide = lastKey[0] != glideKey
+        lastKey[0] = glideKey
+        if (!glide) { shown.value = target; from.value = target; t.snapTo(1f); return@LaunchedEffect }
         val k = t.value
         val start = FloatArray(target.size) { i -> from.value.getOrElse(i) { 0f } + (shown.value.getOrElse(i) { 0f } - from.value.getOrElse(i) { 0f }) * k }
         from.value = start; shown.value = target

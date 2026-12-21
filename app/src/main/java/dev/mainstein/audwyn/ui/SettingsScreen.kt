@@ -354,7 +354,7 @@ private fun BackupCard(core: Core) {
                         val buf = ByteArray(Backup.MAX_BYTES + 1)
                         var n = 0
                         while (n < buf.size) { val r = input.read(buf, n, buf.size - n); if (r < 0) break; n += r }
-                        if (n > Backup.MAX_BYTES) null else Backup.restore(buf.decodeToString(0, n))
+                        if (n > Backup.MAX_BYTES) null else Backup.restore(buf.decodeToString(0, n), core.store.state.value)
                     }
                 }.getOrNull()
             }

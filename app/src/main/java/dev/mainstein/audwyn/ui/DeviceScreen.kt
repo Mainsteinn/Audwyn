@@ -218,7 +218,8 @@ private fun BatteryCard(core: Core, h: Headset) {
     Card {
         if (b?.left != null || b?.right != null || b?.case != null) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Earbuds(b.leftInEar, b.rightInEar)
+                // An unconfirmed wear sensor is shown only in Headset details, never as "in ear" here.
+                Earbuds(b.leftInEar.takeIf { b.wearTrusted }, b.rightInEar.takeIf { b.wearTrusted })
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     BatteryBar("Left", b.left, b.leftCharging, low) { Text("L", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = p.text) }

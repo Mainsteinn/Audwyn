@@ -125,6 +125,7 @@ fun EqScreen(core: Core) {
     var graphEnd by remember { mutableIntStateOf(Int.MAX_VALUE) }
     var mini by remember { mutableStateOf<EqCurve?>(null) }
     var miniRange by remember { mutableFloatStateOf(12f) }
+    var miniKey by remember { mutableStateOf<Any?>(null) }
     val volume by core.volume.level.collectAsState()
     val pinned by remember { derivedStateOf { scroll.value > graphEnd } }
     Screen(scroll, overlay = {
@@ -139,7 +140,7 @@ fun EqScreen(core: Core) {
                 Modifier.widthIn(max = 640.dp).fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 6.dp)
                     .shadow(8.dp, RoundedCornerShape(18.dp), ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.14f))
                     .clip(RoundedCornerShape(18.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(18.dp)).padding(10.dp),
-            ) { mini?.let { CurveGraph(it, Modifier.fillMaxWidth().height(56.dp), range = miniRange) } }
+            ) { mini?.let { CurveGraph(it, Modifier.fillMaxWidth().height(56.dp), range = miniRange, glideKey = miniKey) } }
         }
     }) {
         if (editing == null) {
@@ -163,7 +164,7 @@ fun EqScreen(core: Core) {
         val hName = profile.name.ifEmpty { target?.name ?: "Headset" }
         var comparing by remember { mutableStateOf(false) }
         fun update(t: (DeviceProfile) -> DeviceProfile) = core.store.updateDevice(address, t)
-        val model = profile.model?.let { db?.find(it) }
+        val model = profile.model?.let { db?.find(it, profile.measurement) }
         val shown = core.curveOf(profile.preset, profile)
         var selected by remember(address) { mutableIntStateOf(-1) }
         var range by rememberSaveable { mutableFloatStateOf(12f) }
@@ -216,7 +217,12 @@ fun EqScreen(core: Core) {
         val graphShown = if (comparing) EqCurve.FLAT else shown
         // What plays: the preset plus bass, treble and dynamic loudness at the current volume.
         val played = if (comparing) EqCurve.FLAT else core.playedCurve(profile, volume)
-        SideEffect { mini = played; miniRange = if (advanced) range else GraphicEq.RANGE }
+        // Only a new preset, measurement or A/B switch glides the graph; slider moves follow the finger.
+        // The first edit turns a preset into Custom; that switch keeps the key, so the drag isn't slowed either.
+        val lastPreset = remember(address) { arrayOf<PresetRef?>(null) }
+        if (profile.preset.kind != PresetKind.CUSTOM || lastPreset[0] == null) lastPreset[0] = profile.preset
+        val glide = Triple(lastPreset[0], profile.measurement, comparing)
+        SideEffect { mini = played; miniRange = if (advanced) range else GraphicEq.RANGE; miniKey = glide }
         Card(Modifier.onGloballyPositioned { graphEnd = (it.positionInParent().y + it.size.height).toInt() }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Title(presetLabel(profile.preset, profile), Modifier.weight(1f))
@@ -230,7 +236,9 @@ fun EqScreen(core: Core) {
                 range = if (advanced) range else GraphicEq.RANGE,
                 selected = if (advanced) selected else -1,
                 editable = advanced,
-                applied = if (advanced) remember(graphShown) { dev.mainstein.audwyn.audio.Bands.gains(graphShown) } else null,
+                // The dots are what the 40-band processor plays, so strength, bass, treble and loudness move them too.
+                applied = if (advanced) remember(played) { dev.mainstein.audwyn.audio.Bands.gains(played) } else null,
+                glideKey = glide,
                 onSelect = { selected = it },
                 onEdit = ::edit,
             )
@@ -330,7 +338,7 @@ fun EqScreen(core: Core) {
 
 /** Response graph with a handle per filter. Tap a handle to select it; drag to move its frequency (x) and gain (y). */
 @Composable
-private fun EditableGraph(curve: EqCurve, compare: EqCurve?, range: Float, selected: Int, editable: Boolean, applied: FloatArray? = null, onSelect: (Int) -> Unit, onEdit: (EqCurve) -> Unit) {
+private fun EditableGraph(curve: EqCurve, compare: EqCurve?, range: Float, selected: Int, editable: Boolean, applied: FloatArray? = null, glideKey: Any? = null, onSelect: (Int) -> Unit, onEdit: (EqCurve) -> Unit) {
     val p = LocalPalette.current
     val current by rememberUpdatedState(curve)
     val rangeNow by rememberUpdatedState(range)
@@ -339,7 +347,7 @@ private fun EditableGraph(curve: EqCurve, compare: EqCurve?, range: Float, selec
     val edit by rememberUpdatedState(onEdit)
     var active by remember { mutableIntStateOf(-1) }
     Box(Modifier.fillMaxWidth().height(200.dp)) {
-        CurveGraph(curve, Modifier.matchParentSize(), compare = compare, range = range, grid = true, applied = applied, animate = !editable)
+        CurveGraph(curve, Modifier.matchParentSize(), compare = compare, range = range, grid = true, applied = applied, glideKey = glideKey)
         // dB scale along the left edge (the curve spans 90% of the half height).
         Column(Modifier.matchParentSize().padding(vertical = 4.dp), verticalArrangement = Arrangement.SpaceBetween) {
             listOf("+${range.toInt()}", "0", "-${range.toInt()}").forEach { Text(it, fontSize = 9.sp, color = p.muted.copy(alpha = 0.8f)) }

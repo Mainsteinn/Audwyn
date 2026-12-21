@@ -25,7 +25,7 @@ body:
     id: version
     attributes:
       label: Audwyn and Android version
-      placeholder: Audwyn 1.11.1, Android 16
+      placeholder: Audwyn 1.15.0, Android 16
   - type: checkboxes
     id: missing
     attributes:

@@ -43,6 +43,10 @@ class HeadsetMonitor(private val context: Context) {
     private val _headset = MutableStateFlow<Headset?>(null)
     val headset: StateFlow<Headset?> = _headset.asStateFlow()
 
+    private val _arrivals = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 4)
+    /** Addresses of headsets as they connect. One that was already connected when the app started isn't listed. */
+    val arrivals: kotlinx.coroutines.flow.SharedFlow<String> = _arrivals
+
     private val main = Handler(Looper.getMainLooper())
     private val adapter: BluetoothAdapter? = context.getSystemService(BluetoothManager::class.java)?.adapter
     private var a2dp: BluetoothA2dp? = null
@@ -60,7 +64,7 @@ class HeadsetMonitor(private val context: Context) {
                     val st = intent.getIntExtra(BluetoothProfile.EXTRA_STATE, -1)
                     // refresh() also rebuilds the list of connected headsets, for whichever one came or went.
                     // A headset that just connected becomes the one shown, and stays so: refresh() won't switch back.
-                    if (st == BluetoothProfile.STATE_CONNECTED) { preferred = device.address; select(device); updateList(device) }
+                    if (st == BluetoothProfile.STATE_CONNECTED) { preferred = device.address; select(device); updateList(device); _arrivals.tryEmit(device.address) }
                     else if (st == BluetoothProfile.STATE_DISCONNECTED) refresh()
                 }
                 ACTION_BATTERY_LEVEL_CHANGED -> {

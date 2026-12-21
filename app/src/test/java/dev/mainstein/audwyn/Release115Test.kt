@@ -43,4 +43,13 @@ class Release115Test {
         assertTrue(back.disclaimerAccepted)
         assertEquals(11500, back.seenVersion)
     }
+
+    @Test fun anOlderBackupDoesNotBringTheNoticesBack() {
+        val old = Backup.export(AppState(onboarded = true))
+        val here = AppState(disclaimerAccepted = true, seenVersion = now)
+        val back = Backup.restore(old, here)!!
+        assertTrue(back.disclaimerAccepted)
+        assertEquals(now, back.seenVersion)
+        assertTrue(WhatsNew.pending(back, now) == null)
+    }
 }

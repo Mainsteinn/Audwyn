@@ -77,6 +77,8 @@ Brand protocols come from open documentation and open-source projects, and more 
 
 New versions install over the old one and keep your settings. Before a reinstall, Settings › Back up settings saves everything to a file.
 
+Coming from Tunelace (the app's earlier name)? Audwyn installs as a separate app. Back up your settings in Tunelace, restore the file in Audwyn, then uninstall Tunelace.
+
 <details>
 <summary>Check the APK</summary>
 

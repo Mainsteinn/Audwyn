@@ -20,6 +20,9 @@ object WhatsNew {
                 "A short disclaimer on first launch.",
                 "This list of changes after every update, and a tour when a big new feature arrives.",
                 "Settings › About opens the changes, the feature tour and the disclaimer at any time.",
+                "Volume on connect works only when a headset connects, not when the app opens or you switch headsets.",
+                "EQ graphs follow sliders at once, and Advanced shows strength, bass and treble in its 40-band dots.",
+                "Fixes for the model comparison line, in-ear labels, older backups and large font sizes.",
             ),
         ),
         Release(

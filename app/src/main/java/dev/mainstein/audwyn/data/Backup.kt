@@ -21,12 +21,18 @@ object Backup {
     fun export(state: AppState): String = json.encodeToString(File.serializer(), File(FORMAT, VERSION, state))
 
     /** The settings in [text], or null when it isn't an Audwyn backup. */
-    fun restore(text: String): AppState? {
+    /** Reads a backup. The notices already seen on this phone ([current]) stay seen, even with an older backup. */
+    fun restore(text: String, current: AppState? = null): AppState? {
         if (text.length > MAX_BYTES) return null
         val f = runCatching { json.decodeFromString(File.serializer(), text) }.getOrNull() ?: return null
         if (f.format != FORMAT && f.format != OLD_FORMAT) return null
         // Older backups are upgraded; a newer one is read as far as this version understands it.
-        return sanitize(f.state.upgraded()).copy(onboarded = true)
+        val s = sanitize(f.state.upgraded())
+        return s.copy(
+            onboarded = true,
+            disclaimerAccepted = s.disclaimerAccepted || current?.disclaimerAccepted == true,
+            seenVersion = maxOf(s.seenVersion, current?.seenVersion ?: 0),
+        )
     }
 
     fun sanitize(s: AppState): AppState = s.copy(

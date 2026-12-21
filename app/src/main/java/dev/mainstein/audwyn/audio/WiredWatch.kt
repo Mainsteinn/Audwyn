@@ -20,6 +20,10 @@ class WiredWatch(context: Context) {
     private val am = context.getSystemService(AudioManager::class.java)
     private val _current = MutableStateFlow<Target?>(null)
     val current: StateFlow<Target?> = _current
+    private val _arrivals = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 4)
+    /** Keys of wired headphones as they are plugged in; those plugged in before the app started aren't listed. */
+    val arrivals: kotlinx.coroutines.flow.SharedFlow<String> = _arrivals
+    private var present: Set<String>? = null
 
     private val callback = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) = update()
@@ -33,7 +37,11 @@ class WiredWatch(context: Context) {
 
     private fun update() {
         val outs = runCatching { am?.getDevices(AudioManager.GET_DEVICES_OUTPUTS) }.getOrNull().orEmpty()
-        _current.value = outs.firstNotNullOfOrNull { of(it.type, it.productName?.toString()) }
+        val targets = outs.mapNotNull { of(it.type, it.productName?.toString()) }
+        _current.value = targets.firstOrNull()
+        val keys = targets.mapTo(HashSet()) { it.key }
+        present?.let { before -> keys.filter { it !in before }.forEach { _arrivals.tryEmit(it) } }
+        present = keys
     }
 
     companion object {
