@@ -1,9 +1,9 @@
-<p align="center"><img src="docs/banner.webp" alt="Tunelace: one offline companion app for all your wireless headphones"></p>
+<p align="center"><img src="docs/banner.webp" alt="Audwyn: one offline companion app for all your wireless headphones"></p>
 
 <p align="center">Measured EQ for thousands of models, battery, noise control and a hearing test.<br>No internet permission, no accounts, no ads.</p>
 
 <p align="center">
-  <b><a href="https://github.com/Mainsteinn/Tunelace/releases/latest">Download the APK</a></b> ·
+  <b><a href="https://github.com/Mainsteinn/Audwyn/releases/latest">Download the APK</a></b> ·
   <a href="#features">Features</a> ·
   <a href="#supported-headphones">Supported headphones</a> ·
   <a href="#getting-started">Getting started</a> ·
@@ -11,20 +11,20 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Mainsteinn/Tunelace/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Mainsteinn/Tunelace?color=1F3A5F&label=release"></a>
+  <a href="https://github.com/Mainsteinn/Audwyn/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Mainsteinn/Audwyn?color=1F3A5F&label=release"></a>
   <img alt="Android 9+" src="https://img.shields.io/badge/Android-9%2B-1F3A5F">
   <img alt="AutoEq models" src="https://img.shields.io/badge/EQ%20presets-6%2C032%20models-4F86C6">
   <img alt="No internet permission" src="https://img.shields.io/badge/internet%20permission-none-4F86C6">
   <img alt="License GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-6B7686">
-  <a href="https://scorecard.dev/viewer/?uri=github.com/Mainsteinn/Tunelace"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/Mainsteinn/Tunelace/badge"></a>
-  <a href="https://github.com/Mainsteinn/Tunelace/actions/workflows/lint.yml"><img alt="Lint" src="https://github.com/Mainsteinn/Tunelace/actions/workflows/lint.yml/badge.svg"></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/Mainsteinn/Audwyn"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/Mainsteinn/Audwyn/badge"></a>
+  <a href="https://github.com/Mainsteinn/Audwyn/actions/workflows/lint.yml"><img alt="Lint" src="https://github.com/Mainsteinn/Audwyn/actions/workflows/lint.yml/badge.svg"></a>
 </p>
 
 ## Features
 
 | | |
 |---|---|
-| **Knows your model** | When headphones connect, Tunelace reads their name, finds the model among 6,032 measured headphones and loads its EQ. You can search and pick another one at any time, and switch between other measurements of the same model (2,817 extra from other sources and rigs). |
+| **Knows your model** | When headphones connect, Audwyn reads their name, finds the model among 6,032 measured headphones and loads its EQ. You can search and pick another one at any time, and switch between other measurements of the same model (2,817 extra from other sources and rigs). |
 | **Measured EQ** | Presets come from the [AutoEq](https://github.com/jaakkopasanen/AutoEq) project, built from measurements by oratory1990, crinacle, Rtings and others, so the sound moves toward a neutral, research-based target. A Strength slider plays anywhere from none to all of the correction. |
 | **Easy custom EQ** | Simple mode gives you ten band sliders and ready templates (Bass boost, V-shape, Vocal, Bright, Warm, Podcast, Low volume, Less harsh, Gaming). Save your own curves by name (Home, Bus, Gym) and switch between them. Advanced mode lets you drag points or type each filter's frequency, gain and Q, and shows the 40 bands the processor really plays. Hold A/B to hear the music without EQ. Bass, treble and left/right balance sit on top of any curve, and dynamic loudness adds bass back as you turn the volume down. A small graph stays pinned at the top while you edit. |
 | **Import and export** | Share your EQ as Equalizer APO parametric text or GraphicEQ, or a headset's whole sound profile as readable text, and import any of them from a file or the clipboard. |
@@ -70,9 +70,9 @@ Brand protocols come from open documentation and open-source projects, and more 
 
 ## Getting started
 
-1. Download `Tunelace-X.Y.Z.apk` from the [latest release](https://github.com/Mainsteinn/Tunelace/releases/latest) and open it. Android asks once to allow installs from your browser or file manager.
-2. Open Tunelace and allow **Nearby devices** so it can see your headphones. Notifications are optional: they show the status and battery alerts.
-3. Connect your headphones. Tunelace finds the model and turns on its measured EQ; switch it off or pick another preset on the Equalizer tab.
+1. Download `Audwyn-X.Y.Z.apk` from the [latest release](https://github.com/Mainsteinn/Audwyn/releases/latest) and open it. Android asks once to allow installs from your browser or file manager.
+2. Open Audwyn and allow **Nearby devices** so it can see your headphones. Notifications are optional: they show the status and battery alerts.
+3. Connect your headphones. Audwyn finds the model and turns on its measured EQ; switch it off or pick another preset on the Equalizer tab.
 
 New versions install over the old one and keep your settings. Before a reinstall, Settings › Back up settings saves everything to a file.
 
@@ -85,7 +85,7 @@ Every release is signed with the same key. Its SHA-256 certificate fingerprint i
 c6:98:b1:68:ff:94:be:b9:1e:e8:92:cf:15:96:f0:fd:34:a7:47:52:98:87:b0:ea:76:34:cc:2b:15:8e:8a:7f
 ```
 
-Compare it with `apksigner verify --print-certs Tunelace-X.Y.Z.apk`, or with the certificate shown by an app such as AppVerifier.
+Compare it with `apksigner verify --print-certs Audwyn-X.Y.Z.apk`, or with the certificate shown by an app such as AppVerifier.
 
 </details>
 
@@ -95,8 +95,8 @@ Compare it with `apksigner verify --print-certs Tunelace-X.Y.Z.apk`, or with the
 You need JDK 21 and the Android SDK (platform 37.1).
 
 ```
-git clone https://github.com/Mainsteinn/Tunelace.git
-cd Tunelace
+git clone https://github.com/Mainsteinn/Audwyn.git
+cd Audwyn
 ./gradlew :app:assembleDebug
 ```
 
@@ -108,8 +108,8 @@ The APK is in `app/build/outputs/apk/debug/`. `./gradlew :app:testDebugUnitTest`
 
 You don't have to take the APK on trust:
 
-- **Built in the open.** Every release APK is built from this repository by [GitHub Actions](https://github.com/Mainsteinn/Tunelace/actions/workflows/android.yml), not on a personal computer, and carries a signed build provenance attestation, also attached to the release as `Tunelace-X.Y.Z.intoto.jsonl`. `gh attestation verify Tunelace-X.Y.Z.apk -R Mainsteinn/Tunelace` proves which commit and workflow produced your file.
-- **VirusTotal.** Each release APK is scanned by VirusTotal's antivirus engines after it is published and again every Monday. The result and a link to the full report are at the end of the [release notes](https://github.com/Mainsteinn/Tunelace/releases/latest).
+- **Built in the open.** Every release APK is built from this repository by [GitHub Actions](https://github.com/Mainsteinn/Audwyn/actions/workflows/android.yml), not on a personal computer, and carries a signed build provenance attestation, also attached to the release as `Audwyn-X.Y.Z.intoto.jsonl`. `gh attestation verify Audwyn-X.Y.Z.apk -R Mainsteinn/Audwyn` proves which commit and workflow produced your file.
+- **VirusTotal.** Each release APK is scanned by VirusTotal's antivirus engines after it is published and again every Monday. The result and a link to the full report are at the end of the [release notes](https://github.com/Mainsteinn/Audwyn/releases/latest).
 - **Static analysis.** Android lint, with its security checks, runs on every change and once a week; findings go to GitHub code scanning. The 103 unit tests, protocol fuzz tests included, run before every build.
 - **OpenSSF Scorecard.** The repository's security practices (pinned dependencies, token permissions, signed releases and more) are scored every week; the badge above links to the full report.
 - **Same key every time.** The signing certificate fingerprint is listed under [Getting started](#getting-started).
@@ -118,7 +118,7 @@ Found a security problem? Please report it privately as described in [SECURITY.m
 
 ## Privacy
 
-Tunelace has no internet permission at all. The microphone is only used by the microphone test, and the recording never leaves memory. The preset database ships inside the app, settings stay on the phone and are excluded from cloud backups, and there are no ads, accounts or analytics.
+Audwyn has no internet permission at all. The microphone is only used by the microphone test, and the recording never leaves memory. The preset database ships inside the app, settings stay on the phone and are excluded from cloud backups, and there are no ads, accounts or analytics.
 
 <details>
 <summary>Technical details</summary>
@@ -136,6 +136,6 @@ Tunelace has no internet permission at all. The microphone is only used by the m
 
 GPL-3.0-or-later. AutoEq presets are MIT licensed.
 
-Tunelace is an independent project and is not affiliated with, endorsed by or sponsored by any headphone maker. Product and brand names are used only to say which devices work with the app and belong to their owners. Headset control protocols were implemented from public interoperability documentation; no vendor code or firmware is included.
+Audwyn is an independent project and is not affiliated with, endorsed by or sponsored by any headphone maker. Product and brand names are used only to say which devices work with the app and belong to their owners. Headset control protocols were implemented from public interoperability documentation; no vendor code or firmware is included.
 
 © 2026 Mainstein

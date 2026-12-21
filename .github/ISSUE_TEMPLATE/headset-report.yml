@@ -5,10 +5,10 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks! A report holds the messages your headset sent while Tunelace was open, without its Bluetooth address.
+        Thanks! A report holds the messages your headset sent while Audwyn was open, without its Bluetooth address.
         Please follow these steps in order:
 
-        1. Connect the headset and open Tunelace › Settings › Headset details.
+        1. Connect the headset and open Audwyn › Settings › Headset details.
         2. Turn on **Keep whole messages**.
         3. Take one earbud out, then tap **Took one out**.
         4. Put it back, then tap **Put it back**.
@@ -24,8 +24,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: Tunelace and Android version
-      placeholder: Tunelace 1.11.1, Android 16
+      label: Audwyn and Android version
+      placeholder: Audwyn 1.11.1, Android 16
   - type: checkboxes
     id: missing
     attributes:

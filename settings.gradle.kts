@@ -8,5 +8,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "tunelace"
+rootProject.name = "audwyn"
 include(":app")

@@ -3,7 +3,7 @@
 
 # Kotlin serialization.
 -keepattributes *Annotation*, InnerClasses
--keepclassmembers @kotlinx.serialization.Serializable class dev.mainstein.tunelace.** {
+-keepclassmembers @kotlinx.serialization.Serializable class dev.mainstein.audwyn.** {
     *** Companion;
     kotlinx.serialization.KSerializer serializer(...);
 }

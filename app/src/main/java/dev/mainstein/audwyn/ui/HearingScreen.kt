@@ -1,0 +1,334 @@
+package dev.mainstein.audwyn.ui
+
+import kotlin.math.pow
+import androidx.compose.foundation.horizontalScroll
+import dev.mainstein.audwyn.audio.MicTest
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.mainstein.audwyn.Core
+import dev.mainstein.audwyn.audio.ToneSynth
+import dev.mainstein.audwyn.data.HearingProfile
+import java.text.DateFormat
+import java.util.Date
+import kotlin.math.ln
+
+private const val MIN_DB = -90f
+private const val MAX_DB = -10f
+
+@Composable
+fun HearingScreen(core: Core) {
+    val state by core.store.state.collectAsState()
+    val headset by core.monitor.headset.collectAsState()
+    // Results and the per-headset switch follow whatever plays now, wired too; the mic test needs Bluetooth.
+    val target by core.target.collectAsState()
+    var testing by remember { mutableStateOf(false) }
+    var page by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
+    Screen {
+        Header("Personal sound", "Hearing")
+        if (testing) {
+            Test(core, state.pulsedTone, onCancel = { testing = false }) { result ->
+                core.store.update { it.copy(hearing = result) }
+                // Each headset sounds different at the same level: keep the result with the headset it was taken on too.
+                core.target.value?.key?.let { a -> core.store.updateDevice(a) { it.copy(hearingCorrection = true, hearing = result) } }
+                testing = false
+            }
+            return@Screen
+        }
+        Segmented(listOf(Segment("Hearing test", null, 0), Segment("Sound check", null, 1), Segment("Microphone", null, 2)), page) { page = it as Int }
+        if (page == 1) { SoundCheckCard(core); return@Screen }
+        if (page == 2) { MicTestCard(headset != null); return@Screen }
+        val own = target?.let { state.devices[it.key]?.hearing }?.takeIf { it.isValid }
+        val hp = own ?: state.hearing
+        if (hp.isValid) {
+            Card {
+                Title("Your result")
+                Sub("Taken ${DateFormat.getDateInstance().format(Date(hp.takenAt))}" + if (own != null) " with this headset" else "")
+                Spacer(Modifier.height(10.dp))
+                ThresholdGraph(hp)
+                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text("━ Left", color = LocalPalette.current.primary, fontSize = 12.sp)
+                    Text("━ Right", color = LocalPalette.current.accent, fontSize = 12.sp)
+                }
+                Sub("Lower on the graph means a tone had to be louder before you heard it. Half of each difference is added back, up to 10 dB.", Modifier.padding(top = 6.dp), maxLines = 4)
+            }
+            target?.let { h ->
+                val on = state.devices[h.key]?.hearingCorrection == true
+                Card(padding = 0.dp) {
+                    ListRow("Apply to ${h.name}", "Each headset can turn it on or off") {
+                        Toggle(on, { v -> core.store.updateDevice(h.key) { it.copy(hearingCorrection = v) } })
+                    }
+                }
+            }
+        }
+        Card {
+            Title(if (hp.isValid) "Take the test again" else "Tune the sound to your ears")
+            Spacer(Modifier.height(4.dp))
+            Sub(
+                "About three minutes. Sit somewhere quiet, wear the headset you use most and set the media volume to about half. " +
+                    "For each tone, raise the slider until you can just hear it. This is not a medical test.",
+                maxLines = 6,
+            )
+            Spacer(Modifier.height(4.dp))
+            ListRow("Beeping tone", "Short beeps are easier to tell apart from ringing in the ears", padding = 0.dp) {
+                Toggle(state.pulsedTone, { v -> core.store.update { it.copy(pulsedTone = v) } })
+            }
+            Spacer(Modifier.height(8.dp))
+            PrimaryButton("Start", Modifier.fillMaxWidth()) { testing = true }
+        }
+    }
+}
+
+@Composable
+private fun MicTestCard(connected: Boolean) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val p = LocalPalette.current
+    val test = remember { dev.mainstein.audwyn.audio.MicTest(context) }
+    val step by test.step.collectAsState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { job?.cancel(); test.clear() } }
+    fun start() { job?.cancel(); job = scope.launch { test.run() } }
+    val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) start()
+    }
+    Card {
+        Title("Microphone test")
+        Spacer(Modifier.height(4.dp))
+        when (val s = step) {
+            MicTest.Step.Idle -> Sub("Records five seconds through the headset's microphone and plays them back, so you hear what callers hear. Nothing is saved.", maxLines = 4)
+            MicTest.Step.Connecting -> Sub("Switching to the headset microphone…")
+            is MicTest.Step.Recording -> {
+                Sub("Speak now · ${s.left} s")
+                Spacer(Modifier.height(8.dp))
+                Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(p.line)) {
+                    Box(Modifier.fillMaxWidth(s.level.coerceIn(0.02f, 1f)).height(8.dp).clip(RoundedCornerShape(4.dp)).background(p.primary))
+                }
+            }
+            MicTest.Step.Playing -> Sub("Playing back…")
+            is MicTest.Step.Done -> Sub(if (s.peakDb < -40) "Very quiet. Check that the headset microphone isn't muted or covered." else "Done. Loudest point ${s.peakDb} dBFS.", maxLines = 2)
+            is MicTest.Step.Failed -> Sub(s.why, maxLines = 3)
+        }
+        Spacer(Modifier.height(12.dp))
+        val busy = step is MicTest.Step.Connecting || step is MicTest.Step.Recording || step is MicTest.Step.Playing
+        if (busy) SecondaryButton("Stop", Modifier.fillMaxWidth()) { job?.cancel() }
+        else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (step is MicTest.Step.Done && test.canReplay) SecondaryButton("Play again", Modifier.weight(1f)) {
+                job?.cancel(); job = scope.launch { test.replay() }
+            }
+            PrimaryButton(if (step is MicTest.Step.Done) "Test again" else "Start", Modifier.weight(1f), enabled = connected) {
+                if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) start()
+                else ask.launch(android.Manifest.permission.RECORD_AUDIO)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Test(core: Core, pulsed: Boolean, onCancel: () -> Unit, onDone: (HearingProfile) -> Unit) {
+    val p = LocalPalette.current
+    val freqs = ToneSynth.TEST_FREQS
+    val synth = remember { ToneSynth() }
+    var step by remember { mutableIntStateOf(0) }
+    var level by remember { mutableFloatStateOf(MIN_DB) }
+    val heard = remember { mutableStateListOf<Float>() }
+    var result by remember { mutableStateOf<HearingProfile?>(null) }
+    val total = freqs.size * 2
+    val left = step < freqs.size
+    val freq = freqs[step % freqs.size]
+
+    DisposableEffect(Unit) { core.hearingTest.value = true; synth.pulsed = pulsed; synth.start(); onDispose { synth.stop(); core.hearingTest.value = false } }
+    LaunchedEffect(step) { synth.leftEar = left; synth.freq = freq.toDouble(); level = MIN_DB; synth.levelDb = MIN_DB.toDouble() }
+    LaunchedEffect(result) { if (result != null) synth.levelDb = -200.0 }
+
+    result?.let { hp ->
+        // Before saving: the thresholds, and what the EQ will play with the correction on top of the current curve.
+        val base = remember { core.profile()?.second?.let { core.effectiveCurve(it) } ?: dev.mainstein.audwyn.audio.EqCurve.FLAT }
+        Card {
+            Title("Your result")
+            Spacer(Modifier.height(8.dp))
+            ThresholdGraph(hp)
+            Spacer(Modifier.height(12.dp))
+            Sub("Your EQ with the correction")
+            Spacer(Modifier.height(4.dp))
+            GainsGraph(
+                dev.mainstein.audwyn.audio.Bands.gains(base, hp.correction(hp.left)),
+                dev.mainstein.audwyn.audio.Bands.gains(base, hp.correction(hp.right)),
+                dev.mainstein.audwyn.audio.Bands.gains(base),
+            )
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text("━ Left", color = p.primary, fontSize = 12.sp)
+                Text("━ Right", color = p.accent, fontSize = 12.sp)
+                Text("━ Now", color = p.muted, fontSize = 12.sp)
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SecondaryButton("Discard", Modifier.weight(1f), onClick = onCancel)
+                PrimaryButton("Save and apply", Modifier.weight(2f)) { onDone(hp) }
+            }
+        }
+        return
+    }
+
+    Card {
+        Sub("${if (left) "Left" else "Right"} ear · tone ${step + 1} of $total")
+        Text(hz(freq), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = p.text)
+        Spacer(Modifier.height(16.dp))
+        Sub("Raise until you can just hear it")
+        Slider(
+            (level - MIN_DB) / (MAX_DB - MIN_DB),
+            { v -> level = MIN_DB + v * (MAX_DB - MIN_DB); synth.levelDb = level.toDouble() },
+            Modifier.fillMaxWidth(),
+            colors = SliderDefaults.colors(thumbColor = p.primary, activeTrackColor = p.primary, inactiveTrackColor = p.line),
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SecondaryButton("Cancel", Modifier.weight(1f), onClick = onCancel)
+            // Back undoes the last answer, for a tap that came too early.
+            SecondaryButton("Back", Modifier.weight(1f), enabled = step > 0) { heard.removeLastOrNull(); step-- }
+            PrimaryButton("I hear it", Modifier.weight(1.4f), enabled = level > MIN_DB) {
+                heard += level
+                if (step + 1 < total) step++ else {
+                    // Relative to the best 1 kHz threshold of either ear.
+                    val l = heard.take(freqs.size); val r = heard.drop(freqs.size)
+                    val k = freqs.indexOf(1000f)
+                    val ref = minOf(l[k], r[k])
+                    // Normal ears are less sensitive in the bass and more around 3 kHz (ISO 226): count only loss beyond that.
+                    fun loss(ear: List<Float>) = ear.mapIndexed { i, v -> (v - ref - ToneSynth.normalThreshold(freqs[i])).coerceAtLeast(0f) }
+                    result = HearingProfile(freqs, loss(l), loss(r), System.currentTimeMillis())
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThresholdGraph(hp: HearingProfile) {
+    val p = LocalPalette.current
+    Canvas(Modifier.fillMaxWidth().height(120.dp)) {
+        val lo = ln(hp.freqs.first().toDouble()); val hi = ln(hp.freqs.last().toDouble())
+        val max = maxOf(30f, (hp.left + hp.right).max())
+        fun pt(i: Int, v: Float) = Offset(((ln(hp.freqs[i].toDouble()) - lo) / (hi - lo) * size.width).toFloat(), v / max * (size.height - 8f) + 4f)
+        drawLine(p.line, Offset(0f, 4f), Offset(size.width, 4f), 1.dp.toPx())
+        listOf(hp.left to p.primary, hp.right to p.accent).forEach { (ear, color) ->
+            val path = Path()
+            ear.forEachIndexed { i, v -> val o = pt(i, v); if (i == 0) path.moveTo(o.x, o.y) else path.lineTo(o.x, o.y) }
+            drawPath(path, color, style = Stroke(3.dp.toPx()))
+            ear.forEachIndexed { i, v -> drawCircle(color, 4.dp.toPx(), pt(i, v)) }
+        }
+    }
+}
+
+/** The 40 bands the EQ plays for each ear, over the curve without the correction. */
+@Composable
+private fun GainsGraph(left: FloatArray, right: FloatArray, base: FloatArray) {
+    val p = LocalPalette.current
+    Canvas(Modifier.fillMaxWidth().height(110.dp)) {
+        val r = maxOf(6f, (left + right + base).maxOf { kotlin.math.abs(it) })
+        fun pt(i: Int, v: Float, n: Int) = Offset(i / (n - 1f) * size.width, size.height / 2 - v / r * (size.height / 2 - 4f))
+        drawLine(p.line, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), 1.dp.toPx())
+        listOf(base to p.muted, left to p.primary, right to p.accent).forEach { (g, color) ->
+            val path = Path()
+            g.forEachIndexed { i, v -> val o = pt(i, v, g.size); if (i == 0) path.moveTo(o.x, o.y) else path.lineTo(o.x, o.y) }
+            drawPath(path, color, style = Stroke(if (color == p.muted) 1.5.dp.toPx() else 2.5.dp.toPx()))
+        }
+    }
+}
+
+private enum class Check(val label: String) { LEFT("Left"), RIGHT("Right"), BOTH("Both"), PHASE("Out of phase"), SWEEP("Sweep") }
+
+/**
+ * Channel, polarity and frequency checks with test tones: is left really left, are both sides in phase (out of phase
+ * sounds hollow, "inside the head" goes away), and where a sharp peak sits, so it can be cut in the EQ.
+ */
+@Composable
+private fun SoundCheckCard(core: Core) {
+    val p = LocalPalette.current
+    var check by remember { mutableStateOf<Check?>(null) }
+    var sweep by remember { mutableFloatStateOf(0.5f) }
+    var added by remember { mutableStateOf<String?>(null) }
+    val target by core.target.collectAsState()
+    val undoBar = LocalUndo.current
+    fun freqOf(f: Float) = (20.0 * 1000.0.pow(f.toDouble())).toFloat()
+    val synth = remember { ToneSynth() }
+    DisposableEffect(check != null) {
+        if (check != null) synth.start()
+        onDispose { synth.stop() }
+    }
+    LaunchedEffect(check, sweep) {
+        val c = check ?: return@LaunchedEffect
+        synth.both = c != Check.LEFT && c != Check.RIGHT
+        synth.leftEar = c != Check.RIGHT
+        synth.inverted = c == Check.PHASE
+        synth.freq = when (c) { Check.SWEEP -> freqOf(sweep).toDouble(); Check.BOTH, Check.PHASE -> 250.0; else -> 1000.0 }
+        synth.levelDb = -24.0
+    }
+    Card {
+        Title("Sound check")
+        Spacer(Modifier.height(4.dp))
+        Sub("Turn the volume down first. Left and Right should come from that side only; Out of phase should sound hollow and spread compared with Both. The sweep helps find a harsh peak.", maxLines = 5)
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Check.entries.forEach { c -> Chip(c.label, check == c) { check = if (check == c) null else c; added = null } }
+        }
+        if (check == Check.SWEEP) {
+            val f = freqOf(sweep)
+            Spacer(Modifier.height(8.dp))
+            Text(hz(f), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = p.text)
+            Slider(
+                sweep, { sweep = it; added = null }, Modifier.fillMaxWidth(),
+                colors = SliderDefaults.colors(thumbColor = p.primary, activeTrackColor = p.primary, inactiveTrackColor = p.line),
+            )
+            val t = target
+            if (t != null) SecondaryButton("Cut 3 dB here") {
+                val prof = core.store.state.value.devices[t.key] ?: dev.mainstein.audwyn.data.DeviceProfile(name = t.name)
+                val base = core.curveOf(prof.preset, prof)
+                if (base.filters.size < dev.mainstein.audwyn.audio.EqCurve.MAX_FILTERS) {
+                    val cut = dev.mainstein.audwyn.audio.EqFilter(dev.mainstein.audwyn.audio.FilterType.PEAK, f, -3f, 4f).sanitized()
+                    val before = prof
+                    undoBar.show("Added a 3 dB cut at ${hz(f)}") { core.store.updateDevice(t.key) { before } }
+                    core.store.updateDevice(t.key) {
+                        it.copy(custom = base.copy(filters = base.filters + cut).sanitized(), preset = dev.mainstein.audwyn.data.PresetRef(dev.mainstein.audwyn.data.PresetKind.CUSTOM), eqEnabled = true)
+                    }
+                    added = "Added a 3 dB cut at ${hz(f)} to ${t.name}'s custom EQ."
+                } else added = "The custom EQ already has the most filters it can hold."
+            }
+            added?.let { Sub(it, Modifier.padding(top = 6.dp), maxLines = 2) }
+        }
+        if (check != null) {
+            Spacer(Modifier.height(8.dp))
+            SecondaryButton("Stop", Modifier.fillMaxWidth()) { check = null }
+        }
+    }
+}
+

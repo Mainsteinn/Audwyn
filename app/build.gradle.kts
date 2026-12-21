@@ -5,34 +5,34 @@ plugins {
     id("io.github.takahirom.roborazzi")
 }
 
-val ksPath: String? = System.getenv("TL_KEYSTORE")
+val ksPath: String? = System.getenv("AW_KEYSTORE")
 
 android {
     lint {
         // A SARIF copy of the report feeds GitHub code scanning.
         sarifReport = true
     }
-    namespace = "dev.mainstein.tunelace"
+    namespace = "dev.mainstein.audwyn"
     compileSdk {
         version = release(37) { minorApiLevel = 1 }
     }
 
     defaultConfig {
-        applicationId = "dev.mainstein.tunelace"
+        applicationId = "dev.mainstein.audwyn"
         minSdk = 28
         targetSdk = 36
         // versionCode = major * 10000 + minor * 100 + patch; CI checks that the two agree.
-        versionCode = 11300
-        versionName = "1.13.0"
+        versionCode = 11400
+        versionName = "1.14.0"
     }
 
     signingConfigs {
         if (ksPath != null) {
             create("release") {
                 storeFile = file(ksPath)
-                storePassword = System.getenv("TL_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("TL_KEY_ALIAS")
-                keyPassword = System.getenv("TL_KEY_PASSWORD")
+                storePassword = System.getenv("AW_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("AW_KEY_ALIAS")
+                keyPassword = System.getenv("AW_KEY_PASSWORD")
             }
         }
     }

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Tunelace</string>
+    <string name="app_name">Audwyn</string>
     <string name="channel_name">Headset status</string>
     <string name="no_headset">No headset connected</string>
     <string name="tile_eq">Equalizer</string>

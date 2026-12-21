@@ -24,11 +24,11 @@
     </queries>
 
     <application
-        android:name=".TunelaceApp"
+        android:name=".AudwynApp"
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
-        android:theme="@style/Theme.Tunelace"
+        android:theme="@style/Theme.Audwyn"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:supportsRtl="true"
@@ -53,7 +53,7 @@
             android:theme="@android:style/Theme.Material.Light.NoActionBar"/>
 
         <service
-            android:name=".service.TunelaceService"
+            android:name=".service.AudwynService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice"/>
 
@@ -85,7 +85,7 @@
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
         </service>
 
-        <receiver android:name=".widget.TunelaceWidgetReceiver" android:exported="true" android:label="@string/app_name">
+        <receiver android:name=".widget.AudwynWidgetReceiver" android:exported="true" android:label="@string/app_name">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info"/>
         </receiver>

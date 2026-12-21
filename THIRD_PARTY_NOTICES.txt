@@ -1,6 +1,6 @@
-Third-party notices for Tunelace
+Third-party notices for Audwyn
 
-Tunelace itself is licensed under GPL-3.0-or-later (see LICENSE).
+Audwyn itself is licensed under GPL-3.0-or-later (see LICENSE).
 
 == AutoEq (equalizer presets in app/src/main/assets/autoeq.bin) ==
 https://github.com/jaakkopasanen/AutoEq
@@ -54,6 +54,6 @@ SOFTWARE.
 
 == Protocol references ==
 Galaxy Buds Client (GPL-3.0), Gadgetbridge (AGPL-3.0), OpenFreebuds (GPL-3.0), MiuixMoondrop and JBL Protocol4 (MIT) were used as documentation of
-headset protocols. No code from them is included; Tunelace's implementation is its own.
+headset protocols. No code from them is included; Audwyn's implementation is its own.
 
-Brand and product names are trademarks of their owners. Tunelace is not affiliated with or endorsed by them.
+Brand and product names are trademarks of their owners. Audwyn is not affiliated with or endorsed by them.

@@ -1,0 +1,201 @@
+package dev.mainstein.audwyn
+
+import android.content.Context
+import dev.mainstein.audwyn.audio.Bands
+import dev.mainstein.audwyn.audio.EqCurve
+import dev.mainstein.audwyn.audio.EqEngine
+import dev.mainstein.audwyn.audio.EqOutput
+import dev.mainstein.audwyn.bt.Headset
+import dev.mainstein.audwyn.bt.HeadsetMonitor
+import dev.mainstein.audwyn.audio.EqFilter
+import dev.mainstein.audwyn.data.AppState
+import dev.mainstein.audwyn.data.AutoEqDb
+import dev.mainstein.audwyn.data.BuiltinPresets
+import dev.mainstein.audwyn.data.DeviceProfile
+import dev.mainstein.audwyn.data.PresetKind
+import dev.mainstein.audwyn.data.PresetRef
+import dev.mainstein.audwyn.data.Store
+import android.util.Log
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+@OptIn(FlowPreview::class)
+/** Process-wide state shared by the UI, the service, the widget and the tiles. Created once in [AudwynApp]. */
+class Core private constructor(val context: Context) {
+    val store = Store.get(context)
+    val monitor = HeadsetMonitor(context)
+    val engine = EqEngine()
+    val wired = dev.mainstein.audwyn.audio.WiredWatch(context)
+    val volume = dev.mainstein.audwyn.audio.VolumeWatch(context)
+    val batteryHistory = dev.mainstein.audwyn.data.BatteryHistory.get(context)
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, e -> Log.w("Core", "Background task failed", e) })
+
+    /** What the EQ plays for: the connected Bluetooth headset, else wired headphones, else nothing. */
+    val target: StateFlow<dev.mainstein.audwyn.audio.Target?> = combine(monitor.headset, wired.current) { h, w ->
+        h?.let { dev.mainstein.audwyn.audio.Target(it.address, it.name, false) } ?: w
+    }.stateIn(
+        scope, kotlinx.coroutines.flow.SharingStarted.Eagerly,
+        monitor.headset.value?.let { dev.mainstein.audwyn.audio.Target(it.address, it.name, false) } ?: wired.current.value,
+    )
+
+    private val _db = MutableStateFlow<AutoEqDb?>(null)
+    val db: StateFlow<AutoEqDb?> = _db.asStateFlow()
+
+    private val appNoise = dev.mainstein.audwyn.audio.AppNoise(
+        apply = { monitor.setNoise(it) },
+        current = { monitor.headset.value?.brand?.noise },
+    )
+
+    /** A player opened or closed an audio session: attach the EQ and run the app's noise rule. Main thread. */
+    fun onSession(session: Int, pkg: String?, opened: Boolean) {
+        if (opened) {
+            engine.open(session, pkg)
+            val state = store.state.value
+            val mode = if (state.perAppEq && pkg != null) profile(state)?.second?.appNoise?.get(pkg) else null
+            appNoise.opened(session, mode)
+        } else {
+            engine.close(session)
+            appNoise.closed(session)
+        }
+    }
+
+    /** Held by the A/B button: everything plays without EQ while it is down. */
+    @Volatile var bypass = false
+        set(v) { field = v; engine.refresh() }
+
+    /** True while the hearing test plays: the system-wide EQ steps aside so it doesn't colour the test tones. */
+    val hearingTest = kotlinx.coroutines.flow.MutableStateFlow(false)
+
+    /** Called whenever what the widget or tiles show may have changed. */
+    var onSurfacesChanged: (() -> Unit)? = null
+
+    init {
+        engine.resolver = ::resolve
+        scope.launch { _db.value = withContext(Dispatchers.IO) { runCatching { AutoEqDb.get(context) }.onFailure { Log.w("Core", "Preset database unreadable", it) }.getOrNull() } }
+        scope.launch {
+            // Battery and noise updates arrive every few seconds; only the settings, the headset and the presets change the EQ.
+            combine(store.state, target, db) { s, t, d -> Triple(s, t, d) }
+                .distinctUntilChanged()
+                .collect { (s, t, d) ->
+                    if (t != null && d != null && s.devices[t.key] == null) adopt(t, d)
+                    engine.refresh()
+                }
+        }
+        scope.launch {
+            // The tiles and widget show the headset and the EQ of whatever plays now, wired included.
+            combine(monitor.headset, target, store.state) { h, t, s -> Triple(h, t, t?.let { s.devices[it.key]?.eqEnabled }) }
+                .distinctUntilChanged()
+                .debounce(400)
+                .collect { runCatching { onSurfacesChanged?.invoke() } }
+        }
+        scope.launch {
+            // Dynamic loudness follows the volume; Loudness rounds its steps, so only real changes rebuild the EQ.
+            volume.level.map { dev.mainstein.audwyn.audio.Loudness.gains(it) }.distinctUntilChanged().collect {
+                if (profile()?.second?.loudness == true) engine.refresh()
+            }
+        }
+        scope.launch {
+            // Volume on connect: wait for the phone's own volume restore (Bluetooth absolute volume) to finish first.
+            target.map { it?.key }.distinctUntilChanged().collectLatest { key ->
+                val pct = key?.let { store.state.value.devices[it]?.connectVolume } ?: return@collectLatest
+                kotlinx.coroutines.delay(1500)
+                if (target.value?.key == key) volume.set(pct)
+            }
+        }
+        scope.launch {
+            monitor.headset.map { it?.address }.distinctUntilChanged().collect { appNoise.reset() }
+        }
+        scope.launch {
+            monitor.headset.collect { h ->
+                val level = h?.let { dev.mainstein.audwyn.data.BatteryMath.levelOf(it) } ?: return@collect
+                batteryHistory.record(h.address, level)
+            }
+        }
+        scope.launch {
+            combine(store.state.map { it.globalMode }, hearingTest) { on, testing -> on && !testing }.distinctUntilChanged()
+                .collect { on -> if (on) engine.open(0, null) else engine.close(0) }
+        }
+    }
+
+    /** First connection of a headset: find its AutoEq model by name and start from that preset. */
+    private suspend fun adopt(t: dev.mainstein.audwyn.audio.Target, db: AutoEqDb) {
+        // Matching scans every preset: off the main thread. A plain jack has no name to match.
+        val match = if (t.key == "wired:jack") null else withContext(Dispatchers.Default) { runCatching { db.match(t.name) }.getOrNull() }
+        if (store.state.value.devices[t.key] != null) return
+        store.updateDevice(t.key) {
+            DeviceProfile(
+                name = t.name,
+                model = match?.name,
+                preset = if (match != null) PresetRef(PresetKind.AUTOEQ, match.name) else PresetRef(),
+                custom = match?.curve ?: EqCurve.FLAT,
+            )
+        }
+    }
+
+    fun profile(state: AppState = store.state.value): Pair<String, DeviceProfile>? {
+        val t = target.value ?: return null
+        return t.key to (state.devices[t.key] ?: DeviceProfile(name = t.name))
+    }
+
+    fun curveOf(ref: PresetRef, p: DeviceProfile): EqCurve = when (ref.kind) {
+        PresetKind.FLAT -> EqCurve.FLAT
+        PresetKind.AUTOEQ -> _db.value?.find(ref.name, p.measurement.takeIf { ref.name == p.model })?.curve ?: EqCurve.FLAT
+        PresetKind.BUILTIN -> BuiltinPresets.all[ref.name] ?: EqCurve.FLAT
+        PresetKind.CUSTOM -> p.custom
+        PresetKind.SAVED -> store.state.value.saved[ref.name] ?: p.custom
+    }
+
+    /** The curve a device actually plays: its preset plus the quick bass and treble. */
+    fun effectiveCurve(p: DeviceProfile, ref: PresetRef = p.preset): EqCurve =
+        dev.mainstein.audwyn.audio.Tone.apply(curveOf(ref, p).scaled(p.strength), p.bass, p.treble)
+
+    /** What the headset plays without per-app rules: the curve with tone and, when on, dynamic loudness at [volume]. */
+    fun playedCurve(p: DeviceProfile, volume: Float = this.volume.level.value): EqCurve {
+        val toned = effectiveCurve(p)
+        return if (p.loudness) dev.mainstein.audwyn.audio.Loudness.apply(toned, volume) else toned
+    }
+
+    /** The EQ for a session owned by [pkg] (null for the global mix) on the connected headset. */
+    fun resolve(pkg: String?): EqOutput {
+        val state = store.state.value
+        val (_, p) = profile(state) ?: return EqOutput.OFF
+        if (!p.eqEnabled || bypass) return EqOutput.OFF
+        val ref = (if (state.perAppEq && pkg != null) p.appPresets[pkg] else null) ?: p.preset
+        val base = curveOf(ref, p).scaled(p.strength)
+        val toned = dev.mainstein.audwyn.audio.Tone.apply(base, p.bass, p.treble)
+        val curve = if (p.loudness) dev.mainstein.audwyn.audio.Loudness.apply(toned, volume.level.value) else toned
+        val hearing = (p.hearing ?: state.hearing).takeIf { p.hearingCorrection && it.isValid }
+        val left = Bands.gains(curve, hearing?.correction(hearing.left))
+        val right = Bands.gains(curve, hearing?.correction(hearing.right))
+        val boost = maxOf(left.max(), right.max(), 0f)
+        // Balance only turns one side down, so it never needs headroom.
+        val bal = p.balance.takeIf { it.isFinite() }?.coerceIn(-AppState.BALANCE, AppState.BALANCE) ?: 0f
+        if (bal > 0f) for (i in left.indices) left[i] = (left[i] - bal).coerceAtLeast(-EqFilter.MAX_GAIN)
+        if (bal < 0f) for (i in right.indices) right[i] = (right[i] + bal).coerceAtLeast(-EqFilter.MAX_GAIN)
+        // Keep headroom for the largest boost; the limiter only has to catch what's left. The tone controls' own
+        // preamp cut (meant for exported curves) is left out: the real boost already covers them.
+        val preamp = minOf(base.preamp, -boost).coerceAtLeast(-24f)
+        return EqOutput(true, preamp, left, right)
+    }
+
+    companion object {
+        @Volatile private var instance: Core? = null
+        fun get(context: Context): Core = instance ?: synchronized(this) {
+            instance ?: Core(context.applicationContext).also { instance = it }
+        }
+    }
+}

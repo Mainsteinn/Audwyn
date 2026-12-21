@@ -1,0 +1,149 @@
+package dev.mainstein.audwyn.bt
+
+import java.util.UUID
+
+enum class NoiseMode { OFF, TRANSPARENCY, ANC }
+
+/** A headset setting beyond noise control, shown only for protocols that offer it. [value] is null when unknown. */
+data class Extra(val id: String, val label: String, val kind: Kind, val options: List<String> = emptyList(), val value: Int? = null) {
+    enum class Kind { TOGGLE, CHOICE }
+}
+
+/** What a brand protocol reports. Null means "not reported by this device". */
+data class BrandState(
+    val left: Int? = null,
+    val right: Int? = null,
+    val case: Int? = null,
+    val single: Int? = null,
+    val leftCharging: Boolean = false,
+    val rightCharging: Boolean = false,
+    val caseCharging: Boolean = false,
+    val noise: NoiseMode? = null,
+    val noiseModes: List<NoiseMode> = emptyList(),
+    /** False when the headset reports its noise mode but doesn't let other apps change it. */
+    val noiseSettable: Boolean = true,
+    /** Name of the protocol that answered, for the headset details screen. */
+    val protocol: String? = null,
+    val extras: List<Extra> = emptyList(),
+    /** Firmware version as the headset reports it. */
+    val firmware: String? = null,
+    /** Whether each earbud is in an ear, for headsets that report it; null when unknown. */
+    val leftInEar: Boolean? = null,
+    val rightInEar: Boolean? = null,
+    /**
+     * True once users confirmed this brand's wear sensor reading. Only then does it pause music; until then it is only
+     * shown in Settings › Headset details.
+     */
+    val wearTrusted: Boolean = false,
+) {
+    /** True when an earbud is known to be in an ear, false when all known ones are out, null when not reported. */
+    val inEar: Boolean? get() = when {
+        leftInEar == true || rightInEar == true -> true
+        leftInEar == null && rightInEar == null -> null
+        else -> false
+    }
+
+    fun withExtra(id: String, value: Int?) = copy(extras = extras.map { if (it.id == id) it.copy(value = value) else it })
+}
+
+/** Where a protocol lives on Bluetooth LE: one service, a characteristic to write to and ones that notify. */
+data class GattSpec(val service: UUID, val write: UUID, val notify: List<UUID>, val withResponse: Boolean = true)
+
+/**
+ * A vendor control protocol spoken over an RFCOMM channel or a Bluetooth LE GATT service. Implementations are pure
+ * byte-in/byte-out so they can be unit tested; [RfcommLink] and [GattLink] own the connection. All methods are called
+ * under the link's lock, never concurrently.
+ */
+interface BrandProtocol {
+    /** Shown in the headset details, e.g. "Qualcomm GAIA". */
+    val name: String
+    /** RFCOMM services to try, in order. Empty for protocols that only run over Bluetooth LE. */
+    val uuids: List<UUID>
+    /** The GATT service for protocols that run over Bluetooth LE. Each notification is then one whole message. */
+    val gatt: GattSpec? get() = null
+    val initialState: BrandState
+
+    /** Frames to send right after the socket connects. */
+    fun hello(): List<ByteArray>
+
+    /** Feeds received bytes. Returns frames to send back (acks, follow-up queries) and the new state, if it changed. */
+    fun receive(data: ByteArray, len: Int, state: BrandState): Pair<List<ByteArray>, BrandState?>
+
+    /** Frames that switch the noise mode, or empty when [mode] isn't supported. */
+    fun setNoise(mode: NoiseMode, state: BrandState): List<ByteArray>
+
+    /** Frames that change one of the state's [Extra] settings, or empty when it can't. */
+    fun setExtra(id: String, value: Int, state: BrandState): List<ByteArray> = emptyList()
+
+    /** Called about once a second, for protocols that retry or poll. */
+    fun tick(now: Long): List<ByteArray> = emptyList()
+}
+
+/** Firmware strings come from the headset: keep printable ASCII only, short. */
+internal fun firmwareText(b: ByteArray): String? =
+    b.takeWhile { it != 0.toByte() }.filter { it in 0x20..0x7E }.take(32).map { it.toInt().toChar() }.joinToString("").trim().ifEmpty { null }
+
+/** Collects stream bytes up to a hard cap, so a misbehaving device can't make us buffer without limit. */
+internal class FrameBuffer(private val cap: Int = 4096) {
+    var bytes = ByteArray(cap); private set
+    var size = 0; private set
+
+    fun append(data: ByteArray, len: Int) {
+        if (len > cap) { size = 0; return }
+        if (size + len > cap) size = 0
+        System.arraycopy(data, 0, bytes, size, len)
+        size += len
+    }
+
+    fun drop(n: Int) {
+        val k = n.coerceIn(0, size)
+        System.arraycopy(bytes, k, bytes, 0, size - k)
+        size -= k
+    }
+
+    operator fun get(i: Int): Int = bytes[i].toInt() and 0xFF
+
+    /** XOR of bytes [from, to). */
+    fun xor(from: Int, to: Int): Int { var x = 0; for (i in from until to) x = x xor bytes[i].toInt(); return x and 0xFF }
+}
+
+object Brands {
+    /**
+     * The protocols worth trying for a headset, most specific first. Vendor protocols are picked by the service
+     * UUIDs the headset advertises or by its name; the chip-family and Google Fast Pair protocols are generic and
+     * cover many brands. [RfcommLink] tries each in turn and keeps the first one that answers.
+     */
+    fun candidates(name: String, uuids: Collection<UUID>): List<() -> BrandProtocol> = buildList {
+        val n = name.lowercase()
+        if (SonyMdr.V2_UUID in uuids) add { SonyMdr(v2 = true) }
+        if (SonyMdr.V1_UUID in uuids) add { SonyMdr(v2 = false) }
+        // Many brands call their earbuds "Buds", so the Samsung protocol needs the Galaxy name or Samsung's own service.
+        if (n.contains("galaxy") || SamsungBuds.SPP_NEW in uuids) SamsungBuds.modelFor(name)?.let { model ->
+            if (model.uuid in uuids || uuids.isEmpty()) add { SamsungBuds(model) }
+        }
+        if (XiaomiBuds.UUID_CTRL in uuids || n.contains("redmi buds") || n.contains("xiaomi buds")) add { XiaomiBuds() }
+        if (NothingEar.UUID_NOTHING in uuids || NothingEar.matches(n)) {
+            val counter = NothingEar.usesCounter(n)
+            add { NothingEar(counter) }
+        }
+        if (uuids.any(SoundcoreBuds::isControlService) || SoundcoreBuds.matches(n)) add { SoundcoreBuds.forName(n, uuids) }
+        if (OppoBuds.UUID_VENDOR in uuids || OppoBuds.matches(n)) add { OppoBuds() }
+        if (HuaweiBuds.matches(n)) add { HuaweiBuds() }
+        if (SennheiserGaia.UUID_SENNHEISER in uuids || SennheiserGaia.matches(n)) add { SennheiserGaia() }
+        if (BoseBmap.matches(n)) add { BoseBmap() }
+        if (JabraHeadset.matches(n)) add { JabraHeadset() }
+        if (BaseusBuds.matches(n)) add { BaseusBuds() }
+        if (OneMoreSonoFlow.matches(n)) add { OneMoreSonoFlow() }
+        if (UgreenHiTune.matches(n)) add { UgreenHiTune() }
+        if (n.contains("soundpeats")) add { LegacyGaia.soundpeats() }
+        if (n.contains("earfun")) add { LegacyGaia.earfun() }
+        if (QualcommGaia.UUID_GAIA in uuids || QualcommGaia.likelyByName(n)) add { QualcommGaia() }
+        if (FastPairStream.UUID_STREAM in uuids) add { FastPairStream() }
+    }
+
+    /** Bluetooth LE protocols. The link picks the one whose service the headset has, so all can be listed. */
+    fun gattCandidates(): List<() -> BrandProtocol> = listOf({ JblProtocol4() }, { QualcommGaia(ble = true) })
+
+    /** Brands whose control protocol is only on Bluetooth LE, so that is tried before RFCOMM. */
+    fun prefersGatt(name: String): Boolean = JblProtocol4.matches(name.lowercase())
+}

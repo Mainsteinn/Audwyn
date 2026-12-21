@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Find the bytes that changed around each "# MARK:" in a Tunelace headset report.
+"""Find the bytes that changed around each "# MARK:" in an Audwyn headset report.
 
 Usage: python3 tools/log_diff.py report.txt [--key 3] [--window 8]
 

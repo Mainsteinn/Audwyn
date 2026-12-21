@@ -1,0 +1,26 @@
+package dev.mainstein.audwyn
+
+import android.app.Application
+import android.content.Context
+import dev.mainstein.audwyn.service.Tiles
+import dev.mainstein.audwyn.widget.AudwynWidget
+import kotlinx.coroutines.launch
+
+class AudwynApp : Application() {
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        // Before the library start-up providers run, so a failure there is reported too.
+        if (!CrashLog.isCrashProcess()) CrashLog.install(this)
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        if (CrashLog.isCrashProcess()) return
+        val core = Core.get(this)
+        core.onSurfacesChanged = {
+            core.scope.launch { runCatching { AudwynWidget.update(this@AudwynApp) } }
+            runCatching { Tiles.refresh(this) }
+        }
+        core.monitor.start()
+    }
+}
