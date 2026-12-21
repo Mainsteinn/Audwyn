@@ -21,7 +21,8 @@ import java.util.concurrent.TimeUnit
 class RfcommLink(
     private val device: BluetoothDevice,
     private val candidates: List<() -> BrandProtocol>,
-    private val onStatus: (String) -> Unit,
+    /** The link status in English (for the headset report), and whether it is still trying to connect. */
+    private val onStatus: (String, Boolean) -> Unit,
     private val onState: (BrandState) -> Unit,
     private val log: LinkLog,
     /** Called when no candidate answered, so another transport can be tried. */
@@ -98,7 +99,7 @@ class RfcommLink(
         for ((i, factory) in candidates.withIndex()) {
             if (closed) return
             val probe = runCatching { factory() }.getOrNull() ?: continue
-            onStatus("Trying ${probe.name}…")
+            onStatus("Trying ${probe.name}…", true)
             log.event("RFCOMM: trying ${probe.name}")
             var first = true
             var everConfirmed = false
@@ -110,7 +111,7 @@ class RfcommLink(
                     session(p)
                 } catch (e: SecurityException) {
                     Log.w(TAG, "Bluetooth permission missing", e)
-                    onStatus("Bluetooth permission missing")
+                    onStatus("Bluetooth permission missing", false)
                     return
                 } catch (e: RuntimeException) {
                     Log.w(TAG, "Protocol error", e)
@@ -121,16 +122,16 @@ class RfcommLink(
                 if (closed) return
                 if (!ok && !everConfirmed) break // never answered: try the next candidate
                 if (ok) { everConfirmed = true; retry = 0 }
-                if (retry >= RETRY_DELAYS_MS.size) { onStatus("${p.name}: connection lost"); return }
+                if (retry >= RETRY_DELAYS_MS.size) { onStatus("${p.name}: connection lost", false); return }
                 if (!pause(RETRY_DELAYS_MS[retry++])) return
             }
             if (i == candidates.lastIndex) {
-                onStatus("No control protocol answered")
+                onStatus("No control protocol answered", false)
                 log.event("RFCOMM: nothing answered")
                 onGiveUp()
             }
         }
-        if (candidates.isEmpty()) onStatus("No control protocol known for this model")
+        if (candidates.isEmpty()) onStatus("No control protocol known for this model", false)
     }
 
     private fun pause(ms: Long) = runCatching { Thread.sleep(ms) }.isSuccess
@@ -160,7 +161,7 @@ class RfcommLink(
                     val (reply, next) = p.receive(buffer, n, state)
                     write(reply)
                     if (next != null) {
-                        if (!confirmed) { confirmed = true; onStatus(p.name) }
+                        if (!confirmed) { confirmed = true; onStatus(p.name, false) }
                         // Headsets often echo the old mode before switching: keep the user's pick for a moment.
                         val pick = chosen
                         val shown = if (pick != null && next.noise != pick && System.currentTimeMillis() - chosenAt < HOLD_MS && pick in next.noiseModes)

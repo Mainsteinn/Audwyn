@@ -31,6 +31,8 @@ data class Headset(
     val services: List<String> = emptyList(),
     /** What the control link is doing: the protocol in use, or why there is none. */
     val link: String? = null,
+    /** True while a control link is still being tried, so the UI can say it is connecting. */
+    val linking: Boolean = false,
 )
 
 /**
@@ -189,14 +191,14 @@ class HeadsetMonitor(private val context: Context) {
         if (linkAddress != device.address) return
         val kind = order.firstOrNull()
         if (kind == null) {
-            _headset.update { h -> if (h != null && h.address == device.address) h.copy(link = "No control protocol answered") else h }
+            _headset.update { h -> if (h != null && h.address == device.address) h.copy(link = "No control protocol answered", linking = false) else h }
             return
         }
         val rest = order.drop(1)
         if (kind == RFCOMM && rfcomm.isEmpty()) { startLink(device, rest, rfcomm); return }
         var self: ControlLink? = null
         // A closed link's reader can still post one last update: only the current link may change the headset.
-        val onStatus: (String) -> Unit = { status -> main.post { if (link === self) _headset.update { h -> if (h != null && h.address == device.address) h.copy(link = status) else h } } }
+        val onStatus: (String, Boolean) -> Unit = { status, trying -> main.post { if (link === self) _headset.update { h -> if (h != null && h.address == device.address) h.copy(link = status, linking = trying) else h } } }
         val onState: (BrandState) -> Unit = { state -> main.post { if (link === self) _headset.update { h -> if (h != null && h.address == device.address) h.copy(brand = state) else h } } }
         val onGiveUp: () -> Unit = { main.post { if (link === self) { self?.close(); link = null; startLink(device, rest, rfcomm) } } }
         val l = if (kind == RFCOMM) RfcommLink(device, rfcomm, onStatus, onState, log, onGiveUp)

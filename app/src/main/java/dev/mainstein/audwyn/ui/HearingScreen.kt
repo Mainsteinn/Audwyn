@@ -1,5 +1,7 @@
 package dev.mainstein.audwyn.ui
 
+import dev.mainstein.audwyn.S
+import dev.mainstein.audwyn.R
 import kotlin.math.pow
 import androidx.compose.foundation.horizontalScroll
 import dev.mainstein.audwyn.audio.MicTest
@@ -55,7 +57,7 @@ fun HearingScreen(core: Core) {
     var testing by remember { mutableStateOf(false) }
     var page by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
     Screen {
-        Header("Personal sound", "Hearing")
+        Header(S(R.string.personal_sound), S(R.string.hearing))
         if (testing) {
             Test(core, state.pulsedTone, onCancel = { testing = false }) { result ->
                 core.store.update { it.copy(hearing = result) }
@@ -65,46 +67,46 @@ fun HearingScreen(core: Core) {
             }
             return@Screen
         }
-        Segmented(listOf(Segment("Hearing test", null, 0), Segment("Sound check", null, 1), Segment("Microphone", null, 2)), page) { page = it as Int }
+        Segmented(listOf(Segment(S(R.string.hearing_test), null, 0), Segment(S(R.string.sound_check), null, 1), Segment(S(R.string.microphone), null, 2)), page) { page = it as Int }
         if (page == 1) { SoundCheckCard(core); return@Screen }
         if (page == 2) { MicTestCard(headset != null); return@Screen }
         val own = target?.let { state.devices[it.key]?.hearing }?.takeIf { it.isValid }
         val hp = own ?: state.hearing
         if (hp.isValid) {
             Card {
-                Title("Your result")
-                Sub("Taken ${DateFormat.getDateInstance().format(Date(hp.takenAt))}" + if (own != null) " with this headset" else "")
+                Title(S(R.string.your_result))
+                Sub(DateFormat.getDateInstance().format(Date(hp.takenAt)).let { d -> if (own != null) S(R.string.taken_with_headset, d) else S(R.string.taken_1, d) })
                 Spacer(Modifier.height(10.dp))
                 ThresholdGraph(hp)
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text("━ Left", color = LocalPalette.current.primary, fontSize = 12.sp)
-                    Text("━ Right", color = LocalPalette.current.accent, fontSize = 12.sp)
+                    Text(S(R.string.left_2), color = LocalPalette.current.primary, fontSize = 12.sp)
+                    Text(S(R.string.right_2), color = LocalPalette.current.accent, fontSize = 12.sp)
                 }
-                Sub("Lower on the graph means a tone had to be louder before you heard it. Half of each difference is added back, up to 10 dB.", Modifier.padding(top = 6.dp), maxLines = 4)
+                Sub(S(R.string.lower_on_the_graph_means_a), Modifier.padding(top = 6.dp), maxLines = 4)
             }
             target?.let { h ->
                 val on = state.devices[h.key]?.hearingCorrection == true
                 Card(padding = 0.dp) {
-                    ListRow("Apply to ${h.name}", "Each headset can turn it on or off") {
+                    ListRow(S(R.string.apply_to, h.name), S(R.string.each_headset_can_turn_it_on)) {
                         Toggle(on, { v -> core.store.updateDevice(h.key) { it.copy(hearingCorrection = v) } })
                     }
                 }
             }
         }
         Card {
-            Title(if (hp.isValid) "Take the test again" else "Tune the sound to your ears")
+            Title(if (hp.isValid) S(R.string.take_the_test_again) else S(R.string.tune_the_sound_to_your_ears))
             Spacer(Modifier.height(4.dp))
             Sub(
-                "About three minutes. Sit somewhere quiet, wear the headset you use most and set the media volume to about half. " +
-                    "For each tone, raise the slider until you can just hear it. This is not a medical test.",
+                S(R.string.about_three_minutes_sit_somewhere_quiet) + " " +
+                    S(R.string.for_each_tone_raise_the_slider),
                 maxLines = 6,
             )
             Spacer(Modifier.height(4.dp))
-            ListRow("Beeping tone", "Short beeps are easier to tell apart from ringing in the ears", padding = 0.dp) {
+            ListRow(S(R.string.beeping_tone), S(R.string.short_beeps_are_easier_to_tell), padding = 0.dp) {
                 Toggle(state.pulsedTone, { v -> core.store.update { it.copy(pulsedTone = v) } })
             }
             Spacer(Modifier.height(8.dp))
-            PrimaryButton("Start", Modifier.fillMaxWidth()) { testing = true }
+            PrimaryButton(S(R.string.start), Modifier.fillMaxWidth()) { testing = true }
         }
     }
 }
@@ -123,30 +125,30 @@ private fun MicTestCard(connected: Boolean) {
         if (ok) start()
     }
     Card {
-        Title("Microphone test")
+        Title(S(R.string.microphone_test))
         Spacer(Modifier.height(4.dp))
         when (val s = step) {
-            MicTest.Step.Idle -> Sub("Records five seconds through the headset's microphone and plays them back, so you hear what callers hear. Nothing is saved.", maxLines = 4)
-            MicTest.Step.Connecting -> Sub("Switching to the headset microphone…")
+            MicTest.Step.Idle -> Sub(S(R.string.records_five_seconds_through_the_headset), maxLines = 4)
+            MicTest.Step.Connecting -> Sub(S(R.string.switching_to_the_headset_microphone))
             is MicTest.Step.Recording -> {
-                Sub("Speak now · ${s.left} s")
+                Sub(S(R.string.speak_now_s, s.left))
                 Spacer(Modifier.height(8.dp))
                 Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(p.line)) {
                     Box(Modifier.fillMaxWidth(s.level.coerceIn(0.02f, 1f)).height(8.dp).clip(RoundedCornerShape(4.dp)).background(p.primary))
                 }
             }
-            MicTest.Step.Playing -> Sub("Playing back…")
-            is MicTest.Step.Done -> Sub(if (s.peakDb < -40) "Very quiet. Check that the headset microphone isn't muted or covered." else "Done. Loudest point ${s.peakDb} dBFS.", maxLines = 2)
+            MicTest.Step.Playing -> Sub(S(R.string.playing_back))
+            is MicTest.Step.Done -> Sub(if (s.peakDb < -40) S(R.string.very_quiet_check_that_the_headset) else S(R.string.done_loudest_point_dbfs, s.peakDb), maxLines = 2)
             is MicTest.Step.Failed -> Sub(s.why, maxLines = 3)
         }
         Spacer(Modifier.height(12.dp))
         val busy = step is MicTest.Step.Connecting || step is MicTest.Step.Recording || step is MicTest.Step.Playing
-        if (busy) SecondaryButton("Stop", Modifier.fillMaxWidth()) { job?.cancel() }
+        if (busy) SecondaryButton(S(R.string.stop), Modifier.fillMaxWidth()) { job?.cancel() }
         else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (step is MicTest.Step.Done && test.canReplay) SecondaryButton("Play again", Modifier.weight(1f)) {
+            if (step is MicTest.Step.Done && test.canReplay) SecondaryButton(S(R.string.play_again), Modifier.weight(1f)) {
                 job?.cancel(); job = scope.launch { test.replay() }
             }
-            PrimaryButton(if (step is MicTest.Step.Done) "Test again" else "Start", Modifier.weight(1f), enabled = connected) {
+            PrimaryButton(if (step is MicTest.Step.Done) S(R.string.test_again) else S(R.string.start), Modifier.weight(1f), enabled = connected) {
                 if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) start()
                 else ask.launch(android.Manifest.permission.RECORD_AUDIO)
             }
@@ -175,11 +177,11 @@ private fun Test(core: Core, pulsed: Boolean, onCancel: () -> Unit, onDone: (Hea
         // Before saving: the thresholds, and what the EQ will play with the correction on top of the current curve.
         val base = remember { core.profile()?.second?.let { core.effectiveCurve(it) } ?: dev.mainstein.audwyn.audio.EqCurve.FLAT }
         Card {
-            Title("Your result")
+            Title(S(R.string.your_result))
             Spacer(Modifier.height(8.dp))
             ThresholdGraph(hp)
             Spacer(Modifier.height(12.dp))
-            Sub("Your EQ with the correction")
+            Sub(S(R.string.your_eq_with_the_correction))
             Spacer(Modifier.height(4.dp))
             GainsGraph(
                 dev.mainstein.audwyn.audio.Bands.gains(base, hp.correction(hp.left)),
@@ -187,24 +189,24 @@ private fun Test(core: Core, pulsed: Boolean, onCancel: () -> Unit, onDone: (Hea
                 dev.mainstein.audwyn.audio.Bands.gains(base),
             )
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text("━ Left", color = p.primary, fontSize = 12.sp)
-                Text("━ Right", color = p.accent, fontSize = 12.sp)
-                Text("━ Now", color = p.muted, fontSize = 12.sp)
+                Text(S(R.string.left_2), color = p.primary, fontSize = 12.sp)
+                Text(S(R.string.right_2), color = p.accent, fontSize = 12.sp)
+                Text(S(R.string.now), color = p.muted, fontSize = 12.sp)
             }
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SecondaryButton("Discard", Modifier.weight(1f), onClick = onCancel)
-                PrimaryButton("Save and apply", Modifier.weight(2f)) { onDone(hp) }
+                SecondaryButton(S(R.string.discard), Modifier.weight(1f), onClick = onCancel)
+                PrimaryButton(S(R.string.save_and_apply), Modifier.weight(2f)) { onDone(hp) }
             }
         }
         return
     }
 
     Card {
-        Sub("${if (left) "Left" else "Right"} ear · tone ${step + 1} of $total")
+        Sub(S(R.string.ear_tone_of, if (left) S(R.string.left) else S(R.string.right), step + 1, total))
         Text(hz(freq), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = p.text)
         Spacer(Modifier.height(16.dp))
-        Sub("Raise until you can just hear it")
+        Sub(S(R.string.raise_until_you_can_just_hear))
         Slider(
             (level - MIN_DB) / (MAX_DB - MIN_DB),
             { v -> level = MIN_DB + v * (MAX_DB - MIN_DB); synth.levelDb = level.toDouble() },
@@ -213,10 +215,10 @@ private fun Test(core: Core, pulsed: Boolean, onCancel: () -> Unit, onDone: (Hea
         )
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SecondaryButton("Cancel", Modifier.weight(1f), onClick = onCancel)
+            SecondaryButton(S(R.string.cancel), Modifier.weight(1f), onClick = onCancel)
             // Back undoes the last answer, for a tap that came too early.
-            SecondaryButton("Back", Modifier.weight(1f), enabled = step > 0) { heard.removeLastOrNull(); step-- }
-            PrimaryButton("I hear it", Modifier.weight(1.4f), enabled = level > MIN_DB) {
+            SecondaryButton(S(R.string.back), Modifier.weight(1f), enabled = step > 0) { heard.removeLastOrNull(); step-- }
+            PrimaryButton(S(R.string.i_hear_it), Modifier.weight(1.4f), enabled = level > MIN_DB) {
                 heard += level
                 if (step + 1 < total) step++ else {
                     // Relative to the best 1 kHz threshold of either ear.
@@ -265,7 +267,7 @@ private fun GainsGraph(left: FloatArray, right: FloatArray, base: FloatArray) {
     }
 }
 
-private enum class Check(val label: String) { LEFT("Left"), RIGHT("Right"), BOTH("Both"), PHASE("Out of phase"), SWEEP("Sweep") }
+private enum class Check(@androidx.annotation.StringRes val label: Int) { LEFT(R.string.left), RIGHT(R.string.right), BOTH(R.string.both), PHASE(R.string.out_of_phase), SWEEP(R.string.sweep) }
 
 /**
  * Channel, polarity and frequency checks with test tones: is left really left, are both sides in phase (out of phase
@@ -294,12 +296,12 @@ private fun SoundCheckCard(core: Core) {
         synth.levelDb = -24.0
     }
     Card {
-        Title("Sound check")
+        Title(S(R.string.sound_check))
         Spacer(Modifier.height(4.dp))
-        Sub("Turn the volume down first. Left and Right should come from that side only; Out of phase should sound hollow and spread compared with Both. The sweep helps find a harsh peak.", maxLines = 5)
+        Sub(S(R.string.turn_the_volume_down_first_left), maxLines = 5)
         Spacer(Modifier.height(8.dp))
         Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Check.entries.forEach { c -> Chip(c.label, check == c) { check = if (check == c) null else c; added = null } }
+            Check.entries.forEach { c -> Chip(S(c.label), check == c) { check = if (check == c) null else c; added = null } }
         }
         if (check == Check.SWEEP) {
             val f = freqOf(sweep)
@@ -310,24 +312,24 @@ private fun SoundCheckCard(core: Core) {
                 colors = SliderDefaults.colors(thumbColor = p.primary, activeTrackColor = p.primary, inactiveTrackColor = p.line),
             )
             val t = target
-            if (t != null) SecondaryButton("Cut 3 dB here") {
+            if (t != null) SecondaryButton(S(R.string.cut_db_here)) {
                 val prof = core.store.state.value.devices[t.key] ?: dev.mainstein.audwyn.data.DeviceProfile(name = t.name)
                 val base = core.curveOf(prof.preset, prof)
                 if (base.filters.size < dev.mainstein.audwyn.audio.EqCurve.MAX_FILTERS) {
                     val cut = dev.mainstein.audwyn.audio.EqFilter(dev.mainstein.audwyn.audio.FilterType.PEAK, f, -3f, 4f).sanitized()
                     val before = prof
-                    undoBar.show("Added a 3 dB cut at ${hz(f)}") { core.store.updateDevice(t.key) { before } }
+                    undoBar.show(S(R.string.added_a_db_cut_at, hz(f))) { core.store.updateDevice(t.key) { before } }
                     core.store.updateDevice(t.key) {
                         it.copy(custom = base.copy(filters = base.filters + cut).sanitized(), preset = dev.mainstein.audwyn.data.PresetRef(dev.mainstein.audwyn.data.PresetKind.CUSTOM), eqEnabled = true)
                     }
-                    added = "Added a 3 dB cut at ${hz(f)} to ${t.name}'s custom EQ."
-                } else added = "The custom EQ already has the most filters it can hold."
+                    added = S(R.string.added_a_db_cut_at_to, hz(f), Labels.of(t.name))
+                } else added = S(R.string.the_custom_eq_already_has_the)
             }
             added?.let { Sub(it, Modifier.padding(top = 6.dp), maxLines = 2) }
         }
         if (check != null) {
             Spacer(Modifier.height(8.dp))
-            SecondaryButton("Stop", Modifier.fillMaxWidth()) { check = null }
+            SecondaryButton(S(R.string.stop), Modifier.fillMaxWidth()) { check = null }
         }
     }
 }

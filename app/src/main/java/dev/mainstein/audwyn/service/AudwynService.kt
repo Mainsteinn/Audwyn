@@ -1,5 +1,6 @@
 package dev.mainstein.audwyn.service
 
+import dev.mainstein.audwyn.S
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -126,16 +127,16 @@ class AudwynService : Service() {
     private fun notification(h: Headset?, t: dev.mainstein.audwyn.audio.Target?): Notification {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val text = when {
-            h == null && t != null -> t.name
+            h == null && t != null -> dev.mainstein.audwyn.ui.Labels.of(t.name)
             h == null -> getString(R.string.no_headset)
             else -> {
                 val b = h.brand
                 val parts = listOfNotNull(
-                    b?.left?.let { "L $it%" }, b?.right?.let { "R $it%" }, b?.case?.let { "Case $it%" },
+                    b?.left?.let { "L $it%" }, b?.right?.let { "R $it%" }, b?.case?.let { S(R.string.case_1, it) },
                     (b?.single ?: h.battery)?.takeIf { b?.left == null }?.let { "$it%" },
                 )
                 val left = core.batteryHistory.all.value[h.address]?.let { dev.mainstein.audwyn.data.BatteryMath.minutesLeft(it, System.currentTimeMillis() / 1000) }
-                val all = parts + listOfNotNull(left?.let { "about ${dev.mainstein.audwyn.ui.formatDuration(it)} left" })
+                val all = parts + listOfNotNull(left?.let { S(R.string.about_left_2, dev.mainstein.audwyn.ui.formatDuration(it)) })
                 if (all.isEmpty()) h.name else "${h.name} · ${all.joinToString(" · ")}"
             }
         }

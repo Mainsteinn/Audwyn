@@ -1,72 +1,82 @@
 package dev.mainstein.audwyn.data
 
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import dev.mainstein.audwyn.R
 
 /** The release history the app shows, and which notice is due when it starts. */
 object WhatsNew {
-    data class Feature(@DrawableRes val icon: Int, val title: String, val text: String)
+    data class Feature(@DrawableRes val icon: Int, @StringRes val title: Int, @StringRes val text: Int)
 
     /** One release. A release with [features] brings something big enough to introduce on its own screens. */
-    data class Release(val code: Int, val name: String, val changes: List<String>, val features: List<Feature> = emptyList())
+    data class Release(val code: Int, val name: String, val changes: List<Int>, val features: List<Feature> = emptyList())
 
     enum class Notice { DISCLAIMER, FEATURES, LOG }
 
     /** Newest first. Add the new release at the top with every version bump. */
     val releases = listOf(
         Release(
+            11600, "1.16.0",
+            listOf(
+                R.string.wn_languages,
+                R.string.wn_language_setting,
+                R.string.wn_language_fallback,
+                R.string.wn_battery_rings,
+            ),
+        ),
+        Release(
             11500, "1.15.0",
             listOf(
-                "A short disclaimer on first launch.",
-                "This list of changes after every update, and a tour when a big new feature arrives.",
-                "Settings › About opens the changes, the feature tour and the disclaimer at any time.",
-                "Volume on connect works only when a headset connects, not when the app opens or you switch headsets.",
-                "EQ graphs follow sliders at once, and Advanced shows strength, bass and treble in its 40-band dots.",
-                "Fixes for the model comparison line, in-ear labels, older backups and large font sizes.",
+                R.string.a_short_disclaimer_on_first_launch,
+                R.string.this_list_of_changes_after_every,
+                R.string.settings_about_opens_the_changes_the,
+                R.string.volume_on_connect_works_only_when,
+                R.string.eq_graphs_follow_sliders_at_once,
+                R.string.fixes_for_the_model_comparison_line,
             ),
         ),
         Release(
             11400, "1.14.0",
             listOf(
-                "Tunelace is now Audwyn: same app, new name.",
-                "Backups made by Tunelace restore in Audwyn.",
+                R.string.tunelace_is_now_audwyn_same_app,
+                R.string.backups_made_by_tunelace_restore_in,
             ),
         ),
         Release(
             11300, "1.13.0",
             listOf(
-                "The Equalizer is split into Adjust, Tone and Tools.",
-                "The Hearing tab switches between the hearing test, the sound check and the microphone test.",
-                "Each earbud is drawn with its battery and whether it is in your ear.",
-                "Clearing filters, resetting bands or deleting a preset can be undone.",
+                R.string.the_equalizer_is_split_into_adjust,
+                R.string.the_hearing_tab_switches_between_the,
+                R.string.each_earbud_is_drawn_with_its,
+                R.string.clearing_filters_resetting_bands_or_deleting,
             ),
         ),
         Release(
             11200, "1.12.0",
             listOf(
-                "Strength: play any share of a preset's correction.",
-                "Other measurements of the same model, from other sources and rigs.",
-                "Sound check: left, right, phase and a frequency sweep.",
-                "Volume when a headset connects.",
+                R.string.strength_play_any_share_of_a,
+                R.string.other_measurements_of_the_same_model,
+                R.string.sound_check_left_right_phase_and,
+                R.string.volume_when_a_headset_connects,
             ),
         ),
         Release(
             11100, "1.11.0",
             listOf(
-                "Profiles for wired and USB headphones.",
-                "Dynamic loudness that keeps bass and treble at low volume.",
-                "An EQ switch on the widget and a warning when the case runs low.",
+                R.string.profiles_for_wired_and_usb_headphones,
+                R.string.dynamic_loudness_that_keeps_bass_and,
+                R.string.an_eq_switch_on_the_widget,
             ),
         ),
     )
 
     /** What the app does, for the feature tour in Settings. */
     val tour = listOf(
-        Feature(R.drawable.ic_eq, "Measured EQ", "Audwyn recognises your headphones among 6,032 measured models and corrects their sound. Fine-tune it with ten sliders or parametric filters."),
-        Feature(R.drawable.ic_case, "Battery and case", "Each earbud and the case on supported brands, with a 24-hour graph, the time left and low battery alerts."),
-        Feature(R.drawable.ic_anc, "Noise control", "Off, Transparency and ANC from the app, the widget or Quick Settings, and per app if you like."),
-        Feature(R.drawable.ic_hearing, "Personal sound", "A three-minute hearing test adds a gentle correction for each ear. The sound check finds channel and phase problems."),
-        Feature(R.drawable.ic_device, "Private", "No internet permission, no accounts, no ads. Everything stays on your phone."),
+        Feature(R.drawable.ic_eq, R.string.measured_eq, R.string.audwyn_recognises_your_headphones_among_measured),
+        Feature(R.drawable.ic_case, R.string.battery_and_case, R.string.each_earbud_and_the_case_on),
+        Feature(R.drawable.ic_anc, R.string.tile_noise, R.string.off_transparency_and_anc_from_the),
+        Feature(R.drawable.ic_hearing, R.string.personal_sound, R.string.a_three_minute_hearing_test_adds),
+        Feature(R.drawable.ic_device, R.string.private_label, R.string.no_internet_permission_no_accounts_no),
     )
 
     /** The notice to show at start, or null. */

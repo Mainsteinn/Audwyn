@@ -1,5 +1,6 @@
 package dev.mainstein.audwyn.service
 
+import dev.mainstein.audwyn.S
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -18,19 +19,19 @@ class LowBatteryWatch {
     private val alerted = HashMap<String, Int>()
     private var address: String? = null
 
-    /** Returns the parts to warn about now, as (label, level), e.g. ("Left earbud", 18). */
-    fun check(h: Headset?, threshold: Int, case: Boolean = false): List<Pair<String, Int>> {
+    /** Returns the parts to warn about now, as (label string id, level), e.g. (R.string.left_earbud, 18). */
+    fun check(h: Headset?, threshold: Int, case: Boolean = false): List<Pair<Int, Int>> {
         if (h == null) return emptyList()
         if (h.address != address) { address = h.address; alerted.clear() }
         val b = h.brand
         val parts = buildList {
             if (b?.left != null || b?.right != null) {
-                b.left?.let { add(Triple("left", "Left earbud", it to b.leftCharging)) }
-                b.right?.let { add(Triple("right", "Right earbud", it to b.rightCharging)) }
-                if (case) b.case?.let { add(Triple("case", "Case", it to b.caseCharging)) }
-            } else (b?.single ?: h.battery)?.let { add(Triple("main", "Headset", it to (b?.leftCharging == true))) }
+                b.left?.let { add(Triple("left", R.string.left_earbud, it to b.leftCharging)) }
+                b.right?.let { add(Triple("right", R.string.right_earbud, it to b.rightCharging)) }
+                if (case) b.case?.let { add(Triple("case", R.string.case_label, it to b.caseCharging)) }
+            } else (b?.single ?: h.battery)?.let { add(Triple("main", R.string.headset, it to (b?.leftCharging == true))) }
         }
-        val out = ArrayList<Pair<String, Int>>()
+        val out = ArrayList<Pair<Int, Int>>()
         for ((key, label, v) in parts) {
             val (level, charging) = v
             if (level !in 0..100) continue
@@ -62,13 +63,13 @@ object BatteryAlerts {
         )
     }
 
-    fun show(context: Context, headsetName: String, parts: List<Pair<String, Int>>) {
+    fun show(context: Context, headsetName: String, parts: List<Pair<Int, Int>>) {
         if (parts.isEmpty()) return
         val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val text = parts.joinToString(" · ") { (label, level) -> "$label $level%" }
+        val text = parts.joinToString(" · ") { (label, level) -> S(label) + " $level%" }
         val n = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle("$headsetName battery low")
+            .setContentTitle(S(R.string.battery_low, headsetName))
             .setContentText(text)
             .setContentIntent(open)
             .setAutoCancel(true)

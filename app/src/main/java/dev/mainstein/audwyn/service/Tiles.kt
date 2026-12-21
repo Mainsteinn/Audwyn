@@ -24,7 +24,7 @@ class EqTileService : TileService() {
         val tile = qsTile ?: return
         val p = Core.get(this).profile()
         tile.label = getString(R.string.tile_eq)
-        if (android.os.Build.VERSION.SDK_INT >= 29) tile.subtitle = p?.second?.name ?: getString(R.string.no_headset)
+        if (android.os.Build.VERSION.SDK_INT >= 29) tile.subtitle = p?.second?.name?.let { dev.mainstein.audwyn.ui.Labels.of(it) } ?: getString(R.string.no_headset)
         tile.state = when { p == null -> Tile.STATE_UNAVAILABLE; p.second.eqEnabled -> Tile.STATE_ACTIVE; else -> Tile.STATE_INACTIVE }
         tile.updateTile()
     }

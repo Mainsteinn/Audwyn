@@ -33,13 +33,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.mainstein.audwyn.BuildConfig
+import dev.mainstein.audwyn.R
+import dev.mainstein.audwyn.S
 import dev.mainstein.audwyn.Core
 import dev.mainstein.audwyn.data.WhatsNew
 
-const val DISCLAIMER = "Audwyn is an independent, open-source project. It is not made, endorsed or supported by any headphone maker, and brand names only say which headsets it works with.\n\n" +
-    "Headset controls use protocols that makers don't publish. They are written from public documentation and tested where possible, but a command may not work, or may behave differently, on your model or firmware.\n\n" +
-    "The EQ can make sound louder. Start at a low volume, especially after changing a preset. The hearing test is not a medical test and does not replace a hearing professional.\n\n" +
-    "Audwyn is free software under the GPL-3.0 and comes with no warranty."
 
 /** Shows the disclaimer on first launch, then the feature tour or the list of changes after an update. */
 @Composable
@@ -50,11 +48,11 @@ fun StartNotices(core: Core) {
         WhatsNew.Notice.DISCLAIMER -> DisclaimerDialog(dismissable = false) { core.store.update { WhatsNew.accept(it, current) } }
         WhatsNew.Notice.FEATURES -> {
             val releases = WhatsNew.since(state.seenVersion, current)
-            FeatureDialog(releases.flatMap { it.features }, title = "New in ${releases.first().name}") {
+            FeatureDialog(releases.flatMap { it.features }, title = S(R.string.new_in, releases.first().name)) {
                 core.store.update { it.copy(seenVersion = current) }
             }
         }
-        WhatsNew.Notice.LOG -> ChangesDialog(WhatsNew.since(state.seenVersion, current), "Updated to ${BuildConfig.VERSION_NAME}") {
+        WhatsNew.Notice.LOG -> ChangesDialog(WhatsNew.since(state.seenVersion, current), S(R.string.updated_to, BuildConfig.VERSION_NAME)) {
             core.store.update { it.copy(seenVersion = current) }
         }
         null -> Unit
@@ -73,18 +71,18 @@ private fun NoticeFrame(dismissable: Boolean, onDismiss: () -> Unit, content: @C
 fun DisclaimerDialog(dismissable: Boolean = true, onAccept: () -> Unit) {
     val p = LocalPalette.current
     NoticeFrame(dismissable, onAccept) {
-        Text("Before you start", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = p.text)
+        Text(S(R.string.before_you_start), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = p.text)
         Spacer(Modifier.height(12.dp))
         Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
-            Text(DISCLAIMER, fontSize = 14.sp, color = p.muted, lineHeight = 20.sp)
+            Text(S(R.string.disclaimer_text), fontSize = 14.sp, color = p.muted, lineHeight = 20.sp)
         }
         Spacer(Modifier.height(18.dp))
-        PrimaryButton(if (dismissable) "Close" else "I understand", Modifier.fillMaxWidth(), onClick = onAccept)
+        PrimaryButton(if (dismissable) S(R.string.close) else S(R.string.i_understand), Modifier.fillMaxWidth(), onClick = onAccept)
     }
 }
 
 @Composable
-fun ChangesDialog(releases: List<WhatsNew.Release>, title: String = "What's new", onClose: () -> Unit) {
+fun ChangesDialog(releases: List<WhatsNew.Release>, title: String = S(R.string.what_s_new), onClose: () -> Unit) {
     val p = LocalPalette.current
     NoticeFrame(true, onClose) {
         Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = p.text)
@@ -98,20 +96,20 @@ fun ChangesDialog(releases: List<WhatsNew.Release>, title: String = "What's new"
                         Row(Modifier.padding(vertical = 2.dp)) {
                             Box(Modifier.padding(top = 7.dp).size(5.dp).clip(CircleShape).background(p.accent))
                             Spacer(Modifier.width(9.dp))
-                            Text(c, fontSize = 14.sp, color = p.text, lineHeight = 19.sp)
+                            Text(S(c), fontSize = 14.sp, color = p.text, lineHeight = 19.sp)
                         }
                     }
                 }
             }
         }
         Spacer(Modifier.height(18.dp))
-        PrimaryButton("Got it", Modifier.fillMaxWidth(), onClick = onClose)
+        PrimaryButton(S(R.string.got_it), Modifier.fillMaxWidth(), onClick = onClose)
     }
 }
 
 /** One feature per page, with Next and a page indicator. */
 @Composable
-fun FeatureDialog(features: List<WhatsNew.Feature>, title: String = "Audwyn at a glance", onClose: () -> Unit) {
+fun FeatureDialog(features: List<WhatsNew.Feature>, title: String = S(R.string.audwyn_at_a_glance), onClose: () -> Unit) {
     if (features.isEmpty()) { onClose(); return }
     val p = LocalPalette.current
     var page by remember { mutableIntStateOf(0) }
@@ -123,9 +121,9 @@ fun FeatureDialog(features: List<WhatsNew.Feature>, title: String = "Audwyn at a
             Icon(f.icon, p.primary, 28.dp)
         }
         Spacer(Modifier.height(14.dp))
-        Text(f.title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = p.text)
+        Text(S(f.title), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = p.text)
         Spacer(Modifier.height(8.dp))
-        Text(f.text, fontSize = 14.sp, color = p.muted, lineHeight = 20.sp, modifier = Modifier.heightIn(min = 80.dp))
+        Text(S(f.text), fontSize = 14.sp, color = p.muted, lineHeight = 20.sp, modifier = Modifier.heightIn(min = 80.dp))
         Spacer(Modifier.height(16.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -133,8 +131,8 @@ fun FeatureDialog(features: List<WhatsNew.Feature>, title: String = "Audwyn at a
                     Box(Modifier.size(if (i == page) 18.dp else 6.dp, 6.dp).clip(CircleShape).background(if (i == page) p.primary else p.track))
                 }
             }
-            if (page > 0) { SecondaryButton("Back") { page-- }; Spacer(Modifier.width(8.dp)) }
-            PrimaryButton(if (page < features.lastIndex) "Next" else "Done") { if (page < features.lastIndex) page++ else onClose() }
+            if (page > 0) { SecondaryButton(S(R.string.back)) { page-- }; Spacer(Modifier.width(8.dp)) }
+            PrimaryButton(if (page < features.lastIndex) S(R.string.next) else S(R.string.done)) { if (page < features.lastIndex) page++ else onClose() }
         }
     }
 }

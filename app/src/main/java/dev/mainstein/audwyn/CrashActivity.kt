@@ -24,7 +24,8 @@ import dev.mainstein.audwyn.ui.MainActivity
 class CrashActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val report = CrashLog.read(this) ?: "No crash report was saved."
+        dev.mainstein.audwyn.Strings.attach(this)
+        val report = CrashLog.read(this) ?: S(R.string.no_crash_report)
         val pad = (16 * resources.displayMetrics.density).toInt()
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -33,13 +34,13 @@ class CrashActivity : Activity() {
             fitsSystemWindows = true
         }
         root.addView(TextView(this).apply {
-            text = "Audwyn closed unexpectedly"
+            text = S(R.string.audwyn_closed_unexpectedly)
             textSize = 20f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(0xFF1F3A5F.toInt())
         })
         root.addView(TextView(this).apply {
-            text = "Copy this report and send it to the developer so the problem can be fixed."
+            text = S(R.string.copy_this_report_and_send_it)
             textSize = 14f
             setTextColor(0xFF6B7686.toInt())
             setPadding(0, pad / 2, 0, pad)
@@ -57,14 +58,14 @@ class CrashActivity : Activity() {
         }, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END; setPadding(0, pad, 0, 0) }
         buttons.addView(Button(this).apply {
-            text = "Copy report"
+            text = S(R.string.copy_report)
             setOnClickListener {
-                getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Audwyn crash report", report))
-                Toast.makeText(this@CrashActivity, "Copied", Toast.LENGTH_SHORT).show()
+                getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(S(R.string.audwyn_crash_report), report))
+                Toast.makeText(this@CrashActivity, S(R.string.copied), Toast.LENGTH_SHORT).show()
             }
         }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         buttons.addView(Button(this).apply {
-            text = "Restart"
+            text = S(R.string.restart)
             setOnClickListener {
                 CrashLog.clear(this@CrashActivity)
                 startActivity(Intent(this@CrashActivity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))

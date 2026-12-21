@@ -1,5 +1,7 @@
 package dev.mainstein.audwyn.ui
 
+import dev.mainstein.audwyn.S
+import dev.mainstein.audwyn.R
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -129,7 +131,7 @@ fun Segmented(items: List<Segment>, selected: Any?, enabled: Boolean = true, onS
                     verticalArrangement = Arrangement.Center,
                 ) {
                     if (s.icon != null) { Icon(s.icon, fg, 20.dp); Spacer(Modifier.height(4.dp)) }
-                    Text(s.label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1)
+                    Text(s.label, Modifier.padding(horizontal = 4.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
         }
@@ -292,7 +294,7 @@ fun copyText(context: android.content.Context, label: String, text: String) {
     val cm = context.getSystemService(android.content.ClipboardManager::class.java) ?: return
     cm.setPrimaryClip(android.content.ClipData.newPlainText(label, text))
     if (android.os.Build.VERSION.SDK_INT < 33) {
-        android.widget.Toast.makeText(context, "Copied", android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(context, S(R.string.copied), android.widget.Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -326,7 +328,7 @@ fun UndoBar(state: UndoState, modifier: Modifier = Modifier) {
         ) {
             Text(text, Modifier.weight(1f).padding(vertical = 10.dp), color = Color.White, fontSize = 13.sp, maxLines = 2)
             Text(
-                "Undo", Modifier.clip(RoundedCornerShape(10.dp)).clickable { undo(); state.dismiss() }.padding(horizontal = 12.dp, vertical = 10.dp),
+                S(R.string.undo), Modifier.clip(RoundedCornerShape(10.dp)).clickable { undo(); state.dismiss() }.padding(horizontal = 12.dp, vertical = 10.dp),
                 color = Color(0xFF9FC3FF), fontSize = 13.sp, fontWeight = FontWeight.Bold,
             )
         }

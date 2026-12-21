@@ -1,5 +1,7 @@
 package dev.mainstein.audwyn.audio
 
+import dev.mainstein.audwyn.S
+import dev.mainstein.audwyn.R
 import android.annotation.SuppressLint
 import android.content.Context
 import android.media.AudioAttributes
@@ -47,7 +49,7 @@ class MicTest(context: Context) {
         try {
             _step.value = Step.Connecting
             routed = route()
-            if (!routed) { _step.value = Step.Failed("No headset microphone available. Connect the headset and try again."); return@withContext }
+            if (!routed) { _step.value = Step.Failed(S(R.string.no_headset_microphone_available_connect_the)); return@withContext }
             val pcm = record() ?: return@withContext
             last = pcm
             _step.value = Step.Playing
@@ -56,12 +58,12 @@ class MicTest(context: Context) {
             for (v in pcm) peak = maxOf(peak, abs(v.toInt()))
             _step.value = Step.Done(if (peak == 0) -96 else (20 * log10(peak / 32768.0)).toInt())
         } catch (e: SecurityException) {
-            _step.value = Step.Failed("Microphone permission is needed.")
+            _step.value = Step.Failed(S(R.string.microphone_permission_is_needed))
         } catch (e: kotlinx.coroutines.CancellationException) {
             _step.value = Step.Idle
             throw e
         } catch (e: Exception) {
-            if (coroutineContext.isActive) _step.value = Step.Failed("The test stopped: ${e.message ?: "audio error"}")
+            if (coroutineContext.isActive) _step.value = Step.Failed(S(R.string.the_test_stopped, e.message ?: S(R.string.audio_error)))
             else _step.value = Step.Idle
         } finally {
             if (routed) unroute()
@@ -81,7 +83,7 @@ class MicTest(context: Context) {
         // The call route is closed by now: play as media so it reaches the headset, not the earpiece.
         try { _step.value = Step.Playing; play(pcm, AudioAttributes.USAGE_MEDIA); _step.value = before }
         catch (e: kotlinx.coroutines.CancellationException) { _step.value = before; throw e }
-        catch (e: Exception) { _step.value = Step.Failed("Playback failed: ${e.message ?: "audio error"}") }
+        catch (e: Exception) { _step.value = Step.Failed(S(R.string.playback_failed, e.message ?: S(R.string.audio_error))) }
     }
 
     /** Forgets the recording. */
@@ -122,10 +124,10 @@ class MicTest(context: Context) {
     @SuppressLint("MissingPermission")
     private suspend fun record(): ShortArray? {
         val min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
-        if (min <= 0) { _step.value = Step.Failed("This phone can't record at ${RATE / 1000} kHz."); return null }
+        if (min <= 0) { _step.value = Step.Failed(S(R.string.this_phone_can_t_record_at, RATE / 1000)); return null }
         val rec = AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, min * 2)
         try {
-            if (rec.state != AudioRecord.STATE_INITIALIZED) { _step.value = Step.Failed("The microphone is busy."); return null }
+            if (rec.state != AudioRecord.STATE_INITIALIZED) { _step.value = Step.Failed(S(R.string.the_microphone_is_busy)); return null }
             val out = ShortArray(RATE * SECONDS)
             val chunk = ShortArray(RATE / 20)
             rec.startRecording()

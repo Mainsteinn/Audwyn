@@ -88,6 +88,15 @@ class ScreenshotTest {
     @Test fun hearing() = shot(Tab.HEARING, "hearing")
     @Test fun settings() = shot(Tab.SETTINGS, "settings")
 
+    @Config(qualifiers = "+tr")
+    @Test fun deviceTurkish() = shot(Tab.DEVICE, "device-tr")
+
+    @Config(qualifiers = "+de")
+    @Test fun equalizerGerman() = shot(Tab.EQ, "equalizer-de")
+
+    @Config(qualifiers = "+fr")
+    @Test fun settingsFrench() = shot(Tab.SETTINGS, "settings-fr")
+
     @Config(qualifiers = "w960dp-h600dp-land-xhdpi")
     @Test fun deviceTablet() = shot(Tab.DEVICE, "device-tablet")
 

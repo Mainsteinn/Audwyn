@@ -25,7 +25,8 @@ class GattLink(
     private val context: Context,
     private val device: BluetoothDevice,
     private val candidates: List<() -> BrandProtocol>,
-    private val onStatus: (String) -> Unit,
+    /** The link status in English (for the headset report), and whether it is still trying to connect. */
+    private val onStatus: (String, Boolean) -> Unit,
     private val onState: (BrandState) -> Unit,
     private val log: LinkLog,
     private val onGiveUp: () -> Unit = {},
@@ -61,7 +62,7 @@ class GattLink(
     }
 
     override fun start() {
-        onStatus("Trying Bluetooth LE…")
+        onStatus("Trying Bluetooth LE…", true)
         log.event("LE: connecting")
         connect()
         main.postDelayed(ticker, 1_000)
@@ -197,7 +198,7 @@ class GattLink(
 
     private fun use(g: BluetoothGatt, p: BrandProtocol, spec: GattSpec, notify: List<BluetoothGattCharacteristic>, w: BluetoothGattCharacteristic) {
         log.event("LE: using ${p.name}")
-        onStatus("Trying ${p.name}…")
+        onStatus("Trying ${p.name}…", true)
         protocol = p
         writeChar = w
         confirmed = false
@@ -228,7 +229,7 @@ class GattLink(
             if (next == null) return
             if (!confirmed) {
                 confirmed = true; everConfirmed = true; retry = 0
-                onStatus(p.name)
+                onStatus(p.name, false)
             }
             val pick = chosen
             val now = System.currentTimeMillis()
@@ -290,7 +291,7 @@ class GattLink(
         openedAt = 0L
         runCatching { g?.close() }
         if (closed) return
-        if (retry >= RETRY_DELAYS_MS.size) { main.removeCallbacks(ticker); onStatus("Bluetooth LE: connection lost"); return }
+        if (retry >= RETRY_DELAYS_MS.size) { main.removeCallbacks(ticker); onStatus("Bluetooth LE: connection lost", false); return }
         reconnectLater(RETRY_DELAYS_MS[retry++])
     }
 

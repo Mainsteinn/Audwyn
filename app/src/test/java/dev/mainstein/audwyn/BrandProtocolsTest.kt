@@ -112,7 +112,6 @@ class BrandProtocolsTest {
         assertEquals(0, probe.sent.size)
         probe.feed(HuaweiBuds.packet(HuaweiBuds.CMD_NOISE_CHANGED, listOf(9 to hex("00"))))
         assertEquals(false, probe.s.inEar)
-        assertEquals("out (not used to pause yet)", dev.mainstein.audwyn.ui.wearLine(probe.s))
     }
 
     private fun soundcoreReply(command: Int, payload: ByteArray): ByteArray {

@@ -1,11 +1,13 @@
 package dev.mainstein.audwyn.bt
 
+import dev.mainstein.audwyn.R
+
 /** The A2DP codec in use, read from the platform's BluetoothCodecStatus. */
 data class CodecInfo(val type: Int, val sampleRate: Int, val bits: Int, val specific1: Long) {
 
     val name: String get() = when (type) {
         0 -> "SBC"; 1 -> "AAC"; 2 -> "aptX"; 3 -> "aptX HD"; 4 -> "LDAC"; 5 -> "LC3"; 6 -> "Opus"
-        else -> "Codec $type"
+        else -> dev.mainstein.audwyn.S(R.string.codec_unknown, type)
     }
 
     val sampleRateHz: Int get() = when (sampleRate) {
@@ -33,18 +35,19 @@ data class CodecInfo(val type: Int, val sampleRate: Int, val bits: Int, val spec
         append(name)
         val k = kbps
         // SBC and AAC change their rate with the signal and the link: the number is their ceiling.
-        if (k != null) append(" · ").append(if (type == 0 || type == 1) "≤" else "").append(k).append(" kbps") else if (type == 4) append(" · adaptive")
+        if (k != null) append(" · ").append(if (type == 0 || type == 1) "≤" else "").append(k).append(" kbps") else if (type == 4) append(" · ").append(dev.mainstein.audwyn.S(R.string.codec_adaptive))
     }
 
     /** A plain explanation of the codec, for the info dialog. */
-    val about: String get() = when (type) {
-        0 -> "SBC is the basic Bluetooth codec every headset supports. Its bit rate moves with the signal and the radio link; 328 kbps is the usual ceiling."
-        1 -> "AAC is common on many headsets. Its bit rate is variable, up to about 256 kbps; how good it sounds depends a lot on the phone's encoder."
-        2, 3 -> "aptX runs at a fixed rate. aptX HD carries 24-bit audio at a higher rate."
-        4 -> "LDAC picks 330, 660 or 990 kbps, or switches between them by itself in adaptive mode. Higher rates need a strong, interference-free link."
-        5 -> "LC3 is the LE Audio codec. It adjusts its bit rate to the link and keeps delay low."
-        6 -> "Opus adjusts its bit rate to the link and the signal; it is used by some newer Android phones and headsets."
-        else -> "The codec is chosen by the phone and the headset together. You can change it in Android's developer options."
+    @get:androidx.annotation.StringRes
+    val about: Int get() = when (type) {
+        0 -> R.string.codec_about_sbc
+        1 -> R.string.codec_about_aac
+        2, 3 -> R.string.codec_about_aptx
+        4 -> R.string.codec_about_ldac
+        5 -> R.string.codec_about_lc3
+        6 -> R.string.codec_about_opus
+        else -> R.string.codec_about_other
     }
 
     val detail: String get() = buildString {

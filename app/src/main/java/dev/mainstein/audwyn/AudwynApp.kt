@@ -9,6 +9,7 @@ import kotlinx.coroutines.launch
 class AudwynApp : Application() {
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
+        Strings.init(this)
         // Before the library start-up providers run, so a failure there is reported too.
         if (!CrashLog.isCrashProcess()) CrashLog.install(this)
     }

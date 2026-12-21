@@ -43,7 +43,7 @@ class Release111Test {
     @Test fun caseAlertOnlyWhenAsked() {
         val h = Headset("AA:BB:CC:DD:EE:FF", "Buds", brand = BrandState(left = 80, right = 80, case = 12))
         assertTrue(LowBatteryWatch().check(h, 20).isEmpty())
-        assertEquals(listOf("Case" to 12), LowBatteryWatch().check(h, 20, case = true))
+        assertEquals(listOf(R.string.case_label to 12), LowBatteryWatch().check(h, 20, case = true))
     }
 
     @Test fun profileTextImportsBack() {

@@ -22,8 +22,8 @@ android {
         minSdk = 28
         targetSdk = 36
         // versionCode = major * 10000 + minor * 100 + patch; CI checks that the two agree.
-        versionCode = 11500
-        versionName = "1.15.0"
+        versionCode = 11600
+        versionName = "1.16.0"
     }
 
     signingConfigs {
@@ -51,7 +51,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true; buildConfig = true }
-    androidResources { noCompress += "bin" }
+    androidResources {
+        noCompress += "bin"
+        generateLocaleConfig = true
+        // Only the languages the app is translated into, so library dialogs never switch language on their own.
+        localeFilters += listOf("en", "de", "tr", "fr")
+    }
     testOptions {
         unitTests.isIncludeAndroidResources = true
         // -PfuzzSeconds=N runs the Jazzer fuzz test for N seconds; without it the test is skipped.

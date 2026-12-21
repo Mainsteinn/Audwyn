@@ -52,14 +52,14 @@ class BatteryTest {
     @Test fun lowBatteryWarnsOncePerStage() {
         val w = LowBatteryWatch()
         assertTrue(w.check(buds(50, 50), 20).isEmpty())
-        assertEquals(listOf("Right earbud" to 19), w.check(buds(50, 19), 20))
+        assertEquals(listOf(R.string.right_earbud to 19), w.check(buds(50, 19), 20))
         assertTrue(w.check(buds(50, 18), 20).isEmpty())
-        assertEquals(listOf("Right earbud" to 10), w.check(buds(45, 10), 20))
+        assertEquals(listOf(R.string.right_earbud to 10), w.check(buds(45, 10), 20))
         assertTrue(w.check(buds(45, 9), 20).isEmpty())
         // Charging resets it; the next discharge warns again.
         assertTrue(w.check(buds(45, 9, charging = true), 20).isEmpty())
-        assertEquals(listOf("Left earbud" to 15, "Right earbud" to 15), w.check(buds(15, 15), 20))
+        assertEquals(listOf(R.string.left_earbud to 15, R.string.right_earbud to 15), w.check(buds(15, 15), 20))
         // Another headset starts fresh.
-        assertEquals(listOf("Headset" to 12), w.check(Headset("11:22:33:44:55:66", "Cans", battery = 12), 20))
+        assertEquals(listOf(R.string.headset to 12), w.check(Headset("11:22:33:44:55:66", "Cans", battery = 12), 20))
     }
 }

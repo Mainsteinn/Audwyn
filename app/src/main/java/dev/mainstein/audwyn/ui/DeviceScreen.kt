@@ -1,6 +1,7 @@
 package dev.mainstein.audwyn.ui
 
 
+import dev.mainstein.audwyn.S
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.width
@@ -93,10 +94,10 @@ fun Header(over: String, title: String, trailing: @Composable () -> Unit = {}) {
 }
 
 fun presetLabel(ref: PresetRef, p: DeviceProfile): String = when (ref.kind) {
-    PresetKind.FLAT -> "Flat"
-    PresetKind.AUTOEQ -> if (ref.name == p.model) "Recommended" else ref.name
-    PresetKind.BUILTIN -> ref.name
-    PresetKind.CUSTOM -> "Custom"
+    PresetKind.FLAT -> S(R.string.flat)
+    PresetKind.AUTOEQ -> if (ref.name == p.model) S(R.string.recommended) else ref.name
+    PresetKind.BUILTIN -> Labels.of(ref.name)
+    PresetKind.CUSTOM -> S(R.string.custom)
     PresetKind.SAVED -> ref.name
 }
 
@@ -114,26 +115,26 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit) 
     Screen {
         crash?.let { report ->
             Card {
-                Title("Audwyn closed unexpectedly")
+                Title(S(R.string.audwyn_closed_unexpectedly))
                 Spacer(Modifier.height(4.dp))
-                Sub("A crash report was saved on this device. Copy it and send it to the developer to get it fixed.", maxLines = 3)
+                Sub(S(R.string.a_crash_report_was_saved_on), maxLines = 3)
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    PrimaryButton("Copy report") {
-                        copyText(context, "Audwyn crash report", report)
+                    PrimaryButton(S(R.string.copy_report)) {
+                        copyText(context, S(R.string.audwyn_crash_report), report)
                     }
-                    SecondaryButton("Dismiss") { CrashLog.clear(context); crash = null }
+                    SecondaryButton(S(R.string.dismiss)) { CrashLog.clear(context); crash = null }
                 }
             }
         }
         if (!permitted) {
-            Header("Welcome", "Audwyn")
+            Header(S(R.string.welcome), "Audwyn")
             Card {
-                Title("Allow Bluetooth access")
+                Title(S(R.string.allow_bluetooth_access))
                 Spacer(Modifier.height(4.dp))
-                Sub("Needed to see your headset, its battery and codec, and to switch noise control.", maxLines = 3)
+                Sub(S(R.string.needed_to_see_your_headset_its), maxLines = 3)
                 Spacer(Modifier.height(12.dp))
-                PrimaryButton("Allow", onClick = askPermissions)
+                PrimaryButton(S(R.string.allow), onClick = askPermissions)
             }
             return@Screen
         }
@@ -142,32 +143,32 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit) 
             val w = wired?.takeIf { it.wired }
             if (w != null) {
                 // Wired headphones have no battery or controls, but get their own EQ like any headset.
-                Header("Wired", w.name)
+                Header(S(R.string.wired), Labels.of(w.name))
                 EqCard(core, w.key, state.devices[w.key] ?: DeviceProfile(name = w.name), onOpen)
                 return@Screen
             }
-            Header("Not connected", "No headset")
+            Header(S(R.string.not_connected), S(R.string.no_headset_2))
             if (state.devices.isNotEmpty()) Card(onClick = { onOpen(Tab.EQ) }) {
-                Title("Saved headsets")
-                Sub(state.devices.values.joinToString(" · ") { it.name.ifEmpty { "Headset" } }, maxLines = 2)
-                Sub("Tap to look at or change their EQ while they're away.", maxLines = 2)
+                Title(S(R.string.saved_headsets))
+                Sub(state.devices.values.joinToString(" · ") { Labels.of(it.name).ifEmpty { S(R.string.headset) } }, maxLines = 2)
+                Sub(S(R.string.tap_to_look_at_or_change), maxLines = 2)
             }
             Card {
-                Title("Connect your headphones")
+                Title(S(R.string.connect_your_headphones))
                 Spacer(Modifier.height(4.dp))
-                Sub("Pair or connect them in Bluetooth settings. Audwyn finds the model and loads its EQ automatically.", maxLines = 3)
+                Sub(S(R.string.pair_or_connect_them_in_bluetooth), maxLines = 3)
                 Spacer(Modifier.height(12.dp))
-                PrimaryButton("Bluetooth settings") { runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) } }
+                PrimaryButton(S(R.string.bluetooth_settings)) { runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) } }
             }
             return@Screen
         }
         val profile = state.devices[h.address] ?: DeviceProfile(name = h.name)
         if (!state.onboarded) WelcomeCard(core)
         var codecInfo by remember { mutableStateOf(false) }
-        Header("Connected", h.name) {
+        Header(S(R.string.connected), h.name) {
             h.codec?.let { c ->
                 Column(
-                    Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = "About this codec") { codecInfo = true },
+                    Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = S(R.string.about_this_codec)) { codecInfo = true },
                     horizontalAlignment = Alignment.End,
                 ) { Tag(c.label); if (c.detail.isNotEmpty()) Sub(c.detail) }
             }
@@ -175,9 +176,9 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit) 
         if (codecInfo) h.codec?.let { c ->
             androidx.compose.material3.AlertDialog(
                 onDismissRequest = { codecInfo = false },
-                confirmButton = { androidx.compose.material3.TextButton({ codecInfo = false }) { Text("OK") } },
+                confirmButton = { androidx.compose.material3.TextButton({ codecInfo = false }) { Text(S(R.string.ok)) } },
                 title = { Text(c.name) },
-                text = { Text(c.about + if (c.detail.isNotEmpty()) "\n\nNow: ${c.detail}." else "") },
+                text = { Text(S(c.about) + if (c.detail.isNotEmpty()) "\n\n" + S(R.string.n_nnow, c.detail) else "") },
             )
         }
         val others by core.monitor.connected.collectAsState()
@@ -193,13 +194,13 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit) 
         EqCard(core, h.address, profile, onOpen)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Card(Modifier.weight(1f), padding = 14.dp, onClick = { onOpen(Tab.EQ) }) {
-                Sub("Model")
-                Text(profile.model ?: "Not matched", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Sub(S(R.string.model_2))
+                Text(profile.model ?: S(R.string.not_matched), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Card(Modifier.weight(1f), padding = 14.dp, onClick = { onOpen(Tab.HEARING) }) {
-                Sub("Hearing test")
+                Sub(S(R.string.hearing_test))
                 Text(
-                    when { !(profile.hearing ?: state.hearing).isValid -> "Not taken"; profile.hearingCorrection -> "Applied"; else -> "Off" },
+                    when { !(profile.hearing ?: state.hearing).isValid -> S(R.string.not_taken); profile.hearingCorrection -> S(R.string.applied); else -> S(R.string.off) },
                     fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = p.text,
                 )
             }
@@ -217,15 +218,13 @@ private fun BatteryCard(core: Core, h: Headset) {
     val low = settings.lowBatteryLevel
     Card {
         if (b?.left != null || b?.right != null || b?.case != null) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                // An unconfirmed wear sensor is shown only in Headset details, never as "in ear" here.
-                Earbuds(b.leftInEar.takeIf { b.wearTrusted }, b.rightInEar.takeIf { b.wearTrusted })
-                Spacer(Modifier.width(16.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    BatteryBar("Left", b.left, b.leftCharging, low) { Text("L", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = p.text) }
-                    BatteryBar("Right", b.right, b.rightCharging, low) { Text("R", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = p.text) }
-                    if (b.case != null || b.caseCharging) BatteryBar("Case", b.case, b.caseCharging, low) { Icon(R.drawable.ic_case, p.text, 16.dp) }
-                }
+            // An unconfirmed wear sensor is shown only in Headset details, never as "in ear" here.
+            val leftIn = b.leftInEar.takeIf { b.wearTrusted }
+            val rightIn = b.rightInEar.takeIf { b.wearTrusted }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Top) {
+                BatteryRing(S(R.string.left), b.left, b.leftCharging, low, leftIn, Modifier.weight(1f)) { c -> BudIcon(c, mirror = false) }
+                BatteryRing(S(R.string.right), b.right, b.rightCharging, low, rightIn, Modifier.weight(1f)) { c -> BudIcon(c, mirror = true) }
+                if (b.case != null || b.caseCharging) BatteryRing(S(R.string.case_label), b.case, b.caseCharging, low, null, Modifier.weight(1f)) { c -> Icon(R.drawable.ic_case, c, 20.dp) }
             }
         } else {
             val level = b?.single ?: h.battery
@@ -233,7 +232,7 @@ private fun BatteryCard(core: Core, h: Headset) {
                 Ring(level, levelColor(level, low, p.primary)) { Icon(R.drawable.ic_device, p.text, 22.dp) }
                 Column(Modifier.padding(start = 16.dp)) {
                     Text(level?.let { "$it%" } ?: "–", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = p.text)
-                    Sub(if (level == null) "This headset doesn't report its battery" else "Battery")
+                    Sub(if (level == null) S(R.string.this_headset_doesn_t_report_its) else S(R.string.battery))
                 }
             }
         }
@@ -245,9 +244,9 @@ private fun BatteryCard(core: Core, h: Headset) {
         if (recent.size >= 2) {
             Spacer(Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Last 24 hours", fontSize = 12.sp, color = p.muted, modifier = Modifier.weight(1f))
+                Text(S(R.string.last_hours), fontSize = 12.sp, color = p.muted, modifier = Modifier.weight(1f))
                 dev.mainstein.audwyn.data.BatteryMath.minutesLeft(samples, now)?.let { m ->
-                    Text("About ${formatDuration(m)} left", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.text)
+                    Text(S(R.string.about_left, formatDuration(m)), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.text)
                 }
             }
             Spacer(Modifier.height(6.dp))
@@ -257,9 +256,9 @@ private fun BatteryCard(core: Core, h: Headset) {
 }
 
 internal fun formatDuration(minutes: Int): String = when {
-    minutes < 60 -> "$minutes min"
-    minutes < 600 -> "${minutes / 60} h ${minutes % 60} min"
-    else -> "${minutes / 60} h"
+    minutes < 60 -> S(R.string.minutes_short, minutes)
+    minutes < 600 -> S(R.string.hours_minutes_short, minutes / 60, minutes % 60)
+    else -> S(R.string.hours_short, minutes / 60)
 }
 
 /** Battery level over the last day, as steps (the level holds until the next reading). Gaps over an hour stay empty. */
@@ -292,22 +291,22 @@ private fun BatteryGraph(samples: List<dev.mainstein.audwyn.data.BatterySample>,
 private fun NoiseCard(core: Core, h: Headset) {
     val modes = h.brand?.noiseModes.orEmpty()
     Card {
-        Title("Noise control")
+        Title(S(R.string.tile_noise))
         Spacer(Modifier.height(12.dp))
         val b = h.brand
         if (modes.isEmpty()) {
             Sub(
                 when {
-                    b != null -> "The headset hasn't reported noise control. If it has ANC, use its buttons or the maker's app."
-                    h.link?.startsWith("Trying") == true -> "Connecting to the headset's controls…"
-                    else -> "Not available for this model yet. Equalizer, battery and codec still work. Settings › Headset details shows what it offers."
+                    b != null -> S(R.string.the_headset_hasn_t_reported_noise)
+                    h.linking -> S(R.string.connecting_controls)
+                    else -> S(R.string.not_available_for_this_model_yet)
                 },
                 maxLines = 3,
             )
         } else {
             val all = listOf(
-                Segment("Off", R.drawable.ic_noise_off, NoiseMode.OFF),
-                Segment("Transparency", R.drawable.ic_transparency, NoiseMode.TRANSPARENCY),
+                Segment(S(R.string.off), R.drawable.ic_noise_off, NoiseMode.OFF),
+                Segment(S(R.string.transparency), R.drawable.ic_transparency, NoiseMode.TRANSPARENCY),
                 Segment("ANC", R.drawable.ic_anc, NoiseMode.ANC),
             ).filter { it.key in modes }
             val settable = b?.noiseSettable != false
@@ -318,7 +317,7 @@ private fun NoiseCard(core: Core, h: Headset) {
             }
             if (!settable) {
                 Spacer(Modifier.height(8.dp))
-                Sub("Shown from the headset. Switch it with a touch on the earbuds.", maxLines = 2)
+                Sub(S(R.string.shown_from_the_headset_switch_it), maxLines = 2)
             }
         }
     }
@@ -348,12 +347,12 @@ private fun SpatialCard(address: String) {
     val tracker = remember(tick, address) { runCatching { sp.isHeadTrackerAvailable }.getOrDefault(false) }
     Card(padding = 0.dp) {
         ListRow(
-            "Spatial audio",
+            S(R.string.spatial_audio),
             when {
-                !available -> "Not offered for this headset by your phone"
-                enabled && tracker -> "On, with head tracking available. Change it in the headset's Bluetooth settings."
-                enabled -> "On. Change it in the headset's Bluetooth settings."
-                else -> "Off. Turn it on in the headset's Bluetooth settings."
+                !available -> S(R.string.not_offered_for_this_headset_by)
+                enabled && tracker -> S(R.string.on_with_head_tracking_available_change)
+                enabled -> S(R.string.on_change_it_in_the_headset)
+                else -> S(R.string.off_turn_it_on_in_the)
             },
             onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
         ) { Icon(R.drawable.ic_chevron, LocalPalette.current.muted, 18.dp) }
@@ -364,18 +363,18 @@ private fun SpatialCard(address: String) {
 private fun ControlsCard(core: Core, extras: List<dev.mainstein.audwyn.bt.Extra>) {
     val p = LocalPalette.current
     Card(padding = 0.dp) {
-        Title("Headset controls", Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp))
+        Title(S(R.string.headset_controls), Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp))
         extras.forEachIndexed { i, x ->
             if (i > 0) androidx.compose.material3.HorizontalDivider(color = p.line)
             when (x.kind) {
-                dev.mainstein.audwyn.bt.Extra.Kind.TOGGLE -> ListRow(x.label) {
+                dev.mainstein.audwyn.bt.Extra.Kind.TOGGLE -> ListRow(Labels.of(x.label)) {
                     Toggle(x.value == 1, { on -> core.monitor.setExtra(x.id, if (on) 1 else 0) })
                 }
                 dev.mainstein.audwyn.bt.Extra.Kind.CHOICE -> Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                    Text(x.label, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = p.text)
+                    Text(Labels.of(x.label), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = p.text)
                     Spacer(Modifier.height(8.dp))
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        x.options.forEachIndexed { k, o -> Chip(o, x.value == k) { core.monitor.setExtra(x.id, k) } }
+                        x.options.forEachIndexed { k, o -> Chip(Labels.of(o), x.value == k) { core.monitor.setExtra(x.id, k) } }
                     }
                 }
             }
@@ -393,14 +392,14 @@ private fun EqCard(core: Core, address: String, profile: DeviceProfile, onOpen: 
     Card(onClick = { onOpen(Tab.EQ) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Title("Equalizer")
-                Sub(if (profile.eqEnabled) presetLabel(profile.preset, profile) + (profile.model?.let { " · $it" } ?: "") else "Off")
+                Title(S(R.string.tile_eq))
+                Sub(if (profile.eqEnabled) presetLabel(profile.preset, profile) + (profile.model?.let { " · $it" } ?: "") else S(R.string.off))
             }
             Toggle(profile.eqEnabled, { on -> core.store.updateDevice(address) { it.copy(eqEnabled = on) } })
         }
         CurveGraph(if (profile.eqEnabled) curve else dev.mainstein.audwyn.audio.EqCurve.FLAT, Modifier.fillMaxWidth().height(84.dp).padding(vertical = 8.dp))
         PresetChips(profile, compact = true, saved = saved) { ref -> core.store.updateDevice(address) { it.copy(preset = ref, eqEnabled = true) } }
-        if (saved.isEmpty()) Sub("Save your own presets in Equalizer › Tools to switch here with one tap.", Modifier.padding(top = 6.dp), maxLines = 2)
+        if (saved.isEmpty()) Sub(S(R.string.save_your_own_presets_in_equalizer), Modifier.padding(top = 6.dp), maxLines = 2)
     }
 }
 
@@ -449,20 +448,20 @@ private fun WelcomeCard(core: Core) {
     val pm = context.getSystemService(android.os.PowerManager::class.java)
     val free = pm?.isIgnoringBatteryOptimizations(context.packageName) == true
     Card {
-        Title("Before you start")
+        Title(S(R.string.before_you_start))
         Sub(
-            "Audwyn keeps a small notification so the EQ and battery readings keep working while you use other apps." +
-                if (free) "" else " Some phones stop background apps to save power: if the EQ or battery stops updating, set Audwyn's battery use to Unrestricted.",
+            S(R.string.audwyn_keeps_a_small_notification_so) +
+                if (free) "" else " " + S(R.string.some_phones_stop_background_apps_to),
             maxLines = 6,
         )
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!free) SecondaryButton("App battery settings") {
+            if (!free) SecondaryButton(S(R.string.app_battery_settings)) {
                 runCatching {
                     context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", context.packageName, null)))
                 }
             }
-            PrimaryButton("Got it") { core.store.update { it.copy(onboarded = true) } }
+            PrimaryButton(S(R.string.got_it)) { core.store.update { it.copy(onboarded = true) } }
         }
     }
 }
@@ -479,64 +478,74 @@ fun levelColor(value: Int?, low: Int, normal: androidx.compose.ui.graphics.Color
     }
 }
 
+/** A small earbud with a hard, rounded shell and a short, solid stem (no ear tip). [mirror] draws the right one. */
+@Composable
+private fun BudIcon(color: androidx.compose.ui.graphics.Color, mirror: Boolean) {
+    val hole = LocalPalette.current.surface
+    androidx.compose.foundation.Canvas(Modifier.size(width = 21.dp, height = 21.dp).graphicsLayer { if (mirror) scaleX = -1f }) {
+        val u = size.height / 21f
+        fun x(v: Float) = (v + 1.5f) * u
+        fun y(v: Float) = v * u
+        // One outline: the shell, then the stem flowing out of its lower side.
+        val bud = androidx.compose.ui.graphics.Path().apply {
+            moveTo(x(15f), y(4f))
+            cubicTo(x(14f), y(1f), x(9f), y(0f), x(6f), y(1.5f))
+            cubicTo(x(2.5f), y(3f), x(2f), y(8f), x(4.5f), y(10.5f))
+            cubicTo(x(6.5f), y(12.5f), x(9.5f), y(12.6f), x(11.2f), y(12f))
+            lineTo(x(11.35f), y(18.5f))
+            cubicTo(x(11.45f), y(20.3f), x(15.15f), y(20.3f), x(15.25f), y(18.5f))
+            lineTo(x(15.6f), y(9f))
+            cubicTo(x(15.8f), y(7f), x(15.6f), y(5.5f), x(15f), y(4f))
+            close()
+        }
+        drawPath(bud, color)
+        // Speaker opening on the side that faces the ear.
+        rotate(-30f, androidx.compose.ui.geometry.Offset(x(5.6f), y(5.6f))) {
+            drawOval(hole, androidx.compose.ui.geometry.Offset(x(3.6f), y(4.1f)), androidx.compose.ui.geometry.Size(4f * u, 3f * u))
+        }
+    }
+}
+
 /**
- * The two earbuds, drawn flat: a round body with the ear tip pointing inward, the right one mirrored. An earbud
- * the headset reports as out of the ear is drawn light; when nothing is reported, both are drawn as worn.
+ * One battery as a ring with the percentage inside, its name below and, when the headset reports it reliably,
+ * whether that earbud is in the ear. Red or amber when low, with a bolt while charging.
  */
 @Composable
-private fun Earbuds(leftIn: Boolean?, rightIn: Boolean?) {
-    val p = LocalPalette.current
-    val known = leftIn != null || rightIn != null
-    val leftOn = !known || leftIn == true
-    val rightOn = !known || rightIn == true
-    val lc by animateColorAsState(if (leftOn) p.primary else p.track, label = "l")
-    val rc by animateColorAsState(if (rightOn) p.primary else p.track, label = "r")
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Bud(lc, mirror = false)
-            Bud(rc, mirror = true)
-        }
-        if (known) {
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(if (leftIn == true) "in ear" else "out", Modifier.width(58.dp), fontSize = 11.sp, color = if (leftIn == true) p.text else p.muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                Text(if (rightIn == true) "in ear" else "out", Modifier.width(58.dp), fontSize = 11.sp, color = if (rightIn == true) p.text else p.muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            }
-        }
-    }
-}
-
-@Composable
-private fun Bud(color: androidx.compose.ui.graphics.Color, mirror: Boolean) {
-    // Ear tip: the body colour mixed toward white, so it reads as a softer silicone part.
-    val tip = androidx.compose.ui.graphics.lerp(color, androidx.compose.ui.graphics.Color.White, 0.35f)
-    androidx.compose.foundation.Canvas(Modifier.size(58.dp).graphicsLayer { if (mirror) scaleX = -1f }) {
-        val u = size.width / 70f
-        rotate(-38f, androidx.compose.ui.geometry.Offset(30 * u, 38 * u)) {
-            drawRoundRect(tip, androidx.compose.ui.geometry.Offset(30 * u, 27 * u), androidx.compose.ui.geometry.Size(36 * u, 22 * u), androidx.compose.ui.geometry.CornerRadius(11 * u))
-        }
-        drawCircle(color, 23 * u, androidx.compose.ui.geometry.Offset(30 * u, 38 * u))
-    }
-}
-
-/** One battery as a label, a bar and the percentage, red or amber when low and with a bolt while charging. */
-@Composable
-private fun BatteryBar(name: String, value: Int?, charging: Boolean, low: Int, label: @Composable () -> Unit) {
+private fun BatteryRing(name: String, value: Int?, charging: Boolean, low: Int, inEar: Boolean?, modifier: Modifier = Modifier, icon: @Composable (androidx.compose.ui.graphics.Color) -> Unit) {
     val p = LocalPalette.current
     val color = levelColor(value, low, p.primary)
-    val fill by androidx.compose.animation.core.animateFloatAsState((value ?: 0) / 100f, label = "bar")
-    Row(
-        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
-            contentDescription = "$name " + (value?.let { "$it percent" } ?: "unknown") + if (charging) ", charging" else ""
+    val fill by androidx.compose.animation.core.animateFloatAsState((value ?: 0) / 100f, label = "ring")
+    val faded = inEar == false
+    val arc by animateColorAsState(if (faded) androidx.compose.ui.graphics.lerp(color, p.track, 0.55f) else color, label = "arc")
+    Column(
+        modifier.semantics(mergeDescendants = true) {
+            contentDescription = listOfNotNull(
+                name,
+                value?.let { S(R.string.n_1_percent, it) } ?: S(R.string.unknown),
+                S(R.string.charging).takeIf { charging },
+                when (inEar) { true -> S(R.string.in_ear_2); false -> S(R.string.wear_out); null -> null },
+            ).joinToString(", ")
         },
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.width(18.dp), contentAlignment = Alignment.Center) { label() }
-        Box(Modifier.weight(1f).padding(horizontal = 8.dp).height(8.dp).clip(RoundedCornerShape(4.dp)).background(p.line)) {
-            Box(Modifier.fillMaxWidth(fill.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(color))
+        Box(Modifier.size(84.dp), contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.Canvas(Modifier.size(84.dp)) {
+                val w = 8.dp.toPx()
+                val inset = w / 2
+                val sz = androidx.compose.ui.geometry.Size(size.width - w, size.height - w)
+                val at = androidx.compose.ui.geometry.Offset(inset, inset)
+                drawArc(p.line, 0f, 360f, false, at, sz, style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+                if (value != null) drawArc(arc, -90f, 360f * fill.coerceIn(0f, 1f), false, at, sz, style = androidx.compose.ui.graphics.drawscope.Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(value?.let { "$it%" } ?: "–", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = if (color == p.primary) (if (faded) p.muted else p.text) else color)
+                if (charging) Text("⚡", fontSize = 12.sp, color = p.warn)
+            }
         }
-        Text(value?.let { "$it%" } ?: "–", Modifier.widthIn(min = 40.dp), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (color == p.primary) p.text else color, textAlign = androidx.compose.ui.text.style.TextAlign.End)
-        if (charging) Text("⚡", Modifier.padding(start = 2.dp), fontSize = 12.sp, color = p.warn)
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.height(24.dp), contentAlignment = Alignment.Center) { icon(if (faded) p.track else p.text) }
+        Text(name, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (inEar != null) Text(if (inEar) S(R.string.in_ear_2) else S(R.string.wear_out), fontSize = 11.sp, color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

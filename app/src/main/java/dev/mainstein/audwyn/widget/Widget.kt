@@ -1,5 +1,7 @@
 package dev.mainstein.audwyn.widget
 
+import dev.mainstein.audwyn.S
+import dev.mainstein.audwyn.R
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -79,21 +81,21 @@ class AudwynWidget : GlanceAppWidget() {
                 .clickable(actionStartActivity<MainActivity>()),
         ) {
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(h?.name ?: "No headset", GlanceModifier.defaultWeight(), style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 15.sp, color = pal.accent), maxLines = 1)
+                Text(h?.name ?: S(R.string.no_headset_2), GlanceModifier.defaultWeight(), style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 15.sp, color = pal.accent), maxLines = 1)
                 // EQ on/off for whatever is playing now (Bluetooth or wired).
                 if (eq != null) Box(
                     GlanceModifier.cornerRadius(12.dp).background(if (eq) pal.accent else pal.soft).padding(horizontal = 10.dp, vertical = 5.dp)
                         .clickable(actionRunCallback<ToggleEq>()),
                 ) {
-                    Text(if (eq) "EQ on" else "EQ off", style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = if (eq) pal.onAccent else pal.accent))
+                    Text(if (eq) S(R.string.eq_on) else S(R.string.eq_off), style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = if (eq) pal.onAccent else pal.accent))
                 }
             }
             Spacer(GlanceModifier.height(8.dp))
             val b = h?.brand
             Row(GlanceModifier.fillMaxWidth()) {
                 if (b?.left != null || b?.right != null) {
-                    Level("L", b.left, b.leftCharging, pal); Level("R", b.right, b.rightCharging, pal); Level("Case", b.case, b.caseCharging, pal)
-                } else Level("Battery", b?.single ?: h?.battery, b?.leftCharging == true, pal)
+                    Level("L", b.left, b.leftCharging, pal); Level("R", b.right, b.rightCharging, pal); Level(S(R.string.case_label), b.case, b.caseCharging, pal)
+                } else Level(S(R.string.battery), b?.single ?: h?.battery, b?.leftCharging == true, pal)
             }
             if (b != null && b.noiseModes.isNotEmpty()) {
                 Spacer(GlanceModifier.height(10.dp))
@@ -112,7 +114,7 @@ class AudwynWidget : GlanceAppWidget() {
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    when (m) { NoiseMode.OFF -> "Off"; NoiseMode.TRANSPARENCY -> "Transparency"; NoiseMode.ANC -> "ANC" },
+                                    when (m) { NoiseMode.OFF -> S(R.string.off); NoiseMode.TRANSPARENCY -> S(R.string.transparency); NoiseMode.ANC -> "ANC" },
                                     style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = if (on) pal.onAccent else pal.accent),
                                 )
                             }
@@ -142,9 +144,9 @@ class AudwynWidget : GlanceAppWidget() {
                 .clickable(actionStartActivity<MainActivity>()),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(h?.name ?: "No headset", GlanceModifier.defaultWeight(), style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 14.sp, color = pal.accent), maxLines = 1)
+            Text(h?.name ?: S(R.string.no_headset_2), GlanceModifier.defaultWeight(), style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 14.sp, color = pal.accent), maxLines = 1)
             if (h != null) Text(
-                listOfNotNull(level?.let { "$it%" }, b?.noise?.let { when (it) { NoiseMode.OFF -> "Off"; NoiseMode.TRANSPARENCY -> "Transparency"; NoiseMode.ANC -> "ANC" } }).joinToString(" · "),
+                listOfNotNull(level?.let { "$it%" }, b?.noise?.let { when (it) { NoiseMode.OFF -> S(R.string.off); NoiseMode.TRANSPARENCY -> S(R.string.transparency); NoiseMode.ANC -> "ANC" } }).joinToString(" · "),
                 style = TextStyle(fontSize = 13.sp, color = pal.muted),
             )
         }

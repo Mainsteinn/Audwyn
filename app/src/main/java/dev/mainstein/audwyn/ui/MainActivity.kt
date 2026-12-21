@@ -54,13 +54,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.mainstein.audwyn.Core
 import dev.mainstein.audwyn.R
+import dev.mainstein.audwyn.S
 import dev.mainstein.audwyn.service.AudwynService
 
-enum class Tab(val label: String, val icon: Int) {
-    DEVICE("Device", R.drawable.ic_device),
-    EQ("Equalizer", R.drawable.ic_eq),
-    HEARING("Hearing", R.drawable.ic_hearing),
-    SETTINGS("Settings", R.drawable.ic_settings),
+enum class Tab(@androidx.annotation.StringRes val label: Int, val icon: Int) {
+    DEVICE(R.string.tab_device, R.drawable.ic_device),
+    EQ(R.string.tile_eq, R.drawable.ic_eq),
+    HEARING(R.string.hearing, R.drawable.ic_hearing),
+    SETTINGS(R.string.settings, R.drawable.ic_settings),
 }
 
 class MainActivity : ComponentActivity() {
@@ -71,6 +72,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        dev.mainstein.audwyn.Strings.attach(this)
         core = Core.get(this)
         val initialDynamic = core.store.state.value.dynamicColor
         setContent {
@@ -148,14 +150,14 @@ private fun FloatingNav(selected: Tab, modifier: Modifier, onSelect: (Tab) -> Un
             Row(
                 Modifier.animateContentSize(tween(180)).height(42.dp).clip(RoundedCornerShape(22.dp)).background(bg)
                     .clickable(role = Role.Tab) { onSelect(t) }
-                    .semantics { contentDescription = t.label }
+                    .semantics { contentDescription = S(t.label) }
                     .padding(horizontal = if (on) 16.dp else 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(t.icon, if (on) p.onPrimary else p.muted, 20.dp)
                 if (on) {
                     Spacer(Modifier.width(7.dp))
-                    Text(t.label, color = p.onPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(S(t.label), color = p.onPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
