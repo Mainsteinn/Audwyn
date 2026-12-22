@@ -25,7 +25,8 @@ Audwyn recognises your headphones when they connect, loads a measured EQ for tha
 ### Sound
 
 - **Measured EQ for 6,032 models** from the [AutoEq](https://github.com/jaakkopasanen/AutoEq) project, matched by name when your headphones connect.
-- **Your own curve**, with ten simple sliders or full parametric control. Save it by name, compare with a held A/B button, import and export.
+- **Your own curve**, with ten simple sliders or full parametric control. Save it by name, compare with a held A/B button, import and export. Filters can act on one ear or both.
+- **Night mode** that evens out loud and quiet parts, by hand, from its tile or by the clock.
 - **Hearing test**: three minutes, then a gentle correction for each ear.
 - **Presets per app**, and a separate profile for every headset, wired ones and USB-C DACs included.
 
@@ -33,7 +34,7 @@ Audwyn recognises your headphones when they connect, loads a measured EQ for tha
 
 ### Headset
 
-- **Battery** of each earbud and the case on [supported brands](#supported-headphones), AirPods and many Beats, with a graph, time left and low battery alerts.
+- **Battery** of each earbud and the case on [supported brands](#supported-headphones), AirPods and many Beats included, with a graph, time left and low battery alerts.
 - **Off, Transparency and ANC** from the app, a home screen widget or a Quick Settings tile.
 - **Codec** in use, with sample rate and bit rate.
 - **Extras** where the headset offers them: find my earbuds, touch lock, adaptive and wind ANC, pause when taken out.
@@ -41,13 +42,16 @@ Audwyn recognises your headphones when they connect, loads a measured EQ for tha
 ### Every day
 
 - **Listening time** per day, app and headset. Optional, and no special permission needed.
-- **Sleep timer** that fades the music out, pauses it and puts your volume back.
-- **Basic view** with only the everyday controls, or everything at once.
+- **Sleep timer**: roll to any time up to 3:59. The music fades out, pauses, and your volume comes back.
 - **Sound check and microphone test**, to hear what your headphones and your callers hear.
+- **Basic view** with only the everyday controls, or everything at once.
+- **Backup** of all settings in one file, for a reinstall or a new phone.
 - **Light, dark and pure black OLED themes**, or your wallpaper's colours.
 - **English, German, Turkish and French.**
 
-<p align="center"><img src="docs/screenshots/tools.webp" alt="Tools, listening time and settings"></p>
+<p align="center"><img src="docs/screenshots/tools.webp" alt="The Tools tab, the sleep timer with its hour and minute wheels, and the sound check playing on the left"></p>
+
+<p align="center"><img src="docs/screenshots/everyday.webp" alt="Listening time per day and app, the basic view, and backup and restore"></p>
 
 <details>
 <summary><b>Every feature in detail</b></summary>
