@@ -177,9 +177,7 @@
     <string name="settings_restored_for_headsets">Settings restored for %1$s headsets.</string>
     <string name="that_file_isn_t_an_audwyn">That file isn\'t an Audwyn settings backup.</string>
     <string name="back_up_settings">Back up settings</string>
-    <string name="save_eq_curves_profiles_and_preferences">Save EQ curves, profiles and preferences to a file</string>
     <string name="restore_settings">Restore settings</string>
-    <string name="load_a_backup_file_this_replaces">Load a backup file. This replaces your current settings.</string>
     <string name="in_ear_2">in ear</string>
     <string name="not_used_to_pause_yet">%1$s (not used to pause yet)</string>
     <string name="flat">Flat</string>
@@ -519,8 +517,6 @@
     <string name="sleep_timer">Sleep timer</string>
     <string name="sleep_card_text">Music fades out and pauses after a while</string>
     <string name="sleep_ends">Music stops at %1$s</string>
-    <string name="sleep_question">How long should it play?</string>
-    <string name="sleep_question_text">Tap a time to start.</string>
     <string name="sleep_fading">Fading out</string>
     <string name="sleep_add">+%1$d min</string>
     <string name="sleep_note_title">When the time is up</string>
@@ -553,9 +549,6 @@
     <string name="stat_active_days">Active days</string>
     <string name="stat_best_day">Longest day</string>
     <string name="mic_private">The recording stays in memory and is gone when you leave this page. Nothing is saved.</string>
-    <string name="backup_contents">What goes into the file</string>
-    <string name="backup_contents_text">EQ, profiles, hearing tests and preferences. Listening time and battery history stay on this phone.</string>
-    <string name="backup_presets">Saved presets</string>
     <string name="report_control">Control</string>
     <string name="report_codec">Codec</string>
     <string name="report_firmware">Firmware</string>
@@ -563,4 +556,26 @@
     <string name="report_services">Services</string>
     <string name="report_capture">Capture and share</string>
     <string name="wn_tools">Smoother transitions, and clearer pages for every tool.</string>
+    <string name="pick_hours">Hours</string>
+    <string name="pick_minutes">Minutes</string>
+    <string name="unit_hours">hours</string>
+    <string name="unit_hour">hour</string>
+    <string name="unit_minutes">min</string>
+    <string name="phase_hint">Should sound hollow</string>
+    <string name="sweep_hint">Find a harsh spot</string>
+    <string name="backup_text">Puts everything below into one file. You choose where to keep it.</string>
+    <string name="backup_has_devices">Headsets and their sound</string>
+    <string name="backup_has_presets">Saved presets</string>
+    <string name="backup_has_hearing">Hearing test</string>
+    <string name="backup_has_preferences">App preferences</string>
+    <string name="backup_button">Create backup file</string>
+    <string name="backup_last">Last backup: %1$s</string>
+    <string name="backup_never">No backup made yet</string>
+    <string name="restore_text">Pick a backup file you made earlier. You see what is in it before anything changes.</string>
+    <string name="restore_button">Choose backup file</string>
+    <string name="restore_question">Restore this backup?</string>
+    <string name="restore_replaces">It replaces the settings on this phone.</string>
+    <string name="restore_do">Restore</string>
+    <string name="backup_stays">Not in the file</string>
+    <string name="backup_stays_text">Listening time and battery history stay on this phone.</string>
 </resources>

@@ -1,5 +1,13 @@
 package dev.mainstein.audwyn.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.lerp
 import android.content.Context
 import android.os.Build
 import androidx.annotation.RequiresApi
@@ -101,9 +109,36 @@ fun AudwynTheme(dynamic: Boolean = false, mode: Int = AppTheme.SYSTEM, content: 
         primary = p.primary, onPrimary = p.onPrimary, secondary = p.accent, background = p.bg, surface = p.surface,
         onBackground = p.text, onSurface = p.text, surfaceVariant = p.soft, outline = p.line, surfaceContainerHigh = p.surface,
     )
-    CompositionLocalProvider(LocalPalette provides p) {
+    CompositionLocalProvider(LocalPalette provides glide(p)) {
         MaterialTheme(colorScheme = scheme, content = content)
     }
+}
+
+/** [target], reached in a short blend when the theme changes while the app is open instead of a flash. */
+@Composable
+private fun glide(target: Palette): Palette {
+    var from by remember { mutableStateOf(target) }
+    var to by remember { mutableStateOf(target) }
+    val t = remember { Animatable(1f) }
+    LaunchedEffect(target) {
+        if (target == to) return@LaunchedEffect
+        from = lerp(from, to, t.value)
+        t.snapTo(0f)
+        to = target
+        t.animateTo(1f, tween(240))
+    }
+    return if (t.value >= 1f) to else lerp(from, to, t.value)
+}
+
+private fun lerp(a: Palette, b: Palette, t: Float): Palette {
+    fun mix(x: Color, y: Color) = lerp(x, y, t)
+    fun mix(x: List<Color>, y: List<Color>) = y.mapIndexed { i, c -> lerp(x.getOrElse(i) { c }, c, t) }
+    return Palette(
+        mix(a.primary, b.primary), mix(a.onPrimary, b.onPrimary), mix(a.accent, b.accent), mix(a.bg, b.bg), mix(a.surface, b.surface),
+        mix(a.text, b.text), mix(a.muted, b.muted), mix(a.line, b.line), mix(a.soft, b.soft), mix(a.track, b.track),
+        mix(a.danger, b.danger), mix(a.warn, b.warn), mix(a.hero, b.hero), mix(a.heroBar, b.heroBar),
+        mix(a.snack, b.snack), mix(a.snackAction, b.snackAction), mix(a.tools, b.tools),
+    )
 }
 
 /** Follow the system, or always light, dark or pure black. */

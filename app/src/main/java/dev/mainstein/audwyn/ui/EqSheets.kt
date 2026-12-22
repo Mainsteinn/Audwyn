@@ -127,7 +127,7 @@ internal fun ShareCard(name: String, curve: EqCurve, profileText: () -> String, 
                 import(clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()?.take(EqText.MAX_CHARS + 1))
             }
         }
-        message?.let { Sub(it, Modifier.padding(top = 8.dp), maxLines = 2) }
+        Expand(message != null) { Sub(lastOf(message, ""), Modifier.padding(top = 8.dp), maxLines = 2) }
     }
 }
 
@@ -277,7 +277,7 @@ internal fun SavedCard(core: Core, address: String, profile: DeviceProfile, curr
         else Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             state.saved.keys.forEach { n -> Chip(n, chosen == n) { onPick(PresetRef(PresetKind.SAVED, n)) } }
         }
-        if (naming) {
+        Expand(naming) {
             if (state.saved.size >= AppState.MAX_SAVED) Sub(S(R.string.presets_is_the_limit_type_an, AppState.MAX_SAVED), Modifier.padding(top = 8.dp), maxLines = 2)
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

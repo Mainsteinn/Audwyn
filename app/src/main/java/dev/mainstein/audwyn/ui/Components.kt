@@ -62,13 +62,13 @@ import kotlin.math.log10
 import kotlin.math.pow
 
 @Composable
-fun Card(modifier: Modifier = Modifier, padding: Dp = 16.dp, pressable: Boolean = false, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+fun Card(modifier: Modifier = Modifier, padding: Dp = 16.dp, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val p = LocalPalette.current
     val shape = RoundedCornerShape(20.dp)
     val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val ripple = androidx.compose.foundation.LocalIndication.current
     Column(
-        (if (pressable) modifier.pressScale(press) else modifier).fillMaxWidth().clip(shape).background(p.surface).border(1.dp, p.line, shape)
+        (if (onClick != null) modifier.pressScale(press) else modifier).fillMaxWidth().clip(shape).background(p.surface).border(1.dp, p.line, shape)
             .let { if (onClick != null) it.clickable(press, ripple, onClick = onClick) else it }
             .padding(padding),
         content = content,
@@ -106,7 +106,11 @@ fun Chip(text: String, selected: Boolean, icon: Int? = null, onClick: () -> Unit
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) { Icon(icon, fg, 14.dp); Spacer(Modifier.width(5.dp)) }
+        androidx.compose.animation.AnimatedVisibility(
+            icon != null,
+            enter = androidx.compose.animation.expandHorizontally(androidx.compose.animation.core.tween(180)) + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180)),
+            exit = androidx.compose.animation.shrinkHorizontally(androidx.compose.animation.core.tween(180)) + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)),
+        ) { Row { Icon(lastOf(icon, icon ?: 0), fg, 14.dp); Spacer(Modifier.width(5.dp)) } }
         Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1)
     }
 }
@@ -190,13 +194,16 @@ fun Segmented(items: List<Segment>, selected: Any?, enabled: Boolean = true, onS
         // One dark pill slides under the chosen item instead of each item fading on its own.
         val gap = 4.dp
         val w = (maxWidth - gap * (items.size - 1)) / items.size
-        val x by androidx.compose.animation.core.animateDpAsState((w + gap) * index.coerceAtLeast(0), androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 500f), label = "seg")
         // Large system font sizes make the row taller instead of clipping the labels; the pill follows the row's height.
-        if (index >= 0) Box(Modifier.matchParentSize()) { Box(Modifier.offset(x = x).width(w).fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(p.primary)) }
+        if (index >= 0) Box(Modifier.matchParentSize()) {
+            // Counted in items, not in dp: it appears where it belongs and turning the phone doesn't move it.
+            val at = androidx.compose.animation.core.animateFloatAsState(index.toFloat(), androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 500f), label = "seg")
+            Box(Modifier.offset { androidx.compose.ui.unit.IntOffset(((w + gap).toPx() * at.value).toInt(), 0) }.width(w).fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(p.primary))
+        }
         Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
             items.forEach { s ->
                 val on = s.key == selected
-                val fg by animateColorAsState(if (on) p.onPrimary else if (enabled) p.muted else p.track, label = "segText")
+                val fg by animateColorAsState(if (on) p.onPrimary else if (enabled) p.muted else p.track, androidx.compose.animation.core.tween(180), label = "segText")
                 Column(
                     Modifier.weight(1f).fillMaxHeight().heightIn(min = if (s.icon != null) 62.dp else 36.dp).clip(RoundedCornerShape(10.dp))
                         .clickable(enabled = enabled, role = Role.RadioButton) { onSelect(s.key) },
@@ -243,7 +250,7 @@ fun ListRow(title: String, subtitle: String? = null, onClick: (() -> Unit)? = nu
 @Composable
 fun Ring(value: Int?, color: Color, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val p = LocalPalette.current
-    val sweep = androidx.compose.animation.core.animateFloatAsState((value ?: 0).coerceIn(0, 100) / 100f, androidx.compose.animation.core.spring(0.85f, 380f), label = "ring")
+    val sweep = grow((value ?: 0).coerceIn(0, 100) / 100f)
     Box(modifier.size(64.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(64.dp)) {
             val w = 6.dp.toPx()
@@ -317,15 +324,22 @@ fun CurveGraph(curve: EqCurve, modifier: Modifier = Modifier, compare: EqCurve? 
         drawPath(fill, p.accent.copy(alpha = 0.13f))
         drawPath(line, p.primary, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
         // What the 40-band processor really plays, as dots: very narrow filters can fall between its bands.
+        // While the curve glides they travel with it.
+        fun away(c: Double): Double {
+            val at = log10(c / 20.0) / 3.0 * GRAPH_POINTS
+            val i = at.toInt().coerceIn(0, GRAPH_POINTS - 1)
+            fun off(j: Int) = sample(j) - b.getOrElse(j) { 0f }
+            return off(i) + (off(i + 1) - off(i)) * (at - i)
+        }
         // The right ear's come first and only where they differ, so the left ear's stay on top.
         appliedRight?.forEachIndexed { i, db ->
             val c = dev.mainstein.audwyn.audio.Bands.centers.getOrNull(i) ?: return@forEachIndexed
             if (applied != null && i < applied.size && kotlin.math.abs(db - applied[i]) < 0.05f) return@forEachIndexed
-            drawCircle(p.accent.copy(alpha = 0.65f), 2.2.dp.toPx(), Offset(x(c), y(db.toDouble())))
+            drawCircle(p.accent.copy(alpha = 0.65f), 2.2.dp.toPx(), Offset(x(c), y(db + away(c))))
         }
         applied?.forEachIndexed { i, db ->
             val c = dev.mainstein.audwyn.audio.Bands.centers.getOrNull(i) ?: return@forEachIndexed
-            drawCircle(p.text.copy(alpha = 0.55f), 2.2.dp.toPx(), Offset(x(c), y(db.toDouble())))
+            drawCircle(p.text.copy(alpha = 0.55f), 2.2.dp.toPx(), Offset(x(c), y(db + away(c))))
         }
     }
 }
@@ -399,8 +413,8 @@ fun UndoBar(state: UndoState, modifier: Modifier = Modifier) {
     LaunchedEffect(item) { if (item != null) { kotlinx.coroutines.delay(5000); if (state.current === item) state.dismiss() } }
     androidx.compose.animation.AnimatedVisibility(
         item != null, modifier,
-        enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInVertically { it / 2 },
-        exit = androidx.compose.animation.fadeOut(),
+        enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180)) + androidx.compose.animation.slideInVertically(androidx.compose.animation.core.spring(0.85f, 450f)) { it / 2 },
+        exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150)) + androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(180)) { it / 3 },
     ) {
         val shown = remember { mutableStateOf(item) }
         if (item != null) shown.value = item

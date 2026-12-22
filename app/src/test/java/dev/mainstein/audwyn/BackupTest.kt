@@ -21,6 +21,14 @@ class BackupTest {
         assertEquals(s.copy(onboarded = true, schema = dev.mainstein.audwyn.data.AppState.SCHEMA), back)
     }
 
+    @Test fun theLastBackupIsThisPhonesOwn() {
+        val text = Backup.export(AppState(lastBackup = 1_700_000_000_000))
+        assertTrue("lastBackup" !in text)
+        assertEquals(0L, Backup.restore(text)!!.lastBackup)
+        assertEquals(42L, Backup.restore(text, AppState(lastBackup = 42))!!.lastBackup)
+        assertEquals(42L, Backup.restore(text.replace("\"state\": {", "\"state\": { \"lastBackup\": 7,"), AppState(lastBackup = 42))!!.lastBackup)
+    }
+
     @Test fun rejectsForeignAndHostileFiles() {
         assertNull(Backup.restore("{}"))
         assertNull(Backup.restore("not json"))

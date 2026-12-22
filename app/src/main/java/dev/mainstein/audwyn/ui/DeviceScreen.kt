@@ -67,6 +67,9 @@ fun Screen(
     overlay: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {},
     content: @Composable () -> Unit,
 ) = Box(Modifier.fillMaxSize()) {
+    val top = LocalToTop.current
+    var seen by remember { mutableStateOf(top) }
+    androidx.compose.runtime.LaunchedEffect(top) { if (top != seen) { seen = top; scroll.animateScrollTo(0) } }
     // On tablets and in landscape the cards keep a readable width, centred.
     // imePadding keeps a focused text field (EQ values) above the keyboard in edge-to-edge mode.
     Box(Modifier.fillMaxSize().imePadding().verticalScroll(scroll), contentAlignment = Alignment.TopCenter) {
@@ -79,6 +82,12 @@ fun Screen(
     }
     overlay()
 }
+
+/** Counts the taps on the tab that is already open: each one takes the screen back to its top. */
+val LocalToTop = androidx.compose.runtime.compositionLocalOf { 0 }
+
+/** What the Device screen is about. A new [key] is another screen; the same one with newer values just updates. */
+private data class DeviceView(val key: String, val headset: Headset?, val wired: dev.mainstein.audwyn.audio.Target?)
 
 @Composable
 fun Header(over: String, title: String, trailing: @Composable () -> Unit = {}) {
@@ -110,7 +119,15 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit, 
     val target by core.target.collectAsState()
     // The monitor may have been created before the permission was granted (by a widget or tile): check again.
     androidx.compose.runtime.LaunchedEffect(Unit) { core.monitor.hasPermission() }
-    val h = headset
+    val view = headset.let { h ->
+        val w = target?.takeIf { it.wired }
+        when {
+            !permitted -> DeviceView("permission", null, null)
+            h != null -> DeviceView(h.address, h, null)
+            w != null -> DeviceView(w.key, null, w)
+            else -> DeviceView("none", null, null)
+        }
+    }
     var crash by remember { mutableStateOf(CrashLog.read(context)) }
     Screen {
         crash?.let { report ->
@@ -127,7 +144,10 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit, 
                 }
             }
         }
-        if (!permitted) {
+        // A headset that comes or goes changes the whole screen: the one fades into the other.
+        androidx.compose.animation.AnimatedContent(view, transitionSpec = { swapMotion(260) }, contentKey = { it.key }, label = "device") { v -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val h = v.headset
+        if (v.key == "permission") {
             Header(S(R.string.welcome), "Audwyn")
             Card {
                 Title(S(R.string.allow_bluetooth_access))
@@ -136,17 +156,17 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit, 
                 Spacer(Modifier.height(12.dp))
                 PrimaryButton(S(R.string.allow), onClick = askPermissions)
             }
-            return@Screen
+            return@Column
         }
         if (h == null) {
-            val w = target?.takeIf { it.wired }
+            val w = v.wired
             if (w != null) {
                 // Wired headphones have no battery or controls, but get their own EQ like any headset.
                 val wiredProfile = state.devices[w.key] ?: DeviceProfile(name = w.name)
                 Header(S(R.string.wired), Labels.of(wiredProfile, w.name))
                 EqCard(core, w.key, wiredProfile, onOpen)
                 NicknameCard(core, w.key, w.name, wiredProfile)
-                return@Screen
+                return@Column
             }
             Header(S(R.string.not_connected), S(R.string.no_headset_2))
             if (state.devices.isNotEmpty()) Card(onClick = { onOpen(Tab.SOUND) }) {
@@ -168,17 +188,19 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit, 
                 PrimaryButton(S(R.string.bluetooth_settings), Modifier.fillMaxWidth()) { runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) } }
             }
             ListeningCard(core) { onTool(Tool.LISTENING) }
-            return@Screen
+            return@Column
         }
         val profile = state.devices[h.address] ?: DeviceProfile(name = h.name)
-        if (!state.onboarded) WelcomeCard(core)
         var codecInfo by remember { mutableStateOf(false) }
-        Header(S(R.string.connected), Labels.of(profile, h.name)) {
-            h.codec?.let { c ->
-                Column(
-                    Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = S(R.string.about_this_codec)) { codecInfo = true },
-                    horizontalAlignment = Alignment.End,
-                ) { Tag(c.label); if (c.detail.isNotEmpty()) Sub(c.detail) }
+        Column {
+            Expand(!state.onboarded) { WelcomeCard(core); Spacer(Modifier.height(12.dp)) }
+            Header(S(R.string.connected), Labels.of(profile, h.name)) {
+                h.codec?.let { c ->
+                    Column(
+                        Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = S(R.string.about_this_codec)) { codecInfo = true },
+                        horizontalAlignment = Alignment.End,
+                    ) { Tag(c.label); if (c.detail.isNotEmpty()) Sub(c.detail) }
+                }
             }
         }
         if (codecInfo) h.codec?.let { c ->
@@ -195,10 +217,16 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit, 
                 others.forEach { (address, name) -> Chip(state.devices[address]?.let { Labels.of(it, name) } ?: name, address == h.address) { core.monitor.choose(address) } }
             }
         }
-        BatteryCard(core, h)
-        if (android.os.Build.VERSION.SDK_INT >= 31) AirPodsCard(core, h)
-        NoiseCard(core, h)
-        h.brand?.extras?.takeIf { it.isNotEmpty() }?.let { ControlsCard(core, it) }
+        // Cards that come and go bring their own gap, so the ones below glide instead of jumping.
+        Column {
+            BatteryCard(core, h)
+            if (android.os.Build.VERSION.SDK_INT >= 31) AirPodsCard(core, h)
+        }
+        Column {
+            NoiseCard(core, h)
+            val extras = h.brand?.extras?.takeIf { it.isNotEmpty() }
+            Expand(extras != null) { Spacer(Modifier.height(12.dp)); ControlsCard(core, lastOf(extras, emptyList())) }
+        }
         if (android.os.Build.VERSION.SDK_INT >= 33) SpatialCard(h.address)
         NicknameCard(core, h.address, h.name, profile)
         ShareCard(core, h, profile)
@@ -224,6 +252,7 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit, 
             }
         }
         ListeningCard(core) { onTool(Tool.LISTENING) }
+        } }
     }
 }
 
@@ -236,7 +265,7 @@ private fun BatteryCard(core: Core, h: Headset) {
     val settings by core.store.state.collectAsState()
     val low = settings.lowBatteryLevel
     Card {
-        if (b?.left != null || b?.right != null || b?.case != null) {
+        androidx.compose.animation.AnimatedContent(b?.takeIf { it.left != null || it.right != null || it.case != null }, transitionSpec = { swapMotion(220) }, contentKey = { it != null }, label = "battery") { b -> if (b != null) {
             // An unconfirmed wear sensor is shown only in Headset details, never as "in ear" here.
             val leftIn = b.leftInEar.takeIf { b.wearTrusted }
             val rightIn = b.rightInEar.takeIf { b.wearTrusted }
@@ -246,7 +275,7 @@ private fun BatteryCard(core: Core, h: Headset) {
                 if (b.case != null || b.caseCharging) BatteryRing(S(R.string.case_label), b.case, b.caseCharging, low, null, Modifier.weight(1f)) { c -> Icon(R.drawable.ic_case, c, 24.dp) }
             }
         } else {
-            val level = b?.single ?: h.battery
+            val level = h.brand?.single ?: h.battery
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Ring(level, levelColor(level, low, p.primary)) { Icon(R.drawable.ic_device, p.text, 22.dp) }
                 Column(Modifier.padding(start = 16.dp)) {
@@ -254,7 +283,7 @@ private fun BatteryCard(core: Core, h: Headset) {
                     Sub(if (level == null) S(R.string.this_headset_doesn_t_report_its) else S(R.string.battery))
                 }
             }
-        }
+        } }
         // Ticks once a minute so the 24-hour chart and time left move even when the headset sends nothing new.
         val now by produceState(System.currentTimeMillis() / 1000) {
             while (true) { kotlinx.coroutines.delay(60_000); value = System.currentTimeMillis() / 1000 }
@@ -369,8 +398,8 @@ private fun AirPodsCard(core: Core, h: Headset) {
         asked = true
         core.monitor.updateScan()
     }
-    if (allowed || !h.headphones || h.link == dev.mainstein.audwyn.bt.HeadsetMonitor.HELD || !dev.mainstein.audwyn.bt.AirPodsParser.matches(h.name)) return
-    Card {
+    val offer = !allowed && h.headphones && h.link != dev.mainstein.audwyn.bt.HeadsetMonitor.HELD && dev.mainstein.audwyn.bt.AirPodsParser.matches(h.name)
+    Expand(offer) { Spacer(Modifier.height(12.dp)); Card {
         Title(S(R.string.airpods_battery))
         Spacer(Modifier.height(4.dp))
         Sub(S(R.string.airpods_battery_text), maxLines = 5)
@@ -378,7 +407,7 @@ private fun AirPodsCard(core: Core, h: Headset) {
         // After a refusal Android may not ask again: the app's settings page always works.
         if (asked) SecondaryButton(S(R.string.app_settings)) { openAppSettings(context) }
         else SecondaryButton(S(R.string.allow)) { ask.launch(android.Manifest.permission.BLUETOOTH_SCAN) }
-    }
+    } }
 }
 
 @Composable
@@ -388,7 +417,7 @@ private fun NoiseCard(core: Core, h: Headset) {
         Title(S(R.string.tile_noise))
         Spacer(Modifier.height(12.dp))
         val b = h.brand
-        if (modes.isEmpty()) {
+        androidx.compose.animation.AnimatedContent(modes, transitionSpec = { swapMotion(220) }, contentKey = { it.isEmpty() }, label = "noise") { modes -> if (modes.isEmpty()) {
             Sub(
                 when {
                     b != null && b.protocol != dev.mainstein.audwyn.bt.AirPodsParser.PROTOCOL -> S(R.string.the_headset_hasn_t_reported_noise)
@@ -397,7 +426,7 @@ private fun NoiseCard(core: Core, h: Headset) {
                 },
                 maxLines = 3,
             )
-        } else {
+        } else Column {
             val all = listOf(
                 Segment(S(R.string.off), R.drawable.ic_noise_off, NoiseMode.OFF),
                 Segment(S(R.string.transparency), R.drawable.ic_transparency, NoiseMode.TRANSPARENCY),
@@ -413,7 +442,7 @@ private fun NoiseCard(core: Core, h: Headset) {
                 Spacer(Modifier.height(8.dp))
                 Sub(S(R.string.shown_from_the_headset_switch_it), maxLines = 2)
             }
-        }
+        } }
         RetryRow(core, h)
     }
 }
@@ -618,7 +647,7 @@ private fun EarBadge(letter: String, color: androidx.compose.ui.graphics.Color) 
 private fun BatteryRing(name: String, value: Int?, charging: Boolean, low: Int, inEar: Boolean?, modifier: Modifier = Modifier, icon: @Composable (androidx.compose.ui.graphics.Color) -> Unit) {
     val p = LocalPalette.current
     val color = levelColor(value, low, p.primary)
-    val fill by androidx.compose.animation.core.animateFloatAsState((value ?: 0) / 100f, label = "ring")
+    val fill = grow((value ?: 0) / 100f)
     val faded = inEar == false
     val arc by animateColorAsState(if (faded) androidx.compose.ui.graphics.lerp(color, p.track, 0.55f) else color, label = "arc")
     Column(
@@ -639,7 +668,7 @@ private fun BatteryRing(name: String, value: Int?, charging: Boolean, low: Int, 
                 val sz = androidx.compose.ui.geometry.Size(size.width - w, size.height - w)
                 val at = androidx.compose.ui.geometry.Offset(inset, inset)
                 drawArc(p.line, 0f, 360f, false, at, sz, style = androidx.compose.ui.graphics.drawscope.Stroke(w))
-                if (value != null) drawArc(arc, -90f, 360f * fill.coerceIn(0f, 1f), false, at, sz, style = androidx.compose.ui.graphics.drawscope.Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                if (value != null) drawArc(arc, -90f, 360f * fill.value.coerceIn(0f, 1f), false, at, sz, style = androidx.compose.ui.graphics.drawscope.Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(value?.let { "$it%" } ?: "–", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = if (color == p.primary) (if (faded) p.muted else p.text) else color)

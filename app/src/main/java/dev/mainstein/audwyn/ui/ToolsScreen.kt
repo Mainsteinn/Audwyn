@@ -1,5 +1,9 @@
 package dev.mainstein.audwyn.ui
 
+import kotlinx.coroutines.launch
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -56,23 +60,21 @@ fun ToolsScreen(core: Core, open: Tool?, onOpen: (Tool?) -> Unit) {
     val back = { onOpen(null) }
     // The tools keep their place in the list while one of them is open.
     val kept = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
-    androidx.compose.animation.AnimatedContent(open, transitionSpec = { pageMotion(targetState != null) }, label = "tool") { t ->
-        Page {
-            when (t) {
-                Tool.LISTENING -> ListeningPage(core, back)
-                Tool.SLEEP -> SleepPage(core, back)
-                Tool.HEARING -> HearingTestPage(core, back)
-                Tool.SOUND_CHECK -> SubPage(S(R.string.sound_check), back, R.drawable.ic_speaker, ToolColors.sky, S(R.string.channels_phase_and_sweep)) { SoundCheckCard(core) }
-                Tool.MIC -> SubPage(S(R.string.microphone_test), back, R.drawable.ic_mic, ToolColors.indigo, S(R.string.record_and_listen_back)) {
-                    val headset by core.monitor.headset.collectAsState()
-                    MicTestCard(headset != null)
-                }
-                Tool.BATTERY -> BatteryHistoryPage(core, back)
-                Tool.FIND -> FindPage(core, back)
-                Tool.REPORT -> SubPage(S(R.string.headset_report), back, R.drawable.ic_doc, ToolColors.sky, S(R.string.for_adding_support_for_your_model)) { HeadsetReportCard(core) }
-                Tool.BACKUP -> SubPage(S(R.string.backup_restore), back, R.drawable.ic_download, ToolColors.steel, S(R.string.all_settings_in_one_file)) { BackupCard(core) }
-                null -> kept.SaveableStateProvider("tools") { ToolsHome(core, onOpen) }
+    PageHost(open, back, "tool") { t ->
+        when (t) {
+            Tool.LISTENING -> ListeningPage(core, back)
+            Tool.SLEEP -> SleepPage(core, back)
+            Tool.HEARING -> HearingTestPage(core, back)
+            Tool.SOUND_CHECK -> SubPage(S(R.string.sound_check), back, R.drawable.ic_speaker, ToolColors.sky, S(R.string.channels_phase_and_sweep)) { SoundCheckCard(core) }
+            Tool.MIC -> SubPage(S(R.string.microphone_test), back, R.drawable.ic_mic, ToolColors.indigo, S(R.string.record_and_listen_back)) {
+                val headset by core.monitor.headset.collectAsState()
+                MicTestCard(headset != null)
             }
+            Tool.BATTERY -> BatteryHistoryPage(core, back)
+            Tool.FIND -> FindPage(core, back)
+            Tool.REPORT -> SubPage(S(R.string.headset_report), back, R.drawable.ic_doc, ToolColors.sky, S(R.string.for_adding_support_for_your_model)) { HeadsetReportCard(core) }
+            Tool.BACKUP -> SubPage(S(R.string.backup_restore), back, R.drawable.ic_download, ToolColors.steel, S(R.string.all_settings_in_one_file)) { BackupCard(core) }
+            null -> kept.SaveableStateProvider("tools") { ToolsHome(core, onOpen) }
         }
     }
 }
@@ -149,7 +151,7 @@ private fun endTime(core: Core): String {
 private fun SleepCard(core: Core, onClick: () -> Unit) {
     val p = LocalPalette.current
     val left by core.sleepTimer.remainingSec.collectAsState()
-    Card(padding = 0.dp, pressable = true, onClick = onClick) {
+    Card(padding = 0.dp, onClick = onClick) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             IconBadge(R.drawable.ic_moon, ToolColors.indigo, 38.dp)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
@@ -165,9 +167,10 @@ private fun SleepCard(core: Core, onClick: () -> Unit) {
             }
             Icon(R.drawable.ic_chevron, p.muted, 18.dp)
         }
-        left?.let {
+        Expand(left != null) {
+            val part = lastOf(left, 0).toFloat() / core.sleepTimer.totalSec.coerceAtLeast(1)
             Box(Modifier.fillMaxWidth().height(3.dp).background(p.line)) {
-                Box(Modifier.fillMaxWidth((it.toFloat() / core.sleepTimer.totalSec.coerceAtLeast(1)).coerceIn(0f, 1f)).fillMaxHeight().background(p.primary))
+                Box(Modifier.fillMaxWidth(part.coerceIn(0f, 1f)).fillMaxHeight().background(p.primary))
             }
         }
     }
@@ -187,28 +190,55 @@ private fun SleepPage(core: Core, onBack: () -> Unit) {
     }
 }
 
+/** The time to play for, on two wheels like a clock app's timer. The usual times roll them there with one tap. */
 @Composable
 private fun SleepChoice(onStart: (Int) -> Unit) = Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-    val tint = ToolColors.indigo
-    Box(Modifier.size(112.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxWidth().fillMaxHeight()) {
-            drawCircle(tint.copy(alpha = 0.05f), size.minDimension / 2)
-            drawCircle(tint.copy(alpha = 0.07f), size.minDimension * 0.38f)
+    val p = LocalPalette.current
+    val hours = rememberWheel(SLEEP_HOURS, 0)
+    val minutes = rememberWheel(60, 30, endless = true)
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val chosen by androidx.compose.runtime.remember { androidx.compose.runtime.derivedStateOf { hours.value * 60 + minutes.value } }
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        // The band the chosen row rests on.
+        Box(Modifier.fillMaxWidth().height(WHEEL_ROW).clip(RoundedCornerShape(13.dp)).background(p.soft))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Wheel(hours, S(R.string.pick_hours), S(if (hours.value == 1) R.string.unit_hour else R.string.unit_hours), Modifier.width(64.dp))
+            Box {
+                // One hour or two, the minutes stay where they are.
+                WheelUnit(S(R.string.unit_hours), hours.value != 1)
+                WheelUnit(S(R.string.unit_hour), hours.value == 1)
+            }
+            Spacer(Modifier.width(18.dp))
+            Wheel(minutes, S(R.string.pick_minutes), S(R.string.unit_minutes), Modifier.width(64.dp))
+            WheelUnit(S(R.string.unit_minutes))
         }
-        IconBadge(R.drawable.ic_moon, tint, 56.dp)
     }
-    Spacer(Modifier.height(10.dp))
-    Text(S(R.string.sleep_question), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = LocalPalette.current.text, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-    Spacer(Modifier.height(3.dp))
-    Sub(S(R.string.sleep_question_text), maxLines = 2)
-    Spacer(Modifier.height(18.dp))
-    listOf(listOf(15, 30, 45), listOf(60, 90)).forEachIndexed { i, row ->
-        if (i > 0) Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            row.forEach { m -> PillButton(S(R.string.minutes_short, m), Modifier.weight(1f), height = 58.dp) { onStart(m) } }
+    Spacer(Modifier.height(8.dp))
+    val now by produceState(System.currentTimeMillis()) { while (true) { kotlinx.coroutines.delay(60_000 - System.currentTimeMillis() % 60_000); value = System.currentTimeMillis() } }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Text(
+        S(R.string.sleep_ends, android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(now + chosen * 60_000L))),
+        Modifier.graphicsLayer { alpha = if (chosen > 0) 1f else 0f }, fontSize = 13.sp, color = p.muted, style = tabular(),
+    )
+    Spacer(Modifier.height(16.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        SLEEP_TIMES.forEach { m ->
+            PillButton(m.toString(), Modifier.weight(1f).semantics { contentDescription = S(R.string.minutes_short, m) }, selected = chosen == m, height = 40.dp) {
+                scope.launch { hours.roll(m / 60) }
+                scope.launch { minutes.roll(m % 60) }
+            }
         }
     }
+    Spacer(Modifier.height(12.dp))
+    PrimaryButton(S(R.string.start), Modifier.fillMaxWidth(), enabled = chosen > 0) { onStart(chosen) }
 }
+
+/** Up to 3 hours and 59 minutes, just below the timer's own limit. */
+private const val SLEEP_HOURS = 4
+private val SLEEP_TIMES = listOf(15, 30, 45, 60, 90)
+
+@Composable
+private fun WheelUnit(text: String, shown: Boolean = true) = Text(text, if (shown) Modifier else Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics {}, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = LocalPalette.current.text)
 
 @Composable
 private fun SleepRunning(core: Core, now: Int) = Column {
@@ -496,14 +526,16 @@ private fun FindPage(core: Core, onBack: () -> Unit) {
 @Composable
 internal fun Sonar(ringing: Boolean) {
     val tint = ToolColors.blue
-    val wave = if (ringing) loop(1800) else null
+    val live = presence(ringing)
+    val wave = if (live.lingers()) loop(1800) else null
     Box(Modifier.size(196.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxWidth().fillMaxHeight()) {
             val full = size.minDimension / 2 - 2.dp.toPx()
+            fun ring(q: Float, alpha: Float) = drawCircle(tint.copy(alpha = alpha.coerceIn(0f, 1f)), full * (0.36f + 0.64f * q), style = Stroke(2.dp.toPx()))
+            // The still rings and the spreading ones fade into each other.
             repeat(3) { i ->
-                val q = wave?.let { (it.value + i / 3f) % 1f } ?: ((i + 1) / 3f)
-                val alpha = if (wave != null) (1f - q) * 0.65f else 0.26f - i * 0.07f
-                drawCircle(tint.copy(alpha = alpha), full * (0.36f + 0.64f * q), style = Stroke(2.dp.toPx()))
+                ring((i + 1) / 3f, (0.26f - i * 0.07f) * (1f - live.value))
+                if (wave != null) { val q = (wave.value + i / 3f) % 1f; ring(q, (1f - q) * 0.65f * live.value) }
             }
         }
         IconBadge(if (ringing) R.drawable.ic_speaker else R.drawable.ic_pin, tint, 60.dp)

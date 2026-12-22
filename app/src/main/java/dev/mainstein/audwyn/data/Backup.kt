@@ -18,10 +18,9 @@ object Backup {
     @Serializable
     private data class File(val format: String = "", val version: Int = 1, val state: AppState = AppState())
 
-    fun export(state: AppState): String = json.encodeToString(File.serializer(), File(FORMAT, VERSION, state))
+    fun export(state: AppState): String = json.encodeToString(File.serializer(), File(FORMAT, VERSION, state.copy(lastBackup = 0)))
 
-    /** The settings in [text], or null when it isn't an Audwyn backup. */
-    /** Reads a backup. The notices already seen on this phone ([current]) stay seen, even with an older backup. */
+    /** The settings in [text], or null when it isn't an Audwyn backup. The notices already seen on this phone ([current]) stay seen, even with an older backup. */
     fun restore(text: String, current: AppState? = null): AppState? {
         if (text.length > MAX_BYTES) return null
         val f = runCatching { json.decodeFromString(File.serializer(), text) }.getOrNull() ?: return null
@@ -31,6 +30,7 @@ object Backup {
         return s.copy(
             onboarded = true,
             askView = false,
+            lastBackup = current?.lastBackup ?: 0,
             disclaimerAccepted = s.disclaimerAccepted || current?.disclaimerAccepted == true,
             seenVersion = maxOf(s.seenVersion, current?.seenVersion ?: 0),
             // Counting listening time is a privacy choice made on this phone: a backup never turns it on by itself.

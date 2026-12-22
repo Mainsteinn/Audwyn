@@ -168,6 +168,8 @@ data class AppState(
     val seenVersion: Int = 0,
     /** Shows only the everyday controls. What is hidden keeps working. */
     val basic: Boolean = false,
+    /** When the settings were last saved to a file, on this phone; 0 for never. */
+    val lastBackup: Long = 0,
     /** A new install that has not picked between basic and advanced yet. */
     val askView: Boolean = false,
     /** Layout version of this file, for upgrades of older settings and backups. Files from before 1.10 have none. */

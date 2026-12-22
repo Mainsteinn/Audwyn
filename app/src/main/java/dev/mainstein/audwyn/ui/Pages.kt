@@ -1,6 +1,5 @@
 package dev.mainstein.audwyn.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -34,7 +33,6 @@ fun SubPage(
     trailing: @Composable () -> Unit = {}, content: @Composable () -> Unit,
 ) {
     val p = LocalPalette.current
-    BackHandler(LocalPageActive.current, onBack)
     Screen {
         Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(

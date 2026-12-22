@@ -1,5 +1,6 @@
 package dev.mainstein.audwyn.ui
 
+import androidx.compose.ui.semantics.semantics
 import dev.mainstein.audwyn.S
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -71,7 +73,7 @@ fun SettingsScreen(core: Core, open: SettingsPage?, onOpen: (SettingsPage?) -> U
     val back = { onOpen(null) }
 
     val kept = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
-    androidx.compose.animation.AnimatedContent(open, transitionSpec = { pageMotion(targetState != null) }, label = "settings") { page -> Page { when (page) {
+    PageHost(open, back, "settings") { page -> when (page) {
         SettingsPage.HEADSETS -> SubPage(S(R.string.headsets), back, R.drawable.ic_device, ToolColors.blue) {
             if (state.devices.isEmpty()) Card { Sub(S(R.string.no_saved_headsets_yet), maxLines = 3) }
             if (state.devices.isNotEmpty()) {
@@ -209,7 +211,7 @@ fun SettingsScreen(core: Core, open: SettingsPage?, onOpen: (SettingsPage?) -> U
                 }
             }
         } }
-    } } }
+    } }
 
     naming?.let { address ->
         state.devices[address]?.let { d -> NicknameDialog(core, address, d.nickname, Labels.of(d.name)) { naming = null } }
@@ -377,15 +379,19 @@ private fun MetaRow(label: String, value: String) {
     }
 }
 
-/** Save all settings to a file of the user's choosing, or restore them from one. */
+/** Save all settings to a file of the user's choosing, or restore them from one after a look at what is in it. */
 @Composable
 internal fun BackupCard(core: Core) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val p = LocalPalette.current
     val state by core.store.state.collectAsState()
-    // What happened, and whether it went well.
-    var message by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    val undoBar = LocalUndo.current
+    // What happened, and whether it went well: each result shows in the card it belongs to.
+    var saved by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    var loaded by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    // A backup that was read, waiting for a yes.
+    var found by remember { mutableStateOf<dev.mainstein.audwyn.data.AppState?>(null) }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         val text = Backup.export(core.store.state.value)
@@ -393,13 +399,14 @@ internal fun BackupCard(core: Core) {
             val ok = withContext(Dispatchers.IO) {
                 runCatching { context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.encodeToByteArray()) } != null }.getOrDefault(false)
             }
-            message = (if (ok) S(R.string.settings_saved) else S(R.string.couldn_t_save_the_file)) to ok
+            if (ok) core.store.update { it.copy(lastBackup = System.currentTimeMillis()) }
+            saved = (if (ok) S(R.string.settings_saved) else S(R.string.couldn_t_save_the_file)) to ok
         }
     }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
-            val restored = withContext(Dispatchers.IO) {
+            found = withContext(Dispatchers.IO) {
                 runCatching {
                     context.contentResolver.openInputStream(uri)?.use { input ->
                         val buf = ByteArray(Backup.MAX_BYTES + 1)
@@ -409,42 +416,102 @@ internal fun BackupCard(core: Core) {
                     }
                 }.getOrNull()
             }
-            if (restored != null) core.store.update { restored }
-            message = (if (restored != null) S(R.string.settings_restored_for_headsets, restored.devices.size) else S(R.string.that_file_isn_t_an_audwyn)) to (restored != null)
+            loaded = if (found == null) S(R.string.that_file_isn_t_an_audwyn) to false else null
         }
     }
     Card {
-        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            IconBadge(R.drawable.ic_download, ToolColors.steel, 44.dp)
-            Column(Modifier.padding(start = 12.dp)) {
-                Title(S(R.string.backup_contents))
-                Spacer(Modifier.height(2.dp))
-                Sub(S(R.string.backup_contents_text), maxLines = 4)
+        BackupHead(R.drawable.ic_download, ToolColors.blue, S(R.string.back_up_settings), S(R.string.backup_text))
+        Spacer(Modifier.height(14.dp))
+        BackupContents(state)
+        Spacer(Modifier.height(14.dp))
+        PrimaryButton(S(R.string.backup_button), Modifier.fillMaxWidth()) {
+            // Some work profiles and stripped-down phones have no file picker.
+            runCatching { save.launch("audwyn-settings.json") }.onFailure { saved = S(R.string.no_file_picker) to false }
+        }
+        Banner(saved)
+        val last = if (state.lastBackup == 0L) S(R.string.backup_never)
+        else S(R.string.backup_last, java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(state.lastBackup)))
+        Text(last, Modifier.fillMaxWidth().padding(top = 10.dp), fontSize = 12.sp, color = p.muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+    Card {
+        BackupHead(R.drawable.ic_refresh, ToolColors.indigo, S(R.string.restore_settings), S(R.string.restore_text))
+        Spacer(Modifier.height(14.dp))
+        SecondaryButton(S(R.string.restore_button), Modifier.fillMaxWidth()) {
+            runCatching { open.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }.onFailure { loaded = S(R.string.no_file_picker) to false }
+        }
+        Banner(loaded)
+    }
+    NoteCard(R.drawable.ic_shield, ToolColors.steel, S(R.string.backup_stays), S(R.string.backup_stays_text))
+    found?.let { backup ->
+        RestoreDialog(backup, { found = null }) {
+            val before = core.store.state.value
+            core.store.update { backup }
+            found = null
+            val text = S(R.string.settings_restored_for_headsets, backup.devices.size)
+            loaded = text to true
+            undoBar.show(text) { core.store.update { before }; loaded = null }
+        }
+    }
+}
+
+/** Asks before a backup replaces the settings, and says what it holds. */
+@Composable
+internal fun RestoreDialog(backup: dev.mainstein.audwyn.data.AppState, onCancel: () -> Unit, onRestore: () -> Unit) = androidx.compose.material3.AlertDialog(
+    onDismissRequest = onCancel,
+    title = { Text(S(R.string.restore_question)) },
+    text = {
+        Column {
+            BackupContents(backup)
+            Spacer(Modifier.height(14.dp))
+            Text(S(R.string.restore_replaces), fontSize = 14.sp)
+        }
+    },
+    confirmButton = { androidx.compose.material3.TextButton(onRestore) { Text(S(R.string.restore_do)) } },
+    dismissButton = { androidx.compose.material3.TextButton(onCancel) { Text(S(R.string.cancel)) } },
+)
+
+@Composable
+private fun BackupHead(icon: Int, tint: androidx.compose.ui.graphics.Color, title: String, text: String) = Row {
+    IconBadge(icon, tint, 44.dp)
+    Column(Modifier.padding(start = 12.dp)) {
+        Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = LocalPalette.current.text)
+        Spacer(Modifier.height(3.dp))
+        Text(text, fontSize = 13.sp, lineHeight = 18.sp, color = LocalPalette.current.muted)
+    }
+}
+
+/** What a backup of [state] holds, line by line. */
+@Composable
+private fun BackupContents(state: dev.mainstein.audwyn.data.AppState) {
+    val p = LocalPalette.current
+    val tested = state.hearing.isValid || state.devices.values.any { it.hearing?.isValid == true }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.bg).padding(horizontal = 14.dp, vertical = 6.dp)) {
+        listOf(
+            Triple(R.string.backup_has_devices, state.devices.size.toString(), state.devices.isNotEmpty()),
+            Triple(R.string.backup_has_presets, state.saved.size.toString(), state.saved.isNotEmpty()),
+            Triple(R.string.backup_has_hearing, if (tested) null else S(R.string.not_taken), tested),
+            Triple(R.string.backup_has_preferences, null, true),
+        ).forEach { (name, value, there) ->
+            Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(vertical = 7.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Box(Modifier.size(16.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                    if (there) Icon(R.drawable.ic_check, p.primary, 16.dp) else Box(Modifier.size(5.dp).clip(androidx.compose.foundation.shape.CircleShape).background(p.muted))
+                }
+                Text(S(name), Modifier.weight(1f).padding(horizontal = 10.dp), fontSize = 14.sp, color = if (there) p.text else p.muted)
+                if (value != null) Text(value, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.muted, style = tabular())
             }
         }
-        Spacer(Modifier.height(14.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatPill(S(R.string.headsets), state.devices.size.toString(), Modifier.weight(1f))
-            StatPill(S(R.string.backup_presets), state.saved.size.toString(), Modifier.weight(1f))
-        }
     }
-    Card(padding = 0.dp) {
-        GroupRow(R.drawable.ic_download, ToolColors.blue, S(R.string.back_up_settings), S(R.string.save_eq_curves_profiles_and_preferences)) {
-            // Some work profiles and stripped-down phones have no file picker.
-            runCatching { save.launch("audwyn-settings.json") }.onFailure { message = S(R.string.no_file_picker) to false }
-        }
-        HorizontalDivider(color = p.line)
-        GroupRow(R.drawable.ic_refresh, ToolColors.indigo, S(R.string.restore_settings), S(R.string.load_a_backup_file_this_replaces)) {
-            runCatching { open.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }.onFailure { message = S(R.string.no_file_picker) to false }
-        }
-    }
-    Expand(message != null) {
-        val (text, ok) = lastOf(message, "" to true)
-        val tint = if (ok) p.primary else p.danger
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(tint.copy(alpha = 0.12f)).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Icon(if (ok) R.drawable.ic_check else R.drawable.ic_info, tint, 18.dp)
-            Text(text, Modifier.padding(start = 10.dp), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = p.text)
-        }
+}
+
+/** How an action in this card ended. */
+@Composable
+private fun Banner(message: Pair<String, Boolean>?) = Expand(message != null) {
+    val p = LocalPalette.current
+    val (text, ok) = lastOf(message, "" to true)
+    val tint = if (ok) p.primary else p.danger
+    Row(Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(tint.copy(alpha = 0.12f)).padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Icon(if (ok) R.drawable.ic_check else R.drawable.ic_info, tint, 18.dp)
+        Text(text, Modifier.padding(start = 10.dp), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = p.text)
     }
 }
 

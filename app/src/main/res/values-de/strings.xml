@@ -177,9 +177,7 @@
     <string name="settings_restored_for_headsets">Einstellungen für %1$s Kopfhörer wiederhergestellt.</string>
     <string name="that_file_isn_t_an_audwyn">Diese Datei ist keine Audwyn-Einstellungssicherung.</string>
     <string name="back_up_settings">Einstellungen sichern</string>
-    <string name="save_eq_curves_profiles_and_preferences">EQ-Kurven, Profile und Einstellungen in einer Datei speichern</string>
     <string name="restore_settings">Einstellungen wiederherstellen</string>
-    <string name="load_a_backup_file_this_replaces">Eine Sicherungsdatei laden. Sie ersetzt deine aktuellen Einstellungen.</string>
     <string name="in_ear_2">im Ohr</string>
     <string name="not_used_to_pause_yet">%1$s (noch nicht zum Pausieren genutzt)</string>
     <string name="flat">Linear</string>
@@ -519,8 +517,6 @@
     <string name="sleep_timer">Einschlaf-Timer</string>
     <string name="sleep_card_text">Musik wird nach einer Weile leiser und pausiert</string>
     <string name="sleep_ends">Musik stoppt um %1$s</string>
-    <string name="sleep_question">Wie lange soll sie spielen?</string>
-    <string name="sleep_question_text">Tippe auf eine Zeit, um zu starten.</string>
     <string name="sleep_fading">Wird leiser</string>
     <string name="sleep_add">+%1$d Min.</string>
     <string name="sleep_note_title">Wenn die Zeit um ist</string>
@@ -553,9 +549,6 @@
     <string name="stat_active_days">Aktive Tage</string>
     <string name="stat_best_day">Längster Tag</string>
     <string name="mic_private">Die Aufnahme bleibt im Arbeitsspeicher und ist weg, sobald du diese Seite verlässt. Nichts wird gespeichert.</string>
-    <string name="backup_contents">Was in die Datei kommt</string>
-    <string name="backup_contents_text">EQ, Profile, Hörtests und Einstellungen. Hörzeit und Akkuverlauf bleiben auf diesem Handy.</string>
-    <string name="backup_presets">Gespeicherte Presets</string>
     <string name="report_control">Steuerung</string>
     <string name="report_codec">Codec</string>
     <string name="report_firmware">Firmware</string>
@@ -563,4 +556,26 @@
     <string name="report_services">Dienste</string>
     <string name="report_capture">Aufzeichnen und teilen</string>
     <string name="wn_tools">Sanftere Übergänge und übersichtlichere Seiten für jedes Werkzeug.</string>
+    <string name="pick_hours">Stunden</string>
+    <string name="pick_minutes">Minuten</string>
+    <string name="unit_hours">Std.</string>
+    <string name="unit_hour">Std.</string>
+    <string name="unit_minutes">Min.</string>
+    <string name="phase_hint">Soll hohl klingen</string>
+    <string name="sweep_hint">Schrille Stelle finden</string>
+    <string name="backup_text">Speichert alles unten in einer Datei. Du wählst, wo sie liegt.</string>
+    <string name="backup_has_devices">Kopfhörer und ihr Klang</string>
+    <string name="backup_has_presets">Gespeicherte Presets</string>
+    <string name="backup_has_hearing">Hörtest</string>
+    <string name="backup_has_preferences">App-Einstellungen</string>
+    <string name="backup_button">Sicherungsdatei erstellen</string>
+    <string name="backup_last">Letzte Sicherung: %1$s</string>
+    <string name="backup_never">Noch keine Sicherung erstellt</string>
+    <string name="restore_text">Wähle eine frühere Sicherungsdatei. Du siehst ihren Inhalt, bevor sich etwas ändert.</string>
+    <string name="restore_button">Sicherungsdatei wählen</string>
+    <string name="restore_question">Diese Sicherung wiederherstellen?</string>
+    <string name="restore_replaces">Sie ersetzt die Einstellungen auf diesem Handy.</string>
+    <string name="restore_do">Wiederherstellen</string>
+    <string name="backup_stays">Nicht in der Datei</string>
+    <string name="backup_stays_text">Hörzeit und Akkuverlauf bleiben auf diesem Handy.</string>
 </resources>

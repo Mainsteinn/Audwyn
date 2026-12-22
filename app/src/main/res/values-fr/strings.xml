@@ -177,9 +177,7 @@
     <string name="settings_restored_for_headsets">Réglages restaurés pour %1$s casques.</string>
     <string name="that_file_isn_t_an_audwyn">Ce fichier n\'est pas une sauvegarde de réglages Audwyn.</string>
     <string name="back_up_settings">Sauvegarder les réglages</string>
-    <string name="save_eq_curves_profiles_and_preferences">Enregistrer courbes d\'égaliseur, profils et préférences dans un fichier</string>
     <string name="restore_settings">Restaurer les réglages</string>
-    <string name="load_a_backup_file_this_replaces">Charger un fichier de sauvegarde. Il remplace vos réglages actuels.</string>
     <string name="in_ear_2">dans l\'oreille</string>
     <string name="not_used_to_pause_yet">%1$s (pas encore utilisé pour la pause)</string>
     <string name="flat">Plat</string>
@@ -519,8 +517,6 @@
     <string name="sleep_timer">Minuteur de sommeil</string>
     <string name="sleep_card_text">La musique s’estompe puis se met en pause</string>
     <string name="sleep_ends">Arrêt de la musique à %1$s</string>
-    <string name="sleep_question">Combien de temps encore ?</string>
-    <string name="sleep_question_text">Touchez une durée pour démarrer.</string>
     <string name="sleep_fading">Fondu en cours</string>
     <string name="sleep_add">+%1$d min</string>
     <string name="sleep_note_title">À la fin</string>
@@ -553,9 +549,6 @@
     <string name="stat_active_days">Jours actifs</string>
     <string name="stat_best_day">Jour record</string>
     <string name="mic_private">L’enregistrement reste en mémoire et disparaît quand vous quittez cette page. Rien n’est conservé.</string>
-    <string name="backup_contents">Contenu du fichier</string>
-    <string name="backup_contents_text">EQ, profils, tests auditifs et préférences. Le temps d’écoute et l’historique de batterie restent sur ce téléphone.</string>
-    <string name="backup_presets">Préréglages enregistrés</string>
     <string name="report_control">Contrôle</string>
     <string name="report_codec">Codec</string>
     <string name="report_firmware">Micrologiciel</string>
@@ -563,4 +556,26 @@
     <string name="report_services">Services</string>
     <string name="report_capture">Capturer et partager</string>
     <string name="wn_tools">Transitions plus fluides et pages plus claires pour chaque outil.</string>
+    <string name="pick_hours">Heures</string>
+    <string name="pick_minutes">Minutes</string>
+    <string name="unit_hours">heures</string>
+    <string name="unit_hour">heure</string>
+    <string name="unit_minutes">min</string>
+    <string name="phase_hint">Doit sonner creux</string>
+    <string name="sweep_hint">Trouver un son strident</string>
+    <string name="backup_text">Met tout ce qui suit dans un seul fichier. Vous choisissez où le garder.</string>
+    <string name="backup_has_devices">Casques et leur son</string>
+    <string name="backup_has_presets">Préréglages enregistrés</string>
+    <string name="backup_has_hearing">Test auditif</string>
+    <string name="backup_has_preferences">Préférences de l\'app</string>
+    <string name="backup_button">Créer un fichier de sauvegarde</string>
+    <string name="backup_last">Dernière sauvegarde : %1$s</string>
+    <string name="backup_never">Aucune sauvegarde pour l\'instant</string>
+    <string name="restore_text">Choisissez un fichier de sauvegarde. Vous voyez son contenu avant tout changement.</string>
+    <string name="restore_button">Choisir un fichier</string>
+    <string name="restore_question">Restaurer cette sauvegarde ?</string>
+    <string name="restore_replaces">Elle remplace les réglages de ce téléphone.</string>
+    <string name="restore_do">Restaurer</string>
+    <string name="backup_stays">Pas dans le fichier</string>
+    <string name="backup_stays_text">Le temps d\'écoute et l\'historique de batterie restent sur ce téléphone.</string>
 </resources>

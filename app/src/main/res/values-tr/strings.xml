@@ -177,9 +177,7 @@
     <string name="settings_restored_for_headsets">%1$s kulaklığın ayarları geri yüklendi.</string>
     <string name="that_file_isn_t_an_audwyn">Bu dosya bir Audwyn ayar yedeği değil.</string>
     <string name="back_up_settings">Ayarları yedekle</string>
-    <string name="save_eq_curves_profiles_and_preferences">EQ eğrilerini, profilleri ve tercihleri bir dosyaya kaydet</string>
     <string name="restore_settings">Ayarları geri yükle</string>
-    <string name="load_a_backup_file_this_replaces">Bir yedek dosyası yükle. Bu, geçerli ayarlarının yerini alır.</string>
     <string name="in_ear_2">kulakta</string>
     <string name="not_used_to_pause_yet">%1$s (henüz duraklatmada kullanılmıyor)</string>
     <string name="flat">Düz</string>
@@ -519,8 +517,6 @@
     <string name="sleep_timer">Uyku zamanlayıcısı</string>
     <string name="sleep_card_text">Müzik bir süre sonra yavaşça durur</string>
     <string name="sleep_ends">Müziğin duracağı saat: %1$s</string>
-    <string name="sleep_question">Ne kadar sonra dursun?</string>
-    <string name="sleep_question_text">Bir süreye dokununca başlar.</string>
     <string name="sleep_fading">Ses kısılıyor</string>
     <string name="sleep_add">+%1$d dk</string>
     <string name="sleep_note_title">Süre dolunca</string>
@@ -553,9 +549,6 @@
     <string name="stat_active_days">Dinlenen gün</string>
     <string name="stat_best_day">En uzun gün</string>
     <string name="mic_private">Kayıt yalnızca bellekte durur ve bu sayfadan çıkınca silinir. Hiçbir şey kaydedilmez.</string>
-    <string name="backup_contents">Dosyada neler olacak</string>
-    <string name="backup_contents_text">EQ, profiller, işitme testleri ve tercihler. Dinleme süresi ve pil geçmişi bu telefonda kalır.</string>
-    <string name="backup_presets">Kayıtlı ön ayar</string>
     <string name="report_control">Kontrol</string>
     <string name="report_codec">Kodek</string>
     <string name="report_firmware">Yazılım</string>
@@ -563,4 +556,26 @@
     <string name="report_services">Servisler</string>
     <string name="report_capture">Kaydet ve paylaş</string>
     <string name="wn_tools">Daha akıcı geçişler ve her araç için daha anlaşılır sayfalar.</string>
+    <string name="pick_hours">Saat</string>
+    <string name="pick_minutes">Dakika</string>
+    <string name="unit_hours">saat</string>
+    <string name="unit_hour">saat</string>
+    <string name="unit_minutes">dk</string>
+    <string name="phase_hint">Boğuk duyulmalı</string>
+    <string name="sweep_hint">Rahatsız eden sesi bul</string>
+    <string name="backup_text">Aşağıdakilerin hepsini tek bir dosyaya koyar. Nereye kaydedileceğini sen seçersin.</string>
+    <string name="backup_has_devices">Kulaklıklar ve ses ayarları</string>
+    <string name="backup_has_presets">Kayıtlı ön ayarlar</string>
+    <string name="backup_has_hearing">İşitme testi</string>
+    <string name="backup_has_preferences">Uygulama tercihleri</string>
+    <string name="backup_button">Yedek dosyası oluştur</string>
+    <string name="backup_last">Son yedek: %1$s</string>
+    <string name="backup_never">Henüz yedek alınmadı</string>
+    <string name="restore_text">Daha önce aldığın bir yedek dosyasını seç. Hiçbir şey değişmeden önce içindekileri görürsün.</string>
+    <string name="restore_button">Yedek dosyası seç</string>
+    <string name="restore_question">Bu yedek geri yüklensin mi?</string>
+    <string name="restore_replaces">Bu telefondaki ayarların yerine geçer.</string>
+    <string name="restore_do">Geri yükle</string>
+    <string name="backup_stays">Dosyaya girmeyenler</string>
+    <string name="backup_stays_text">Dinleme süresi ve pil geçmişi bu telefonda kalır.</string>
 </resources>

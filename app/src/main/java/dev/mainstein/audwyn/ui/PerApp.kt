@@ -95,7 +95,7 @@ fun PerAppSection(core: Core) {
             ListRow(S(R.string.per_app), S(R.string.different_presets_and_noise_control_for)) {
                 Toggle(state.perAppEq, { on -> core.store.update { it.copy(perAppEq = on) } })
             }
-            if (state.perAppEq) {
+            Expand(state.perAppEq) {
                 if (t == null || profile == null) {
                     Sub(S(R.string.connect_a_headset_to_set_app), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 } else {

@@ -1,5 +1,9 @@
 package dev.mainstein.audwyn.ui
 
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.border
 import dev.mainstein.audwyn.S
 import dev.mainstein.audwyn.R
 import kotlin.math.pow
@@ -10,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -59,15 +64,17 @@ fun HearingTestPage(core: Core, onBack: () -> Unit) {
     // Results and the per-headset switch follow whatever plays now, wired too; the mic test needs Bluetooth.
     val target by core.target.collectAsState()
     var testing by rememberSaveable { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(testing && LocalPageActive.current) { testing = false }
     SubPage(S(R.string.hearing_test), onBack = { if (testing) testing = false else onBack() }, R.drawable.ic_ear, ToolColors.blue, S(R.string.left_and_right_ear)) {
-        if (testing) {
+        androidx.compose.animation.AnimatedContent(testing, transitionSpec = { sideMotion(targetState, 5, 220) }, label = "test") { asked -> Page { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (asked) {
             Test(core, state.pulsedTone, onCancel = { testing = false }) { result ->
                 core.store.update { it.copy(hearing = result) }
                 // Each headset sounds different at the same level: keep the result with the headset it was taken on too.
                 core.target.value?.key?.let { a -> core.store.updateDevice(a) { it.copy(hearingCorrection = true, hearing = result) } }
                 testing = false
             }
-            return@SubPage
+            return@Column
         }
         val own = target?.let { state.devices[it.key]?.hearing }?.takeIf { it.isValid }
         val hp = own ?: state.hearing
@@ -109,6 +116,7 @@ fun HearingTestPage(core: Core, onBack: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             PrimaryButton(S(R.string.start), Modifier.fillMaxWidth()) { testing = true }
         }
+        } } }
     }
 }
 
@@ -121,7 +129,10 @@ internal fun MicTestCard(connected: Boolean) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { job?.cancel(); test.clear() } }
-    fun start() { job?.cancel(); job = scope.launch { test.run() } }
+    // The run before gives the call route back when it ends: it has to be through with that before the next one asks for it.
+    fun start() { val old = job; job = scope.launch { old?.cancelAndJoin(); test.run() } }
+    val active = LocalPageActive.current
+    LaunchedEffect(active) { if (!active) job?.cancel() }
     val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) start()
     }
@@ -137,16 +148,16 @@ internal fun MicTestCard(connected: Boolean) {
         MicMeter(step, levels)
         Spacer(Modifier.height(12.dp))
         val busy = step is MicTest.Step.Connecting || step is MicTest.Step.Recording || step is MicTest.Step.Playing
-        if (busy) SecondaryButton(S(R.string.stop), Modifier.fillMaxWidth()) { job?.cancel() }
+        androidx.compose.animation.AnimatedContent(busy, transitionSpec = { swapMotion() }, label = "buttons") { running -> if (running) SecondaryButton(S(R.string.stop), Modifier.fillMaxWidth()) { job?.cancel() }
         else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (step is MicTest.Step.Done && test.canReplay) SecondaryButton(S(R.string.play_again), Modifier.weight(1f)) {
-                job?.cancel(); job = scope.launch { test.replay() }
+                val old = job; job = scope.launch { old?.cancelAndJoin(); test.replay() }
             }
             PrimaryButton(if (step is MicTest.Step.Done) S(R.string.test_again) else S(R.string.start), Modifier.weight(1f), enabled = connected) {
                 if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) start()
                 else ask.launch(android.Manifest.permission.RECORD_AUDIO)
             }
-        }
+        } }
     }
     NoteCard(R.drawable.ic_shield, ToolColors.indigo, null, S(R.string.mic_private))
 }
@@ -185,12 +196,14 @@ internal fun MicMeter(step: MicTest.Step, levels: List<Float>) = Column(Modifier
         }
     }
     Spacer(Modifier.height(12.dp))
-    if (step is MicTest.Step.Done) {
-        val quiet = step.peakDb < QUIET_DBFS
+    val done = step as? MicTest.Step.Done
+    Expand(done != null) {
+        val peak = lastOf(done, MicTest.Step.Done(0)).peakDb
+        val quiet = peak < QUIET_DBFS
         val c = if (quiet) p.danger else p.primary
         Row(Modifier.clip(RoundedCornerShape(10.dp)).background(c.copy(alpha = 0.13f)).padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(if (quiet) R.drawable.ic_info else R.drawable.ic_check, c, 14.dp)
-            Text("${step.peakDb} dBFS", Modifier.padding(start = 6.dp), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = c, style = tabular())
+            Text("$peak dBFS", Modifier.padding(start = 6.dp), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = c, style = tabular())
         }
         Spacer(Modifier.height(8.dp))
     }
@@ -244,8 +257,9 @@ private fun Test(core: Core, pulsed: Boolean, onCancel: () -> Unit, onDone: (Hea
     val left = step < freqs.size
     val freq = freqs[step % freqs.size]
 
-    // The tone, and the pause of the user's EQ, last only while there is something to answer: not behind the result.
-    val asking = result == null
+    // The tone, and the pause of the user's EQ, last only while there is something to answer: not behind the result,
+    // and not for the moment in which the page still slides away.
+    val asking = result == null && LocalPageActive.current
     DisposableEffect(asking) {
         if (asking) { core.hearingTest.value = true; synth.pulsed = pulsed; synth.start() }
         onDispose { if (asking) { synth.stop(); core.hearingTest.value = false } }
@@ -254,35 +268,11 @@ private fun Test(core: Core, pulsed: Boolean, onCancel: () -> Unit, onDone: (Hea
         if (asking) { synth.leftEar = left; synth.freq = freq.toDouble(); level = MIN_DB; synth.levelDb = MIN_DB.toDouble() }
     }
 
-    result?.let { hp ->
-        // Before saving: the thresholds, and what the EQ will play with the correction on top of the current curve.
-        val base = remember { core.profile()?.second?.let { core.effectiveCurve(it) } ?: dev.mainstein.audwyn.audio.EqCurve.FLAT }
-        Card {
-            Title(S(R.string.your_result))
-            Spacer(Modifier.height(8.dp))
-            ThresholdGraph(hp)
-            Spacer(Modifier.height(12.dp))
-            Sub(S(R.string.your_eq_with_the_correction))
-            Spacer(Modifier.height(4.dp))
-            GainsGraph(
-                dev.mainstein.audwyn.audio.Bands.gains(base, hp.correction(hp.left)),
-                dev.mainstein.audwyn.audio.Bands.gains(base, hp.correction(hp.right)),
-                dev.mainstein.audwyn.audio.Bands.gains(base),
-            )
-            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Legend(p.primary, S(R.string.left))
-                Legend(p.accent, S(R.string.right))
-                Legend(p.muted, S(R.string.stat_now))
-            }
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SecondaryButton(S(R.string.discard), Modifier.weight(1f), onClick = onCancel)
-                PrimaryButton(S(R.string.save_and_apply), Modifier.weight(2f)) { onDone(hp) }
-            }
-        }
-        return
+    androidx.compose.animation.AnimatedContent(result, transitionSpec = { sideMotion(true, 5, 220) }, contentKey = { it != null }, label = "result") { hp -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    if (hp != null) {
+        TestResult(core, hp, onCancel, onDone)
+        return@Column
     }
-
     // Every tone is compared at one media volume: changing it mid-test shifts the later answers.
     val volume by core.volume.level.collectAsState()
     // Until the first answer the volume can still be set freely: that is when the warning asks for it.
@@ -325,6 +315,37 @@ private fun Test(core: Core, pulsed: Boolean, onCancel: () -> Unit, onDone: (Hea
                     synth.levelDb = MIN_DB.toDouble()
                 }
             }
+        }
+    }
+    } }
+}
+
+/** The result before it is saved: the thresholds, and what the EQ will play with the correction on top of the current curve. */
+@Composable
+private fun TestResult(core: Core, hp: HearingProfile, onCancel: () -> Unit, onDone: (HearingProfile) -> Unit) {
+    val p = LocalPalette.current
+    val base = remember { core.profile()?.second?.let { core.effectiveCurve(it) } ?: dev.mainstein.audwyn.audio.EqCurve.FLAT }
+    Card {
+        Title(S(R.string.your_result))
+        Spacer(Modifier.height(8.dp))
+        ThresholdGraph(hp)
+        Spacer(Modifier.height(12.dp))
+        Sub(S(R.string.your_eq_with_the_correction))
+        Spacer(Modifier.height(4.dp))
+        GainsGraph(
+            dev.mainstein.audwyn.audio.Bands.gains(base, hp.correction(hp.left)),
+            dev.mainstein.audwyn.audio.Bands.gains(base, hp.correction(hp.right)),
+            dev.mainstein.audwyn.audio.Bands.gains(base),
+        )
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Legend(p.primary, S(R.string.left))
+            Legend(p.accent, S(R.string.right))
+            Legend(p.muted, S(R.string.stat_now))
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SecondaryButton(S(R.string.discard), Modifier.weight(1f), onClick = onCancel)
+            PrimaryButton(S(R.string.save_and_apply), Modifier.weight(2f)) { onDone(hp) }
         }
     }
 }
@@ -426,9 +447,11 @@ internal fun SoundCheckCard(core: Core) {
         synth.freq = when (c) { Check.SWEEP -> freqOf(sweep).toDouble(); Check.BOTH, Check.PHASE -> 250.0; else -> 1000.0 }
         synth.levelDb = -24.0
     }
-    DisposableEffect(check != null) {
+    // Silent as soon as the page starts to leave.
+    val audible = check != null && LocalPageActive.current
+    DisposableEffect(audible) {
         // Tuned before it starts, or a restart would begin on the ear chosen last time.
-        check?.let { tune(it); core.soundCheck.value = true; synth.start() }
+        if (audible) check?.let { tune(it); core.soundCheck.value = true; synth.start() }
         onDispose { synth.stop(); core.soundCheck.value = false }
     }
     LaunchedEffect(check, sweep) { check?.let(::tune) }
@@ -436,10 +459,11 @@ internal fun SoundCheckCard(core: Core) {
     Card {
         SoundStage(playing, sweep, hz(freqOf(sweep)))
         Spacer(Modifier.height(14.dp))
-        listOf(listOf(Check.LEFT, Check.RIGHT, Check.BOTH), listOf(Check.PHASE, Check.SWEEP)).forEachIndexed { i, row ->
+        // The ears in their real places, both of them in between; then the two tests that need a word of explanation.
+        listOf(listOf(Check.LEFT, Check.BOTH, Check.RIGHT), listOf(Check.PHASE, Check.SWEEP)).forEachIndexed { i, row ->
             if (i > 0) Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { c -> PillButton(S(c.label), Modifier.weight(1f), selected = check == c) { check = if (check == c) null else c; added = null } }
+            Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { c -> CheckTile(c, check == c, Modifier.weight(1f)) { check = if (check == c) null else c; added = null } }
             }
         }
         Expand(playing == Check.SWEEP) {
@@ -476,6 +500,69 @@ internal fun SoundCheckCard(core: Core) {
     NoteCard(R.drawable.ic_info, ToolColors.sky, null, S(R.string.turn_the_volume_down_first_left))
 }
 
+/** One test as a tile with a small picture of what it plays. A second tap stops it. */
+@Composable
+private fun CheckTile(check: Check, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    val shape = RoundedCornerShape(18.dp)
+    val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val lit = presence(on)
+    val text by androidx.compose.animation.animateColorAsState(if (on) p.onPrimary else p.text, androidx.compose.animation.core.tween(180), label = "tile")
+    val hint = when (check) { Check.PHASE -> S(R.string.phase_hint); Check.SWEEP -> S(R.string.sweep_hint); else -> null }
+    Column(
+        modifier.fillMaxHeight().pressScale(press).clip(shape)
+            .drawBehind { drawRect(androidx.compose.ui.graphics.lerp(p.bg, p.primary, lit.value)) }
+            .border(1.dp, if (on) p.primary else p.line, shape)
+            .selectable(on, press, androidx.compose.foundation.LocalIndication.current, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Canvas(Modifier.size(64.dp, 34.dp)) {
+            val strong = androidx.compose.ui.graphics.lerp(p.primary, p.onPrimary, lit.value)
+            val faint = androidx.compose.ui.graphics.lerp(p.track, p.onPrimary.copy(alpha = 0.4f), lit.value)
+            if (check == Check.PHASE || check == Check.SWEEP) waveSign(check, strong, faint) else headSign(check != Check.RIGHT, check != Check.LEFT, strong, faint)
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(S(check.label), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = text, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        if (hint != null) Text(hint, Modifier.padding(top = 2.dp), fontSize = 11.sp, lineHeight = 14.sp, color = if (on) text.copy(alpha = 0.75f) else p.muted, maxLines = 3, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+}
+
+/** A head from the front with an earbud on each side; sound comes from the ones that play. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.headSign(left: Boolean, right: Boolean, strong: androidx.compose.ui.graphics.Color, faint: androidx.compose.ui.graphics.Color) {
+    val line = Stroke(2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+    val c = center
+    drawOval(faint, Offset(c.x - 10.dp.toPx(), c.y - 13.dp.toPx()), androidx.compose.ui.geometry.Size(20.dp.toPx(), 26.dp.toPx()), style = line)
+    listOf(-1f to left, 1f to right).forEach { (side, plays) ->
+        val w = 5.dp.toPx(); val h = 12.dp.toPx()
+        val x = c.x + side * 13.5.dp.toPx()
+        drawRoundRect(if (plays) strong else faint, Offset(x - w / 2, c.y - h / 2), androidx.compose.ui.geometry.Size(w, h), androidx.compose.ui.geometry.CornerRadius(w / 2))
+        if (plays) listOf(7f, 12f).forEachIndexed { i, r ->
+            val reach = r.dp.toPx()
+            drawArc(
+                strong.copy(alpha = strong.alpha * (0.85f - i * 0.35f)), if (side < 0) 140f else -40f, 80f, false,
+                Offset(x + side * 1.dp.toPx() - reach, c.y - reach), androidx.compose.ui.geometry.Size(2 * reach, 2 * reach), style = line,
+            )
+        }
+    }
+}
+
+/** Two waves that cancel each other, or one that gets faster. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.waveSign(check: Check, strong: androidx.compose.ui.graphics.Color, faint: androidx.compose.ui.graphics.Color) {
+    val line = Stroke(2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+    fun wave(color: androidx.compose.ui.graphics.Color, y: (Float) -> Double) {
+        val path = Path()
+        for (i in 0..64) {
+            val x = i / 64f
+            val o = Offset(x * size.width, center.y - (y(x) * 11.dp.toPx()).toFloat())
+            if (i == 0) path.moveTo(o.x, o.y) else path.lineTo(o.x, o.y)
+        }
+        drawPath(path, color, style = line)
+    }
+    if (check == Check.SWEEP) wave(strong) { x -> kotlin.math.sin(2 * Math.PI * (0.8 * x + 3.2 * x * x * x)) }
+    else { wave(faint) { x -> -kotlin.math.sin(4 * Math.PI * x) }; wave(strong) { x -> kotlin.math.sin(4 * Math.PI * x) } }
+}
+
 /** What plays right now: which ear, in or out of step, or where the sweep is. */
 @Composable
 internal fun SoundStage(check: Check?, sweep: Float, tone: String) {
@@ -486,13 +573,17 @@ internal fun SoundStage(check: Check?, sweep: Float, tone: String) {
             SweepLine(sweep)
         } else {
             val shown = check?.takeIf { it != Check.SWEEP }
-            val time = if (shown != null) loop(1500) else null
             val left = shown != null && shown != Check.RIGHT
             val right = shown != null && shown != Check.LEFT
+            // Each ear swells and fades on its own, so one test turns into the next.
+            val inLeft = presence(left)
+            val inRight = presence(right)
+            val time = if (inLeft.lingers() || inRight.lingers()) loop(1500) else null
+            val against = presence(shown == Check.PHASE)
             Row(Modifier.fillMaxWidth().height(STAGE), verticalAlignment = Alignment.CenterVertically) {
-                EarCapsule("L", left, time, 0f)
-                Waves(shown, time, Modifier.weight(1f).height(56.dp).padding(horizontal = 6.dp))
-                EarCapsule("R", right, time, if (shown == Check.PHASE) 0.5f else 0f)
+                EarCapsule("L", left, inLeft, time) { 0f }
+                Waves(inLeft, inRight, against, time, Modifier.weight(1f).height(56.dp).padding(horizontal = 6.dp))
+                EarCapsule("R", right, inRight, time) { against.value / 2 }
             }
         }
     }
@@ -502,17 +593,17 @@ private val STAGE = 116.dp
 
 /** One ear: lit while it plays, with a ring that leaves it. [offset] puts the ring half a step behind for the inverted side. */
 @Composable
-private fun EarCapsule(letter: String, on: Boolean, time: androidx.compose.runtime.State<Float>?, offset: Float) {
+private fun EarCapsule(letter: String, on: Boolean, there: androidx.compose.runtime.State<Float>, time: androidx.compose.runtime.State<Float>?, offset: () -> Float) {
     val p = LocalPalette.current
     val motion = androidx.compose.animation.core.tween<androidx.compose.ui.graphics.Color>(180)
     val bg by androidx.compose.animation.animateColorAsState(if (on) p.primary else p.soft, motion, label = "capsule")
     val fg by androidx.compose.animation.animateColorAsState(if (on) p.onPrimary else p.muted, motion, label = "capsuleText")
     Box(Modifier.size(82.dp, 112.dp), contentAlignment = Alignment.Center) {
-        if (on && time != null) Canvas(Modifier.size(82.dp, 112.dp)) {
-            val q = (time.value + offset) % 1f
+        if (time != null) Canvas(Modifier.size(82.dp, 112.dp)) {
+            val q = (time.value + offset()) % 1f
             val gap = 10.dp.toPx() * (1f - q)
             drawRoundRect(
-                p.accent.copy(alpha = (1f - q) * 0.7f), Offset(gap, gap), androidx.compose.ui.geometry.Size(size.width - 2 * gap, size.height - 2 * gap),
+                p.accent.copy(alpha = ((1f - q) * 0.7f * there.value).coerceIn(0f, 1f)), Offset(gap, gap), androidx.compose.ui.geometry.Size(size.width - 2 * gap, size.height - 2 * gap),
                 androidx.compose.ui.geometry.CornerRadius(36.dp.toPx() - gap), style = Stroke(2.dp.toPx()),
             )
         }
@@ -527,34 +618,35 @@ private fun EarCapsule(letter: String, on: Boolean, time: androidx.compose.runti
     }
 }
 
-/** Waves from the ears that play towards the middle: mirrored when in step, upside down on the right when out of phase. */
+/**
+ * Waves from the ears that play towards the middle: mirrored when in step, upside down on the right when out of phase.
+ * [left] and [right] are how much each ear is there, [against] how far the right one is turned over.
+ */
 @Composable
-private fun Waves(check: Check?, time: androidx.compose.runtime.State<Float>?, modifier: Modifier) {
+private fun Waves(left: androidx.compose.runtime.State<Float>, right: androidx.compose.runtime.State<Float>, against: androidx.compose.runtime.State<Float>, time: androidx.compose.runtime.State<Float>?, modifier: Modifier) {
     val p = LocalPalette.current
     Canvas(modifier) {
         val mid = size.height / 2
-        if (check == null) { drawLine(p.line, Offset(0f, mid), Offset(size.width, mid), 2.5.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round); return@Canvas }
-        val t = time?.value ?: 0f
-        fun wave(from: Float, to: Float, color: androidx.compose.ui.graphics.Color, height: (Float) -> Float) {
+        val l = left.value.coerceIn(0f, 1f); val r = right.value.coerceIn(0f, 1f); val turned = against.value.coerceIn(0f, 1f)
+        val still = 1f - maxOf(l, r)
+        if (still > 0f) drawLine(p.line.copy(alpha = p.line.alpha * still), Offset(0f, mid), Offset(size.width, mid), 2.5.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+        val t = time?.value ?: return@Canvas
+        // One ear alone reaches the other side; two of them meet in the middle.
+        fun wave(there: Float, reach: Float, sign: Float, fromRight: Boolean, color: androidx.compose.ui.graphics.Color) {
+            if (there <= 0f) return
             val path = Path()
             for (i in 0..WAVE_POINTS) {
-                val x = from + (to - from) * i / WAVE_POINTS
-                val o = Offset(x * size.width, mid - height(x) * mid * 0.85f)
-                if (i == 0) path.moveTo(o.x, o.y) else path.lineTo(o.x, o.y)
+                // The way from the ear, 0 to 1; the wave fades along it.
+                val d = i / WAVE_POINTS.toFloat()
+                val h = kotlin.math.sin(2 * Math.PI * (3f * reach * d - t)).toFloat() * kotlin.math.cos(Math.PI / 2 * d).toFloat()
+                val x = (d * reach).let { if (fromRight) 1f - it else it } * size.width
+                val y = mid - sign * there * h * mid * 0.85f
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
-            drawPath(path, color, style = Stroke(2.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+            drawPath(path, color.copy(alpha = color.alpha * there), style = Stroke(2.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
         }
-        // [d] is the way from the ear, 0 to 1; the wave fades along it.
-        fun at(d: Float, cycles: Float) = kotlin.math.sin(2 * Math.PI * (cycles * d - t)).toFloat() * kotlin.math.cos(Math.PI / 2 * d).toFloat()
-        when (check) {
-            Check.LEFT -> wave(0f, 1f, p.primary) { at(it, 3f) }
-            Check.RIGHT -> wave(0f, 1f, p.primary) { at(1f - it, 3f) }
-            else -> {
-                val sign = if (check == Check.PHASE) -1f else 1f
-                wave(0f, 0.5f, p.primary) { at(it * 2, 1.5f) }
-                wave(0.5f, 1f, if (check == Check.PHASE) p.accent else p.primary) { sign * at((1f - it) * 2, 1.5f) }
-            }
-        }
+        wave(l, 1f - r / 2, 1f, false, p.primary)
+        wave(r, 1f - l / 2, 1f - 2 * turned, true, androidx.compose.ui.graphics.lerp(p.primary, p.accent, turned))
     }
 }
 

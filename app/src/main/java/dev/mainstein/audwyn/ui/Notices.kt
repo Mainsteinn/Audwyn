@@ -1,5 +1,7 @@
 package dev.mainstein.audwyn.ui
 
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -100,8 +102,10 @@ fun ViewDialog(onChoose: (Boolean) -> Unit) {
             listOf(Triple(true, R.string.view_basic, R.string.view_basic_text), Triple(false, R.string.advanced, R.string.view_advanced_text)).forEach { (value, title, text) ->
                 val on = basic == value
                 val shape = RoundedCornerShape(18.dp)
+                val edge by androidx.compose.animation.animateColorAsState(if (on) p.primary else p.line, androidx.compose.animation.core.tween(180), label = "edge")
+                val width by androidx.compose.animation.core.animateDpAsState(if (on) 2.dp else 1.dp, androidx.compose.animation.core.tween(180), label = "width")
                 Column(
-                    Modifier.padding(top = 10.dp).fillMaxWidth().clip(shape).border(if (on) 2.dp else 1.dp, if (on) p.primary else p.line, shape)
+                    Modifier.padding(top = 10.dp).fillMaxWidth().clip(shape).border(width, edge, shape)
                         .selectable(on, role = androidx.compose.ui.semantics.Role.RadioButton) { basic = value }.padding(horizontal = 16.dp, vertical = 14.dp),
                 ) {
                     Title(S(title))
@@ -149,22 +153,29 @@ fun FeatureDialog(features: List<WhatsNew.Feature>, title: String = S(R.string.a
     if (features.isEmpty()) { androidx.compose.runtime.LaunchedEffect(Unit) { onClose() }; return }
     val p = LocalPalette.current
     var page by remember { mutableIntStateOf(0) }
-    val f = features[page.coerceIn(0, features.lastIndex)]
     NoticeFrame(true, onClose) {
         Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.muted)
         Spacer(Modifier.height(16.dp))
-        Box(Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).background(p.soft), contentAlignment = Alignment.Center) {
-            Icon(f.icon, p.primary, 28.dp)
-        }
-        Spacer(Modifier.height(14.dp))
-        Text(S(f.title), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = p.text)
-        Spacer(Modifier.height(8.dp))
-        Text(S(f.text), fontSize = 14.sp, color = p.muted, lineHeight = 20.sp, modifier = Modifier.heightIn(min = 80.dp))
+        androidx.compose.animation.AnimatedContent(page.coerceIn(0, features.lastIndex), transitionSpec = { sideMotion(targetState > initialState, 8, 220) }, label = "feature") { i -> Column(Modifier.fillMaxWidth()) {
+            val f = features[i]
+            Box(Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).background(p.soft), contentAlignment = Alignment.Center) {
+                Icon(f.icon, p.primary, 28.dp)
+            }
+            Spacer(Modifier.height(14.dp))
+            Text(S(f.title), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = p.text)
+            Spacer(Modifier.height(8.dp))
+            Text(S(f.text), fontSize = 14.sp, color = p.muted, lineHeight = 20.sp, modifier = Modifier.heightIn(min = 80.dp))
+        } }
         Spacer(Modifier.height(16.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 features.indices.forEach { i ->
-                    Box(Modifier.size(if (i == page) 18.dp else 6.dp, 6.dp).clip(CircleShape).background(if (i == page) p.primary else p.track))
+                    val at = presence(i == page)
+                    Box(Modifier.layout { dot, _ ->
+                        val w = (6 + 12 * at.value).dp.roundToPx(); val h = 6.dp.roundToPx()
+                        val placed = dot.measure(androidx.compose.ui.unit.Constraints.fixed(w, h))
+                        layout(w, h) { placed.place(0, 0) }
+                    }.drawBehind { drawRoundRect(androidx.compose.ui.graphics.lerp(p.track, p.primary, at.value), cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2)) })
                 }
             }
             if (page > 0) { SecondaryButton(S(R.string.back)) { page-- }; Spacer(Modifier.width(8.dp)) }
