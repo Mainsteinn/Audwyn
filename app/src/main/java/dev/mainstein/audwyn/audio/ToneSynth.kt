@@ -3,6 +3,7 @@ package dev.mainstein.audwyn.audio
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.util.Log
 import kotlin.math.PI
 import kotlin.math.pow
 import kotlin.math.sin
@@ -38,12 +39,19 @@ class ToneSynth {
 
     private fun loop(running: java.util.concurrent.atomic.AtomicBoolean) {
         val chunk = RATE / 100
-        val track = AudioTrack.Builder()
+        // Phones and Bluetooth outputs differ in the smallest buffer they take; a sound that can't play is only silent.
+        val min = AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_FLOAT)
+        val track = try { AudioTrack.Builder()
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
             .setAudioFormat(AudioFormat.Builder().setSampleRate(RATE).setEncoding(AudioFormat.ENCODING_PCM_FLOAT).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build())
-            .setBufferSizeInBytes(chunk * 2 * 4 * 4)
+            .setBufferSizeInBytes(maxOf(chunk * 2 * 4 * 4, min))
             .setTransferMode(AudioTrack.MODE_STREAM)
             .build()
+        } catch (e: RuntimeException) {
+            Log.w("ToneSynth", "Can't open an audio track", e)
+            running.set(false)
+            return
+        }
         val buf = FloatArray(chunk * 2)
         var phase = 0.0
         var amp = 0.0
@@ -68,7 +76,7 @@ class ToneSynth {
                     buf[2 * i] = if (routed == 1) 0f else v
                     buf[2 * i + 1] = when (routed) { 0 -> 0f; 3 -> -v; else -> v }
                 }
-                track.write(buf, 0, buf.size, AudioTrack.WRITE_BLOCKING)
+                if (track.write(buf, 0, buf.size, AudioTrack.WRITE_BLOCKING) < 0) break
             }
             // Ramp down before stopping.
             for (r in 0 until 5) {
@@ -80,7 +88,10 @@ class ToneSynth {
                 }
                 track.write(buf, 0, buf.size, AudioTrack.WRITE_BLOCKING)
             }
+        } catch (e: RuntimeException) {
+            Log.w("ToneSynth", "Playback stopped", e)
         } finally {
+            running.set(false)
             runCatching { track.stop() }
             track.release()
         }

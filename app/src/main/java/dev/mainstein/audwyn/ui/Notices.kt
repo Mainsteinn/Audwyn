@@ -37,12 +37,16 @@ import dev.mainstein.audwyn.R
 import dev.mainstein.audwyn.S
 import dev.mainstein.audwyn.Core
 import dev.mainstein.audwyn.data.WhatsNew
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 
 /** Shows the disclaimer on first launch, then the feature tour or the list of changes after an update. */
 @Composable
 fun StartNotices(core: Core) {
-    val state by core.store.state.collectAsState()
+    // Only what decides the notice, so moving a slider doesn't recompose this.
+    val first = remember { core.store.state.value }
+    val state by remember { core.store.state.distinctUntilChanged { a, b -> a.disclaimerAccepted == b.disclaimerAccepted && a.seenVersion == b.seenVersion && a.onboarded == b.onboarded } }
+        .collectAsState(first)
     val current = BuildConfig.VERSION_CODE
     when (WhatsNew.pending(state, current)) {
         WhatsNew.Notice.DISCLAIMER -> DisclaimerDialog(dismissable = false) { core.store.update { WhatsNew.accept(it, current) } }
@@ -110,7 +114,7 @@ fun ChangesDialog(releases: List<WhatsNew.Release>, title: String = S(R.string.w
 /** One feature per page, with Next and a page indicator. */
 @Composable
 fun FeatureDialog(features: List<WhatsNew.Feature>, title: String = S(R.string.audwyn_at_a_glance), onClose: () -> Unit) {
-    if (features.isEmpty()) { onClose(); return }
+    if (features.isEmpty()) { androidx.compose.runtime.LaunchedEffect(Unit) { onClose() }; return }
     val p = LocalPalette.current
     var page by remember { mutableIntStateOf(0) }
     val f = features[page.coerceIn(0, features.lastIndex)]

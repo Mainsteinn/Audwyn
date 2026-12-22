@@ -80,6 +80,9 @@ interface BrandProtocol {
     fun tick(now: Long): List<ByteArray> = emptyList()
 }
 
+/** Milliseconds that only ever move forward, for timeouts: the wall clock jumps when the phone syncs its time. */
+internal fun monotonicMs(): Long = System.nanoTime() / 1_000_000
+
 /** Firmware strings come from the headset: keep printable ASCII only, short. */
 internal fun firmwareText(b: ByteArray): String? =
     b.takeWhile { it != 0.toByte() }.filter { it in 0x20..0x7E }.take(32).map { it.toInt().toChar() }.joinToString("").trim().ifEmpty { null }

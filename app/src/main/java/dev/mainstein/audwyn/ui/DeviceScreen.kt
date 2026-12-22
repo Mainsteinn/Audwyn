@@ -392,7 +392,7 @@ private fun ShareCard(core: Core, h: dev.mainstein.audwyn.bt.Headset, profile: D
             if (profile.shareLink) S(R.string.share_on_hint) else if (wearable) S(R.string.galaxy_wearable_found) else S(R.string.share_off_hint),
         ) {
             InfoButton(S(R.string.share_with_the_headsets_own_app), S(R.string.share_explained))
-            Toggle(profile.shareLink, { on -> core.store.updateDevice(h.address) { it.copy(name = it.name.ifEmpty { h.name }, shareLink = on) } })
+            Toggle(profile.shareLink, { on -> core.store.updateDevice(h.address) { it.copy(shareLink = on) } })
         }
     }
 }

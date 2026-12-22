@@ -22,7 +22,8 @@ data class CodecInfo(val type: Int, val sampleRate: Int, val bits: Int, val spec
         1 -> 256
         2 -> if (sampleRateHz == 44100) 352 else 384
         3 -> if (sampleRateHz == 44100) 529 else 576
-        4 -> when (specific1 % 10) {
+        // 0 means the phone didn't say; the quality index is then unknown.
+        4 -> if (specific1 <= 0L || sampleRateHz == 0) null else when (specific1 % 10) {
             0L -> if (sampleRateHz % 44100 == 0) 909 else 990
             1L -> if (sampleRateHz % 44100 == 0) 606 else 660
             2L -> if (sampleRateHz % 44100 == 0) 303 else 330

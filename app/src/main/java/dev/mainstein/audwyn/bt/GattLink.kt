@@ -10,7 +10,7 @@ import android.bluetooth.BluetoothProfile
 import android.content.Context
 import android.os.Build
 import android.os.Handler
-import android.os.Looper
+import android.os.HandlerThread
 import android.util.Log
 import java.util.UUID
 
@@ -37,7 +37,9 @@ class GattLink(
     }
 
     private val lock = Any()
-    private val main = Handler(Looper.getMainLooper())
+    // Its own thread: the stack's calls and the lock shared with its callbacks never hold up the screen.
+    private val thread = HandlerThread("gatt-link").apply { start() }
+    private val worker = Handler(thread.looper)
     @Volatile private var closed = false
     private var gatt: BluetoothGatt? = null
     private var protocol: BrandProtocol? = null
@@ -57,15 +59,16 @@ class GattLink(
         override fun run() {
             if (closed) return
             tick()
-            main.postDelayed(this, 1_000)
+            // tick() may have ended the link for good.
+            if (!closed) worker.postDelayed(this, 1_000)
         }
     }
 
     override fun start() {
         onStatus("Trying Bluetooth LE…", true)
         log.event("LE: connecting")
-        connect()
-        main.postDelayed(ticker, 1_000)
+        worker.post { connect() }
+        worker.postDelayed(ticker, 1_000)
     }
 
     private fun connect() {
@@ -77,30 +80,32 @@ class GattLink(
             }.onFailure { Log.w(TAG, "connectGatt failed", it) }.getOrNull()
             if (g == null) { giveUpLocked("LE: can't connect"); return }
             gatt = g
-            openedAt = System.currentTimeMillis()
+            openedAt = monotonicMs()
         }
     }
 
-    override fun setNoise(mode: NoiseMode) {
+    private fun later(block: () -> Unit) { worker.post { runCatching(block) } }
+
+    override fun setNoise(mode: NoiseMode) = later {
         synchronized(lock) {
-            val p = protocol ?: return
-            if (writeChar == null || !state.noiseSettable || mode !in state.noiseModes) return
+            val p = protocol ?: return@later
+            if (writeChar == null || !state.noiseSettable || mode !in state.noiseModes) return@later
             val frames = runCatching { p.setNoise(mode, state) }.getOrDefault(emptyList())
-            if (frames.isEmpty()) return
+            if (frames.isEmpty()) return@later
             send(frames)
             chosen = mode
-            chosenAt = System.currentTimeMillis()
+            chosenAt = monotonicMs()
             state = state.copy(noise = mode)
             onState(state)
         }
     }
 
-    override fun setExtra(id: String, value: Int) {
+    override fun setExtra(id: String, value: Int) = later {
         synchronized(lock) {
-            val p = protocol ?: return
-            if (writeChar == null || state.extras.none { it.id == id }) return
+            val p = protocol ?: return@later
+            if (writeChar == null || state.extras.none { it.id == id }) return@later
             val frames = runCatching { p.setExtra(id, value, state) }.getOrDefault(emptyList())
-            if (frames.isEmpty()) return
+            if (frames.isEmpty()) return@later
             send(frames)
             state = state.withExtra(id, value)
             onState(state)
@@ -109,20 +114,25 @@ class GattLink(
 
     override fun close() {
         closed = true
-        main.removeCallbacksAndMessages(null)
-        synchronized(lock) {
-            val g = gatt
-            gatt = null
-            protocol = null
-            queue.clear()
-            runCatching { g?.disconnect() }
-            runCatching { g?.close() }
-        }
+        worker.removeCallbacksAndMessages(null)
+        // The caller may be the main thread, and the stack can be slow to let go. A thread that has already ended
+        // takes no more work: then there is at most a leftover to clear, right here.
+        if (!worker.post { release(); thread.quitSafely() }) release()
+    }
+
+    private fun release() = synchronized(lock) {
+        val g = gatt
+        gatt = null
+        protocol = null
+        queue.clear()
+        runCatching { g?.disconnect() }
+        runCatching { g?.close() }
+        Unit
     }
 
     private fun tick() {
         synchronized(lock) {
-            val now = System.currentTimeMillis()
+            val now = monotonicMs()
             // A connection that never got as far as an answer is not going to.
             if (!confirmed && openedAt != 0L && now - openedAt > PROBE_MS) {
                 if (!everConfirmed) { giveUpLocked("LE: no answer"); return }
@@ -155,6 +165,8 @@ class GattLink(
             synchronized(lock) {
                 if (closed || g != gatt) return
                 if (status == BluetoothGatt.GATT_SUCCESS) mtu = value
+                // The headset may renegotiate later: the services are known by then.
+                if (protocol != null) return
                 g.discoverServices()
             }
         }
@@ -202,7 +214,7 @@ class GattLink(
         protocol = p
         writeChar = w
         confirmed = false
-        openedAt = System.currentTimeMillis()
+        openedAt = monotonicMs()
         state = p.initialState.copy(left = state.left, right = state.right, case = state.case, single = state.single)
         val type = if (spec.withResponse && w.properties and BluetoothGattCharacteristic.PROPERTY_WRITE != 0) {
             BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
@@ -232,7 +244,7 @@ class GattLink(
                 onStatus(p.name, false)
             }
             val pick = chosen
-            val now = System.currentTimeMillis()
+            val now = monotonicMs()
             val shown = if (pick != null && next.noise != pick && now - chosenAt < HOLD_MS && pick in next.noiseModes) next.copy(noise = pick) else next
             if (pick != null && (next.noise == pick || now - chosenAt >= HOLD_MS)) chosen = null
             state = shown
@@ -245,6 +257,8 @@ class GattLink(
         val w = writeChar ?: return
         val max = (mtu - 3).coerceAtLeast(20)
         for (f in frames) {
+            // A stuck link: skip whole messages rather than cut one, or a notification setup, in half.
+            if (queue.size + f.size / max + 1 > MAX_QUEUE) { log.event("LE: queue full, message skipped"); break }
             var i = 0
             while (i < f.size) {
                 val end = minOf(f.size, i + max)
@@ -253,7 +267,6 @@ class GattLink(
             }
             if (f.isEmpty()) queue.addLast(Op.Write(w, f, writeType))
         }
-        if (queue.size > MAX_QUEUE) repeat(queue.size - MAX_QUEUE) { queue.removeFirst() }
         if (busySince == 0L) next()
     }
 
@@ -275,7 +288,7 @@ class GattLink(
                     else @Suppress("DEPRECATION") run { op.c.writeType = op.type; op.c.value = op.bytes; g.writeCharacteristic(op.c) }
                 }
             }
-            if (ok) { busySince = System.currentTimeMillis(); return }
+            if (ok) { busySince = monotonicMs(); return }
         }
         busySince = 0L
     }
@@ -291,7 +304,14 @@ class GattLink(
         openedAt = 0L
         runCatching { g?.close() }
         if (closed) return
-        if (retry >= RETRY_DELAYS_MS.size) { main.removeCallbacks(ticker); onStatus("Bluetooth LE: connection lost", false); return }
+        if (retry >= RETRY_DELAYS_MS.size) {
+            // Out of retries: the link is over, so its thread and its once-a-second check end too.
+            closed = true
+            worker.removeCallbacksAndMessages(null)
+            thread.quitSafely()
+            onStatus("Bluetooth LE: connection lost", false)
+            return
+        }
         reconnectLater(RETRY_DELAYS_MS[retry++])
     }
 
@@ -300,14 +320,15 @@ class GattLink(
         gatt = null
         runCatching { g?.close() }
         openedAt = 0L
-        main.postDelayed({ connect() }, ms)
+        worker.postDelayed({ connect() }, ms)
     }
 
     private fun giveUpLocked(why: String) {
         if (closed) return
         log.event(why)
         closed = true
-        main.removeCallbacksAndMessages(null)
+        worker.removeCallbacksAndMessages(null)
+        thread.quitSafely()
         val g = gatt
         gatt = null
         protocol = null

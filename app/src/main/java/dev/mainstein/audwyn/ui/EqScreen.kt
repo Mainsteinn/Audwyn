@@ -7,7 +7,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -112,6 +114,24 @@ import kotlin.math.pow
 private val RANGES = listOf(6f, 12f, 24f)
 private const val HISTORY = 30
 
+/** How the graph of one headset is shown; shared by the main graph and its pinned copy. */
+private class GraphView(comparing: MutableState<Boolean>, advanced: MutableState<Boolean>, range: MutableFloatState) {
+    var comparing by comparing
+    var advanced by advanced
+    var range by range
+    /** The preset last picked, not state: it only tells the graph when to glide. */
+    var lastPreset: PresetRef? = null
+    val shownRange get() = if (advanced) range else GraphicEq.RANGE
+}
+
+@Composable
+private fun rememberGraphView(address: String, profile: DeviceProfile): GraphView {
+    val comparing = remember { mutableStateOf(false) }
+    val advanced = rememberSaveable(address) { mutableStateOf(profile.preset.kind == PresetKind.CUSTOM && GraphicEq.exact(profile.custom) == null) }
+    val range = rememberSaveable { mutableFloatStateOf(12f) }
+    return remember(address, advanced) { GraphView(comparing, advanced, range) }
+}
+
 @Composable
 fun EqScreen(core: Core) {
     val target by core.target.collectAsState()
@@ -124,14 +144,23 @@ fun EqScreen(core: Core) {
     // Once the main graph scrolls away, a small copy stays pinned at the top while sliders and filters are edited.
     val scroll = rememberScrollState()
     var graphEnd by remember { mutableIntStateOf(Int.MAX_VALUE) }
-    var mini by remember { mutableStateOf<EqCurve?>(null) }
-    var miniRange by remember { mutableFloatStateOf(12f) }
-    var miniKey by remember { mutableStateOf<Any?>(null) }
     val volume by core.volume.level.collectAsState()
+    // Worked out here, above the page, so the main graph and the pinned copy always draw the same thing.
+    val profile = editing?.let { state.devices[it] ?: DeviceProfile(name = target?.name.orEmpty()) }
+    val view = if (editing != null && profile != null) rememberGraphView(editing, profile) else null
+    // What plays: the preset plus bass, treble and dynamic loudness at the current volume.
+    val played = remember(profile, volume, state.hearing, state.saved, db, view?.comparing) {
+        if (profile == null || view?.comparing == true) EqCurve.FLAT else core.playedCurve(profile, volume)
+    }
+    // Only a new preset, measurement or A/B switch glides the graph; slider moves follow the finger.
+    // The first edit turns a preset into Custom; that switch keeps the key, so the drag isn't slowed either.
+    // Picking the Custom chip sets the key itself, so that switch glides like any other preset.
+    if (view != null && profile != null && (profile.preset.kind != PresetKind.CUSTOM || view.lastPreset == null)) view.lastPreset = profile.preset
+    val glide = Triple(view?.lastPreset, profile?.measurement, view?.comparing)
     val pinned by remember { derivedStateOf { scroll.value > graphEnd } }
     Screen(scroll, overlay = {
         androidx.compose.animation.AnimatedVisibility(
-            pinned && mini != null && editing != null,
+            pinned && view != null,
             Modifier.align(Alignment.TopCenter),
             enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInVertically { -it },
             exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.slideOutVertically { -it },
@@ -141,10 +170,10 @@ fun EqScreen(core: Core) {
                 Modifier.widthIn(max = 640.dp).fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 6.dp)
                     .shadow(8.dp, RoundedCornerShape(18.dp), ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.14f))
                     .clip(RoundedCornerShape(18.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(18.dp)).padding(10.dp),
-            ) { mini?.let { CurveGraph(it, Modifier.fillMaxWidth().height(56.dp), range = miniRange, glideKey = miniKey) } }
+            ) { if (view != null) CurveGraph(played, Modifier.fillMaxWidth().height(56.dp), range = view.shownRange, glideKey = glide) }
         }
     }) {
-        if (editing == null) {
+        if (editing == null || profile == null || view == null) {
             Header(S(R.string.tile_eq), S(R.string.no_headset_2))
             Card {
                 Sub(S(R.string.connect_a_headset_or_plug_in), maxLines = 3)
@@ -161,14 +190,11 @@ fun EqScreen(core: Core) {
         }
         val address = editing
         val offline = target == null
-        val profile = state.devices[address] ?: DeviceProfile(name = target?.name.orEmpty())
         val hName = Labels.of(profile.name.ifEmpty { target?.name ?: S(R.string.headset) })
-        var comparing by remember { mutableStateOf(false) }
         fun update(t: (DeviceProfile) -> DeviceProfile) = core.store.updateDevice(address, t)
         val model = profile.model?.let { db?.find(it, profile.measurement) }
         val shown = core.curveOf(profile.preset, profile)
         var selected by remember(address) { mutableIntStateOf(-1) }
-        var range by rememberSaveable { mutableFloatStateOf(12f) }
         val history = remember(address) { mutableStateListOf<Pair<EqCurve, PresetRef>>() }
         var lastPush by remember(address) { mutableStateOf(0L) }
         // Every edit becomes the custom curve. Edits close together (a drag, a held stepper) share one undo step.
@@ -212,38 +238,30 @@ fun EqScreen(core: Core) {
             }
         }
 
-        var advanced by rememberSaveable(address) { mutableStateOf(profile.preset.kind == PresetKind.CUSTOM && GraphicEq.exact(profile.custom) == null) }
         val undo = {
             history.removeLastOrNull()?.let { (custom, preset) -> lastPush = 0L; selected = -1; update { it.copy(custom = custom, preset = preset) } }
             Unit
         }
 
-        val graphShown = if (comparing) EqCurve.FLAT else shown
-        // What plays: the preset plus bass, treble and dynamic loudness at the current volume.
-        val played = if (comparing) EqCurve.FLAT else core.playedCurve(profile, volume)
-        // Only a new preset, measurement or A/B switch glides the graph; slider moves follow the finger.
-        // The first edit turns a preset into Custom; that switch keeps the key, so the drag isn't slowed either.
-        // Picking the Custom chip sets the key itself, so that switch glides like any other preset.
-        val lastPreset = remember(address) { arrayOf<PresetRef?>(null) }
-        if (profile.preset.kind != PresetKind.CUSTOM || lastPreset[0] == null) lastPreset[0] = profile.preset
-        val glide = Triple(lastPreset[0], profile.measurement, comparing)
-        SideEffect { mini = played; miniRange = if (advanced) range else GraphicEq.RANGE; miniKey = glide }
+        val graphShown = if (view.comparing) EqCurve.FLAT else shown
+        // With the headroom for the real boost, hearing correction included: exactly what the engine sets.
+        val preamp = remember(profile, volume, state.hearing, state.saved, db, view.comparing) { if (view.comparing) 0f else core.output(profile).preamp }
         Card(Modifier.onGloballyPositioned { graphEnd = (it.positionInParent().y + it.size.height).toInt() }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Title(presetLabel(profile.preset, profile), Modifier.weight(1f))
                 // The preamp that actually plays: it follows strength, tone, loudness and A/B.
-                Sub(S(R.string.preamp_db, fmt(played.preamp)))
+                Sub(S(R.string.preamp_db, fmt(preamp)))
             }
             Spacer(Modifier.height(8.dp))
             EditableGraph(
                 // Simple mode shows what you hear; Advanced shows the filters you edit, with their handles.
-                curve = if (advanced) graphShown else played,
+                curve = if (view.advanced) graphShown else played,
                 compare = model?.curve?.takeIf { profile.preset.kind == PresetKind.CUSTOM },
-                range = if (advanced) range else GraphicEq.RANGE,
-                selected = if (advanced) selected else -1,
-                editable = advanced,
+                range = view.shownRange,
+                selected = if (view.advanced) selected else -1,
+                editable = view.advanced,
                 // The dots are what the 40-band processor plays, so strength, bass, treble and loudness move them too.
-                applied = if (advanced) remember(played) { dev.mainstein.audwyn.audio.Bands.gains(played) } else null,
+                applied = if (view.advanced) remember(played) { dev.mainstein.audwyn.audio.Bands.gains(played) } else null,
                 glideKey = glide,
                 onSelect = { selected = it },
                 onEdit = ::edit,
@@ -251,13 +269,13 @@ fun EqScreen(core: Core) {
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 listOf("20", "100", "1k", "10k", "20k").forEach { Sub(it) }
             }
-            if (advanced) Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (view.advanced) Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(S(R.string.curve), fontSize = 11.sp, color = LocalPalette.current.primary)
                 Text(S(R.string.what_the_band_processor_plays), fontSize = 11.sp, color = LocalPalette.current.muted)
                 if (profile.preset.kind == PresetKind.CUSTOM && model != null) Text(S(R.string.model), fontSize = 11.sp, color = LocalPalette.current.accent)
             }
             Spacer(Modifier.height(10.dp))
-            PresetChips(profile, compact = true, saved = remember(state.saved) { state.saved.keys.toList() }) { ref -> lastPreset[0] = ref; update { it.copy(preset = ref, eqEnabled = true) } }
+            PresetChips(profile, compact = true, saved = remember(state.saved) { state.saved.keys.toList() }) { ref -> view.lastPreset = ref; update { it.copy(preset = ref, eqEnabled = true) } }
             if (profile.preset.kind != PresetKind.FLAT) {
                 val pct = Math.round(profile.strength * 100)
                 LabeledSlider(S(R.string.strength), "$pct%", profile.strength) { f ->
@@ -266,7 +284,7 @@ fun EqScreen(core: Core) {
                 }
             }
             Spacer(Modifier.height(10.dp))
-            CompareRow(core, profile.eqEnabled && !offline) { comparing = it }
+            CompareRow(core, profile.eqEnabled && !offline) { view.comparing = it }
         }
 
         // Below the graph, one section at a time keeps the screen short.
@@ -276,12 +294,12 @@ fun EqScreen(core: Core) {
         when (section) {
             0 -> {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
-                    Sub(if (advanced) S(R.string.parametric_filters) else S(R.string.n_10_bands), Modifier.weight(1f))
-                    Chip(S(R.string.simple), !advanced) { advanced = false; selected = -1 }
+                    Sub(if (view.advanced) S(R.string.parametric_filters) else S(R.string.n_10_bands), Modifier.weight(1f))
+                    Chip(S(R.string.simple), !view.advanced) { view.advanced = false; selected = -1 }
                     Spacer(Modifier.width(6.dp))
-                    Chip(S(R.string.advanced), advanced) { advanced = true; selected = -1 }
+                    Chip(S(R.string.advanced), view.advanced) { view.advanced = true; selected = -1 }
                 }
-                if (!advanced) {
+                if (!view.advanced) {
                     BandsCard(shown, exact = GraphicEq.exact(shown) != null, canUndo = history.isNotEmpty(), onUndo = undo) { gains ->
                         edit(GraphicEq.curve(gains, shown.preamp.coerceAtMost(0f)))
                     }
@@ -289,13 +307,13 @@ fun EqScreen(core: Core) {
                     Card {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Sub(S(R.string.graph_scale), Modifier.weight(1f))
-                            RANGES.forEach { r -> Chip("±${r.toInt()} dB", range == r) { range = r } }
+                            RANGES.forEach { r -> Chip("±${r.toInt()} dB", view.range == r) { view.range = r } }
                         }
                         Sub(S(R.string.drag_a_point_on_the_graph), Modifier.padding(top = 8.dp), maxLines = 2)
                     }
                     FilterList(
                         curve = shown,
-                        range = range,
+                        range = view.range,
                         selected = selected,
                         onSelect = { selected = it },
                         canUndo = history.isNotEmpty(),
@@ -326,7 +344,7 @@ fun EqScreen(core: Core) {
             3 -> PerAppSection(core)
             else -> {
                 TemplatesCard(model) { c -> edit(c) }
-                SavedCard(core, address, profile, shown) { ref -> lastPreset[0] = ref; update { it.copy(preset = ref, eqEnabled = true) } }
+                SavedCard(core, address, profile, shown) { ref -> view.lastPreset = ref; update { it.copy(preset = ref, eqEnabled = true) } }
                 ShareCard(hName, core.effectiveCurve(profile), profileText = {
                     EqText.profileText(hName, model?.name, presetLabel(profile.preset, profile), profile.bass, profile.treble, profile.balance, core.effectiveCurve(profile))
                 }) { imported -> update { it.copy(custom = imported, preset = PresetRef(PresetKind.CUSTOM), eqEnabled = true) } }
@@ -697,18 +715,29 @@ fun LabeledSlider(label: String, value: String, fraction: Float, onChange: (Floa
     }
 }
 
+/** What a search found, with the brand it was for: the results stay up a moment while the next name is typed. */
+private class ModelHits(val exact: List<AutoEqEntry>, val ofBrand: List<AutoEqEntry>, val brand: String)
+
 @Composable
 private fun ModelSearch(core: Core, name: String, onDismiss: () -> Unit, onPick: (AutoEqEntry) -> Unit) {
     val p = LocalPalette.current
     val db by core.db.collectAsState()
     var query by remember { mutableStateOf(dev.mainstein.audwyn.data.cleanName(name)) }
     var form by remember { mutableStateOf<dev.mainstein.audwyn.data.Form?>(null) }
-    val results = remember(query, db, form) { db?.search(query, form = form).orEmpty() }
+    // Six thousand names per letter typed: searched off the main thread, once the typing pauses.
+    var found by remember { mutableStateOf<ModelHits?>(null) }
     // Nothing for the full name: offer the brand's models (its first word) instead of an empty list.
-    val brand = query.trim().substringBefore(' ')
-    val fallback = remember(results, brand, db, form) {
-        if (results.isEmpty() && brand.length >= 2 && brand != query.trim()) db?.search(brand, form = form).orEmpty() else emptyList()
+    LaunchedEffect(query, db, form) {
+        val brand = query.trim().substringBefore(' ')
+        val d = db ?: return@LaunchedEffect
+        if (found != null) delay(100)
+        found = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            val hits = d.search(query, form = form)
+            ModelHits(hits, if (hits.isEmpty() && brand.length >= 2 && brand != query.trim()) d.search(brand, form = form) else emptyList(), brand)
+        }
     }
+    val results = found?.exact.orEmpty()
+    val fallback = found?.ofBrand.orEmpty()
     Sheet(onDismiss) {
         Column(Modifier.fillMaxWidth()) {
             Title(S(R.string.find_your_headphones))
@@ -729,7 +758,7 @@ private fun ModelSearch(core: Core, name: String, onDismiss: () -> Unit, onPick:
                     .forEach { (f, label) -> Chip(label, form == f) { form = f } }
             }
             val shownList = results.ifEmpty { fallback }
-            if (results.isEmpty() && fallback.isNotEmpty()) Sub(S(R.string.no_exact_match_models_from, brand), Modifier.padding(start = 8.dp, top = 8.dp))
+            if (results.isEmpty() && fallback.isNotEmpty()) Sub(S(R.string.no_exact_match_models_from, found?.brand.orEmpty()), Modifier.padding(start = 8.dp, top = 8.dp))
             if (shownList.size >= 60) Sub(S(R.string.showing_the_first_type_more_of), Modifier.padding(start = 8.dp, top = 6.dp), maxLines = 2)
             Spacer(Modifier.height(4.dp))
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
@@ -740,7 +769,7 @@ private fun ModelSearch(core: Core, name: String, onDismiss: () -> Unit, onPick:
                     }
                 }
             }
-            if (shownList.isEmpty()) Sub(S(R.string.no_match_try_the_brand_or), Modifier.padding(8.dp))
+            if (found != null && shownList.isEmpty()) Sub(S(R.string.no_match_try_the_brand_or), Modifier.padding(8.dp))
         }
     }
 }
@@ -833,10 +862,10 @@ private fun BandSlider(label: String, value: Float, modifier: Modifier, onChange
 @Composable
 private fun TemplatesCard(model: Entry?, onPick: (EqCurve) -> Unit) {
     val p = LocalPalette.current
-    val items = buildList {
+    val items = remember(model) { buildList {
         model?.let { add(S(R.string.recommended) to it.curve) }
         GraphicEq.TEMPLATES.forEach { (name, g) -> add(Labels.of(name) to GraphicEq.curve(g, -(g.maxOrNull() ?: 0f).coerceAtLeast(0f))) }
-    }
+    } }
     Card(padding = 0.dp) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp)) {
             Title(S(R.string.templates))
@@ -851,7 +880,7 @@ private fun TemplatesCard(model: Entry?, onPick: (EqCurve) -> Unit) {
                     Modifier.width(118.dp).clip(RoundedCornerShape(14.dp)).background(p.bg)
                         .clickable(role = Role.Button) { onPick(c) }.padding(10.dp),
                 ) {
-                    CurveGraph(c.copy(preamp = 0f), Modifier.fillMaxWidth().height(40.dp), range = GraphicEq.RANGE)
+                    CurveGraph(c, Modifier.fillMaxWidth().height(40.dp), range = GraphicEq.RANGE)
                     Spacer(Modifier.height(6.dp))
                     Text(name, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.text, maxLines = 1)
                 }
@@ -902,7 +931,25 @@ private fun SavedCard(core: Core, address: String, profile: DeviceProfile, curre
             Title(S(R.string.my_presets), Modifier.weight(1f))
             if (chosen != null) SmallAction(S(R.string.delete), true) {
                 val before = core.store.state.value
-                undoBar.show(S(R.string.deleted_1, chosen)) { core.store.update { it.copy(saved = before.saved, devices = before.devices) } }
+                undoBar.show(S(R.string.deleted_1, chosen)) {
+                    // Puts back the preset and what pointed at it; anything changed since stays.
+                    core.store.update { s ->
+                        val gone = PresetRef(PresetKind.SAVED, chosen)
+                        val curve = before.saved[chosen] ?: return@update s
+                        s.copy(
+                            saved = if (chosen in s.saved) s.saved else s.saved + (chosen to curve),
+                            devices = s.devices.mapValues { (k, d) ->
+                                val old = before.devices[k] ?: return@mapValues d
+                                val back = old.preset == gone && d.preset == PresetRef(PresetKind.CUSTOM) && d.custom == curve
+                                d.copy(
+                                    preset = if (back) gone else d.preset,
+                                    custom = if (back) old.custom else d.custom,
+                                    appPresets = d.appPresets.mapValues { (app, r) -> if (old.appPresets[app] == gone && r == PresetRef(PresetKind.CUSTOM)) gone else r },
+                                )
+                            },
+                        )
+                    }
+                }
                 // Every headset or app still pointing at it keeps the sound, as its custom curve.
                 core.store.update { s ->
                     val curve = s.saved[chosen] ?: current

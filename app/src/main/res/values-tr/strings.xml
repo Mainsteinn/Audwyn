@@ -468,4 +468,7 @@
     <string name="wn_mono_and_info">Mono ses durumunu gösterir ve sistem ayarını açar. Uzamsal ses ve ekolayzır için (i) düğmesinin arkasında kısa açıklamalar var.</string>
     <string name="wn_hearing_volume">İşitme testi medya ses seviyesini gösterir ve test sırasında değişirse uyarır. Uygulama seçicide müzik ve video uygulamaları önce gelir.</string>
     <string name="wn_only_headphones">Araç teypleri, radyolar ve hoparlörler rahat bırakılır: Audwyn onlara hiç bağlanmaz ve ekolayzırları kapalı başlar.</string>
+    <string name="no_file_picker">Bu telefonda dosya seçebilecek bir uygulama yok.</string>
+    <string name="wn_smoother">Akıcılık ve sağlamlık: grafikler daha hızlı çizilir, arama yazarken takılmaz, meşgul bir kulaklık ekranı dondurmaz. Mikrofon testi yarıda kesilince ses yolunu hep geri verir.</string>
+    <string name="wn_accurate">Doğruluk: kalan süre tahmini, düşük pil uyarısı, dinleme süresi ve JBL ile Sony pil bilgisi düzeltildi. Telefonu çevirmek işitme testini sıfırlamaz.</string>
 </resources>

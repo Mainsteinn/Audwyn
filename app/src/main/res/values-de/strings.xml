@@ -468,4 +468,7 @@
     <string name="wn_mono_and_info">Mono-Audio zeigt seinen Status und öffnet den Systemschalter. Raumklang und Equalizer haben kurze Erklärungen hinter der (i)-Taste.</string>
     <string name="wn_hearing_volume">Der Hörtest zeigt die Medienlautstärke und warnt, wenn sie sich während des Tests ändert. Musik- und Video-Apps stehen in der App-Auswahl oben.</string>
     <string name="wn_only_headphones">Autoradios, Radios und Lautsprecher bleiben unberührt: Audwyn baut keine Verbindung zu ihnen auf, und ihr Equalizer ist anfangs aus.</string>
+    <string name="no_file_picker">Auf diesem Telefon gibt es keine App zur Dateiauswahl.</string>
+    <string name="wn_smoother">Flüssiger und robuster: Graphen zeichnen schneller, die Suche stockt nicht beim Tippen, und ein beschäftigter Kopfhörer friert den Bildschirm nicht ein. Der Mikrofontest gibt den Audioweg auch beim Abbrechen immer frei.</string>
+    <string name="wn_accurate">Genauer: Restlaufzeit, Akkuwarnung, Hörzeit und die Akkuanzeige bei JBL und Sony wurden korrigiert. Beim Drehen des Telefons bleibt der Hörtest erhalten.</string>
 </resources>

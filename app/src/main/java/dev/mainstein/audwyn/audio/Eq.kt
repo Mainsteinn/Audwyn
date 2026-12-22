@@ -22,9 +22,10 @@ data class EqFilter(val type: FilterType, val freq: Float, val gain: Float, val 
         on,
     )
 
-    /** Gain in dB of this filter at [f] Hz (RBJ audio EQ cookbook, evaluated at [SAMPLE_RATE]). */
-    fun responseDb(f: Double): Double {
-        if (!on) return 0.0
+    /** b0..b2, a0..a2: the same for every frequency, so a graph works them out once. Volatile publishes the array safely. */
+    @kotlinx.serialization.Transient @Volatile private var biquad: DoubleArray? = null
+
+    private fun coefficients(): DoubleArray {
         val a = 10.0.pow(gain / 40.0)
         val w0 = 2 * PI * freq / SAMPLE_RATE
         val alpha = sin(w0) / (2 * q)
@@ -46,6 +47,14 @@ data class EqFilter(val type: FilterType, val freq: Float, val gain: Float, val 
                 a0 = (a + 1) - (a - 1) * c + s; a1 = 2 * ((a - 1) - (a + 1) * c); a2 = (a + 1) - (a - 1) * c - s
             }
         }
+        return doubleArrayOf(b0, b1, b2, a0, a1, a2)
+    }
+
+    /** Gain in dB of this filter at [f] Hz (RBJ audio EQ cookbook, evaluated at [SAMPLE_RATE]). */
+    fun responseDb(f: Double): Double {
+        if (!on) return 0.0
+        val k = biquad ?: coefficients().also { biquad = it }
+        val b0 = k[0]; val b1 = k[1]; val b2 = k[2]; val a0 = k[3]; val a1 = k[4]; val a2 = k[5]
         val w = 2 * PI * f / SAMPLE_RATE
         val cw = cos(w); val c2w = cos(2 * w); val sw = sin(w); val s2w = sin(2 * w)
         val nr = b0 + b1 * cw + b2 * c2w; val ni = -(b1 * sw + b2 * s2w)
@@ -97,9 +106,13 @@ object Bands {
     /** Geometric centre of each band, where the curve is sampled. */
     val centers: DoubleArray = DoubleArray(COUNT) { i -> 20.0 * 1000.0.pow((i + 0.5) / COUNT) }
 
-    /** Samples [curve] (plus an optional per-band [extra] correction) at the band centres. */
-    fun gains(curve: EqCurve, extra: FloatArray? = null): FloatArray = FloatArray(COUNT) { i ->
-        val g = curve.responseDb(centers[i]) + (extra?.getOrNull(i) ?: 0f)
-        g.toFloat().coerceIn(-EqFilter.MAX_GAIN, EqFilter.MAX_GAIN)
+    /** [curve] at the band centres, before any limit. */
+    fun response(curve: EqCurve): FloatArray = FloatArray(COUNT) { i -> curve.responseDb(centers[i]).toFloat() }
+
+    /** Band gains from a [response] plus an optional per-band [extra] correction, kept within range. */
+    fun gains(response: FloatArray, extra: FloatArray? = null): FloatArray = FloatArray(COUNT) { i ->
+        (response[i] + (extra?.getOrNull(i) ?: 0f)).coerceIn(-EqFilter.MAX_GAIN, EqFilter.MAX_GAIN)
     }
+
+    fun gains(curve: EqCurve, extra: FloatArray? = null): FloatArray = gains(response(curve), extra)
 }

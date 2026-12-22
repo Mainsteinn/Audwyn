@@ -50,7 +50,10 @@ class VolumeWatch(context: Context) {
         }
         runCatching {
             context.contentResolver.registerContentObserver(Settings.System.CONTENT_URI, true, object : ContentObserver(Handler(Looper.getMainLooper())) {
-                override fun onChange(selfChange: Boolean) { _level.value = read() }
+                // Brightness, rotation and the rest live in the same table: only volume entries matter.
+                override fun onChange(selfChange: Boolean, uri: android.net.Uri?) {
+                    if (uri == null || uri.lastPathSegment?.startsWith("volume_") != false) _level.value = read()
+                }
             })
         }
     }

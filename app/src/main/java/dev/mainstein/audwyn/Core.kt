@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -57,6 +58,14 @@ class Core private constructor(val context: Context) {
 
     private val _db = MutableStateFlow<AutoEqDb?>(null)
     val db: StateFlow<AutoEqDb?> = _db.asStateFlow()
+    private var dbAsked = false
+
+    /** Reads the presets the first time they are needed, so waking up after boot with nothing connected stays light. Main thread. */
+    fun loadDb() {
+        if (dbAsked) return
+        dbAsked = true
+        scope.launch { _db.value = withContext(Dispatchers.IO) { runCatching { AutoEqDb.get(context) }.onFailure { Log.w("Core", "Preset database unreadable", it) }.getOrNull() } }
+    }
 
     private val appNoise = dev.mainstein.audwyn.audio.AppNoise(
         apply = { monitor.setNoise(it) },
@@ -88,13 +97,14 @@ class Core private constructor(val context: Context) {
 
     init {
         engine.resolver = ::resolve
-        scope.launch { _db.value = withContext(Dispatchers.IO) { runCatching { AutoEqDb.get(context) }.onFailure { Log.w("Core", "Preset database unreadable", it) }.getOrNull() } }
+        scope.launch { combine(target, foreground) { t, v -> t != null || v }.first { it }; loadDb() }
         scope.launch {
             // Battery and noise updates arrive every few seconds; only the settings, the headset and the presets change the EQ.
             combine(store.state, target, db) { s, t, d -> Triple(s, t, d) }
                 .distinctUntilChanged()
                 .collect { (s, t, d) ->
-                    if (t != null && d != null && s.devices[t.key] == null) adopt(t, d)
+                    // No name means a switch in the widget or a tile created the profile before the presets were read.
+                    if (t != null && d != null && s.devices[t.key]?.name.isNullOrEmpty()) adopt(t, d)
                     engine.refresh()
                 }
         }
@@ -154,10 +164,17 @@ class Core private constructor(val context: Context) {
         // A car stereo, radio or speaker isn't a headphone model either: its EQ starts off, so its sound isn't touched.
         val speaker = monitor.headset.value?.let { it.address == t.key && !it.headphones } == true
         val match = if (t.key == "wired:jack" || speaker) null else withContext(Dispatchers.Default) { runCatching { db.match(t.name) }.getOrNull() }
-        if (store.state.value.devices[t.key] != null) return
-        store.updateDevice(t.key) {
-            DeviceProfile(
-                name = t.name,
+        store.updateDevice(t.key) { p ->
+            if (p.name.isNotEmpty()) p
+            // Keep what was already set in the moment before.
+            else if (p != DeviceProfile()) p.copy(
+                name = t.name.ifEmpty { t.key },
+                model = p.model ?: match?.name,
+                preset = if (p.preset == PresetRef() && match != null) PresetRef(PresetKind.AUTOEQ, match.name) else p.preset,
+                custom = if (p.custom == EqCurve.FLAT && match != null) match.curve else p.custom,
+            )
+            else DeviceProfile(
+                name = t.name.ifEmpty { t.key },
                 eqEnabled = !speaker,
                 model = match?.name,
                 preset = if (match != null) PresetRef(PresetKind.AUTOEQ, match.name) else PresetRef(),
@@ -195,12 +212,18 @@ class Core private constructor(val context: Context) {
         val (_, p) = profile(state) ?: return EqOutput.OFF
         if (!p.eqEnabled || bypass) return EqOutput.OFF
         val ref = (if (state.perAppEq && pkg != null) p.appPresets[pkg] else null) ?: p.preset
+        return output(p, ref, state)
+    }
+
+    /** The bands and preamp [p] plays with [ref], loudness, hearing correction and balance included. */
+    fun output(p: DeviceProfile, ref: PresetRef = p.preset, state: AppState = store.state.value): EqOutput {
         val base = curveOf(ref, p).scaled(p.strength)
         val toned = dev.mainstein.audwyn.audio.Tone.apply(base, p.bass, p.treble)
         val curve = if (p.loudness) dev.mainstein.audwyn.audio.Loudness.apply(toned, volume.level.value) else toned
         val hearing = (p.hearing ?: state.hearing).takeIf { p.hearingCorrection && it.isValid }
-        val left = Bands.gains(curve, hearing?.correction(hearing.left))
-        val right = Bands.gains(curve, hearing?.correction(hearing.right))
+        val response = Bands.response(curve)
+        val left = Bands.gains(response, hearing?.correction(hearing.left))
+        val right = Bands.gains(response, hearing?.correction(hearing.right))
         val boost = maxOf(left.max(), right.max(), 0f)
         // Balance only turns one side down, so it never needs headroom.
         val bal = p.balance.takeIf { it.isFinite() }?.coerceIn(-AppState.BALANCE, AppState.BALANCE) ?: 0f

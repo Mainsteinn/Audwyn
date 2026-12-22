@@ -157,7 +157,8 @@ class AudwynWidget : GlanceAppWidget() {
                 Spacer(GlanceModifier.height(12.dp))
                 Text(S(R.string.now_playing), style = TextStyle(fontSize = 11.sp, color = pal.muted))
                 Text(playing.title ?: appName(playing.pkg), style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 14.sp, color = pal.accent), maxLines = 1)
-                Text(listOfNotNull(playing.artist, appName(playing.pkg)).joinToString(" · "), style = TextStyle(fontSize = 12.sp, color = pal.muted), maxLines = 1)
+                val line = listOfNotNull(playing.artist, appName(playing.pkg).takeIf { playing.title != null }).joinToString(" · ")
+                if (line.isNotEmpty()) Text(line, style = TextStyle(fontSize = 12.sp, color = pal.muted), maxLines = 1)
             }
         }
     }

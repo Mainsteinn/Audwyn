@@ -48,6 +48,8 @@ class JblProtocol4 : BrandProtocol {
     }
 
     private var talkThruOnly = false
+    /** Last value of each noise tag. */
+    private val noise = HashMap<Int, Int>()
 
     override fun receive(data: ByteArray, len: Int, state: BrandState): Pair<List<ByteArray>, BrandState?> {
         if (len < 8 || len > data.size) return emptyList<ByteArray>() to null
@@ -79,28 +81,40 @@ class JblProtocol4 : BrandProtocol {
         val right = values[T_BATTERY_RIGHT]
         if (left != null && right != null) {
             s = s.copy(left = level(left), right = level(right), leftCharging = charging(left), rightCharging = charging(right))
+        } else if (left != null && s.right != null) {
+            s = s.copy(left = level(left), leftCharging = charging(left))
         } else if (left != null) {
             s = s.copy(single = level(left), leftCharging = charging(left))
         } else if (right != null && s.left != null) {
             s = s.copy(right = level(right), rightCharging = charging(right))
         }
 
-        val anc = values[T_ANC]
-        val ambient = values[T_AMBIENT]
-        val talk = values[T_TALK_THRU]
-        if (anc != null || ambient != null || talk != null) {
+        if (T_ANC in values || T_AMBIENT in values || T_TALK_THRU in values) {
+            // A notification may carry only the tag that changed: the others keep what they last said.
+            for (t in intArrayOf(T_ANC, T_AMBIENT, T_TALK_THRU)) values[t]?.let { noise[t] = it }
+            // ANC and ambient sound exclude each other: one reported on turns off the other when the message leaves it out.
+            // Only tags seen before, so a headset without ANC doesn't gain it.
+            if (T_ANC !in values && (values[T_AMBIENT]?.let(::on) == true || values[T_TALK_THRU]?.let(::on) == true)) {
+                if (T_ANC in noise) noise[T_ANC] = OFF
+            }
+            if (values[T_ANC]?.let(::on) == true) {
+                for (t in intArrayOf(T_AMBIENT, T_TALK_THRU)) if (t in noise && t !in values) noise[t] = OFF
+            }
+            val anc = noise[T_ANC]
+            val ambient = noise[T_AMBIENT]
+            val talk = noise[T_TALK_THRU]
             if (ambient == null && talk != null) talkThruOnly = true
             val modes = buildList {
                 add(NoiseMode.OFF)
                 if (ambient != null || talk != null || NoiseMode.TRANSPARENCY in state.noiseModes) add(NoiseMode.TRANSPARENCY)
                 if (anc != null || NoiseMode.ANC in state.noiseModes) add(NoiseMode.ANC)
             }
-            val noise = when {
+            val mode = when {
                 anc != null && on(anc) -> NoiseMode.ANC
                 (ambient != null && on(ambient)) || (talk != null && on(talk)) -> NoiseMode.TRANSPARENCY
                 else -> NoiseMode.OFF
             }
-            s = s.copy(noiseModes = modes, noise = noise)
+            s = s.copy(noiseModes = modes, noise = mode)
         }
         return emptyList<ByteArray>() to s
     }

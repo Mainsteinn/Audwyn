@@ -131,8 +131,8 @@ object Tone {
     const val RANGE = 6f
 
     fun apply(curve: EqCurve, bass: Float, treble: Float): EqCurve {
-        val b = bass.coerceIn(-RANGE, RANGE)
-        val t = treble.coerceIn(-RANGE, RANGE)
+        val b = if (bass.isNaN()) 0f else bass.coerceIn(-RANGE, RANGE)
+        val t = if (treble.isNaN()) 0f else treble.coerceIn(-RANGE, RANGE)
         if (b == 0f && t == 0f) return curve
         val extra = listOfNotNull(
             EqFilter(FilterType.LOW_SHELF, 105f, b, 0.71f).takeIf { b != 0f },

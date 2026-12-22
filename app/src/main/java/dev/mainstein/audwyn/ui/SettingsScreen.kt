@@ -198,7 +198,7 @@ fun SettingsScreen(core: Core, open: SettingsPage?, onOpen: (SettingsPage?) -> U
         val d = state.devices[address]
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { forgetting = null },
-            title = { Text(S(R.string.forget_1, d?.name?.ifEmpty { null } ?: "this headset")) },
+            title = { Text(S(R.string.forget_1, d?.name?.ifEmpty { null }?.let { Labels.of(it) } ?: S(R.string.headset))) },
             text = { Text(S(R.string.its_eq_app_rules_hearing_test)) },
             confirmButton = {
                 androidx.compose.material3.TextButton({
@@ -292,7 +292,7 @@ internal fun HeadsetReportCard(core: Core) {
     if (h == null) Card { Sub(S(R.string.connect_a_headset_to_make_a_report), maxLines = 3) }
     if (h != null) {
         val details = buildString {
-            append(h.name).append('\n')
+            append(dev.mainstein.audwyn.bt.LinkLog.withoutAddresses(h.name)).append('\n')
             append("Control: ").append(h.brand?.protocol ?: h.link ?: "none").append('\n')
             h.brand?.firmware?.let { append("Firmware: ").append(it).append('\n') }
             h.codec?.let { append("Codec: ").append(it.label).append('\n') }
@@ -327,7 +327,7 @@ internal fun HeadsetReportCard(core: Core) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PrimaryButton(S(R.string.share_report)) {
                     val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-                        .putExtra(Intent.EXTRA_SUBJECT, "Audwyn headset report: ${h.name}")
+                        .putExtra(Intent.EXTRA_SUBJECT, "Audwyn headset report: ${dev.mainstein.audwyn.bt.LinkLog.withoutAddresses(h.name)}")
                         .putExtra(Intent.EXTRA_TEXT, report())
                     runCatching { context.startActivity(Intent.createChooser(send, S(R.string.share_report))) }
                 }
@@ -375,9 +375,14 @@ internal fun BackupCard(core: Core) {
         }
     }
     Card(padding = 0.dp) {
-        ListRow(S(R.string.back_up_settings), S(R.string.save_eq_curves_profiles_and_preferences), onClick = { save.launch("audwyn-settings.json") })
+        ListRow(S(R.string.back_up_settings), S(R.string.save_eq_curves_profiles_and_preferences), onClick = {
+            // Some work profiles and stripped-down phones have no file picker.
+            runCatching { save.launch("audwyn-settings.json") }.onFailure { message = S(R.string.no_file_picker) }
+        })
         HorizontalDivider(color = LocalPalette.current.line)
-        ListRow(S(R.string.restore_settings), message ?: S(R.string.load_a_backup_file_this_replaces), onClick = { open.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) })
+        ListRow(S(R.string.restore_settings), message ?: S(R.string.load_a_backup_file_this_replaces), onClick = {
+            runCatching { open.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }.onFailure { message = S(R.string.no_file_picker) }
+        })
     }
 }
 

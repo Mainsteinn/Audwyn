@@ -12,6 +12,9 @@ import android.service.notification.NotificationListenerService
 import android.util.Log
 import dev.mainstein.audwyn.Core
 import dev.mainstein.audwyn.data.ListeningLog
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -27,13 +30,17 @@ class ListeningService : NotificationListenerService() {
     private val watched = mutableMapOf<MediaController, MediaController.Callback>()
     /** Package -> when it started playing (elapsed realtime, ms) and to which headset. */
     private val playing = mutableMapOf<String, Pair<Long, String>>()
+    /** Sessions playing now. An app can have several, and one that ends doesn't stop the others. */
+    private val active = mutableSetOf<android.media.session.MediaSession.Token>()
+    private var job: kotlinx.coroutines.Job? = null
 
     private val changed = MediaSessionManager.OnActiveSessionsChangedListener { list -> watch(list.orEmpty()) }
 
+    private var ticking = false
     private val tick = object : Runnable {
         override fun run() {
+            ticking = false
             flush(stop = false)
-            main.postDelayed(this, FLUSH_MS)
         }
     }
 
@@ -45,7 +52,13 @@ class ListeningService : NotificationListenerService() {
             m.addOnActiveSessionsChangedListener(changed, me, main)
             watch(m.getActiveSessions(me))
         }.onFailure { Log.w(TAG, "Media sessions unavailable", it) }
-        main.postDelayed(tick, FLUSH_MS)
+        val core = Core.get(this)
+        // Another headset, none at all, or the setting turned off: close the running counts at once.
+        job?.cancel()
+        job = core.scope.launch {
+            combine(core.target.map { it?.key }, core.store.state.map { it.listeningTime }) { t, on -> t to on }
+                .distinctUntilChanged().collect { flush(stop = false) }
+        }
     }
 
     override fun onListenerDisconnected() = stopAll()
@@ -57,10 +70,14 @@ class ListeningService : NotificationListenerService() {
 
     private fun stopAll() {
         flush(stop = true)
+        job?.cancel()
         main.removeCallbacks(tick)
+        ticking = false
+        main.removeCallbacks(publish)
         runCatching { sessions?.removeOnActiveSessionsChangedListener(changed) }
         watched.forEach { (c, cb) -> runCatching { c.unregisterCallback(cb) } }
         watched.clear()
+        active.clear()
         nowPlaying.value = null
     }
 
@@ -68,21 +85,24 @@ class ListeningService : NotificationListenerService() {
         val tokens = list.map { it.sessionToken }.toSet()
         watched.keys.filter { it.sessionToken !in tokens }.forEach { c ->
             runCatching { c.unregisterCallback(watched.remove(c)!!) }
-            update(c.packageName, false)
+            update(c, false)
         }
         list.filter { c -> watched.keys.none { it.sessionToken == c.sessionToken } }.forEach { c ->
             val cb = object : MediaController.Callback() {
-                override fun onPlaybackStateChanged(state: PlaybackState?) { update(c.packageName, state?.state == PlaybackState.STATE_PLAYING); publishNowPlaying() }
-                override fun onMetadataChanged(metadata: android.media.MediaMetadata?) = publishNowPlaying()
-                override fun onSessionDestroyed() { update(c.packageName, false); publishNowPlaying() }
+                override fun onPlaybackStateChanged(state: PlaybackState?) { update(c, state?.state == PlaybackState.STATE_PLAYING); publishSoon() }
+                override fun onMetadataChanged(metadata: android.media.MediaMetadata?) = publishSoon()
+                override fun onSessionDestroyed() { update(c, false); publishSoon() }
             }
             runCatching { c.registerCallback(cb, main); watched[c] = cb }
-            update(c.packageName, c.playbackState?.state == PlaybackState.STATE_PLAYING)
+            update(c, c.playbackState?.state == PlaybackState.STATE_PLAYING)
         }
-        publishNowPlaying()
+        publishSoon()
     }
 
-    private fun update(pkg: String, isPlaying: Boolean) {
+    private fun update(c: MediaController, plays: Boolean) {
+        val pkg = c.packageName
+        if (plays) active += c.sessionToken else active -= c.sessionToken
+        val isPlaying = plays || watched.keys.any { it.packageName == pkg && it.sessionToken in active }
         val core = Core.get(this)
         val on = core.store.state.value.listeningTime
         val target = core.target.value?.key
@@ -93,6 +113,7 @@ class ListeningService : NotificationListenerService() {
             playing.remove(pkg)
         }
         if (isPlaying && on && target != null && playing[pkg] == null) playing[pkg] = now to target
+        schedule()
     }
 
     /** Writes what has played so far, so a killed process loses at most a minute. */
@@ -107,8 +128,15 @@ class ListeningService : NotificationListenerService() {
         }
         // Headphones may have connected while something was already playing.
         if (!stop && on && target != null) watched.keys.forEach { c ->
-            if (c.playbackState?.state == PlaybackState.STATE_PLAYING && playing[c.packageName] == null) playing[c.packageName] = now to target
+            if (c.sessionToken in active && playing[c.packageName] == null) playing[c.packageName] = now to target
         }
+        if (!stop) schedule()
+    }
+
+    /** The once-a-minute save runs only while something is being counted. */
+    private fun schedule() {
+        if (playing.isEmpty()) { main.removeCallbacks(tick); ticking = false }
+        else if (!ticking) { ticking = true; main.postDelayed(tick, FLUSH_MS) }
     }
 
     private fun record(pkg: String, headset: String, ms: Long) {
@@ -119,6 +147,14 @@ class ListeningService : NotificationListenerService() {
     /** What plays now, for the widget: kept in memory only, never stored. */
     data class NowPlaying(val pkg: String, val title: String?, val artist: String?)
 
+    private val publish = Runnable { publishNowPlaying() }
+
+    /** A track change arrives as several updates: the widget is drawn once for all of them. */
+    private fun publishSoon() {
+        main.removeCallbacks(publish)
+        main.postDelayed(publish, 300)
+    }
+
     private fun publishNowPlaying() {
         val c = watched.keys.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
         val next = c?.let {
@@ -128,7 +164,7 @@ class ListeningService : NotificationListenerService() {
         }
         if (next != nowPlaying.value) {
             nowPlaying.value = next
-            dev.mainstein.audwyn.Core.get(this).scope.launch { dev.mainstein.audwyn.widget.AudwynWidget.update(this@ListeningService) }
+            dev.mainstein.audwyn.Core.get(this).scope.launch { runCatching { dev.mainstein.audwyn.widget.AudwynWidget.update(this@ListeningService) } }
         }
     }
 
@@ -139,9 +175,9 @@ class ListeningService : NotificationListenerService() {
 
         /** Whether the user has given Audwyn notification access, which the listening time needs. */
         fun granted(context: Context): Boolean {
-            val me = ComponentName(context, ListeningService::class.java).flattenToString()
+            val me = ComponentName(context, ListeningService::class.java)
             return Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
-                ?.split(':')?.any { it == me } == true
+                ?.split(':')?.any { ComponentName.unflattenFromString(it) == me } == true
         }
 
         /** The system page where the user turns notification access on for Audwyn. */

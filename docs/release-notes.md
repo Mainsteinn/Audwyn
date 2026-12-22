@@ -1,10 +1,10 @@
-Feedback fixes: room for the maker's app, a busier widget, and clearer explanations.
+A stability release after a full code review.
 
-- **Share with the headset's own app** (Device screen, shown for Galaxy headsets): Audwyn uses the earbud controls only while it is open and lets go a few seconds after you leave, so Galaxy Wearable or another maker's app can connect. EQ and per-app sound keep working.
-- The larger widget shows up to four presets to switch with one tap, and the song that is playing.
-- Model search ignores owner names in the headset name, such as "Alex's Galaxy Buds2" or the Turkish "X adlı kişiye ait".
-- Mono audio shows its state in Sound › Tone and Settings › Playback and opens the system switch (apps can't change it themselves).
-- Spatial audio and the equalizer have short explanations behind an (i) button.
-- The hearing test shows the media volume and warns if it changes during the test.
-- Music and video apps come first in the per-app picker.
-- **Car stereos, radios and speakers are left alone.** Audwyn opens no control connection to them and their EQ starts off. For headphones it waits a few seconds after they connect, and it tries Bluetooth LE only on brands known to use it.
+- Noise control and headset settings are sent in the background, so a congested Bluetooth link can't freeze the screen.
+- The microphone test always hands the audio route back, also when it is stopped while connecting, and no longer records the phone's own microphone when the headset's doesn't open.
+- The hearing test survives quick double taps and turning the phone. The tone generator copes with outputs that need larger buffers.
+- Time left works again after a break, low battery alerts fire when turned on late, and listening time stops the moment the headphones disconnect.
+- JBL: a battery update for one earbud and partial noise updates are read correctly. Sony: charging shows on single-battery headphones. LDAC no longer shows a bit rate the phone didn't report.
+- Graphs, model search and start-up do less work. Presets load only when they are needed.
+- The headset report hides Bluetooth addresses in every form.
+- Undo restores only what it undid. The preamp shown is the one that plays.

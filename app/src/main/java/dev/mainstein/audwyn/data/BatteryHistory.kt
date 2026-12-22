@@ -50,12 +50,12 @@ object BatteryMath {
     fun minutesLeft(samples: List<BatterySample>, now: Long): Int? {
         if (samples.size < 3) return null
         var start = samples.lastIndex
-        while (start > 0 && samples[start - 1].level >= samples[start].level && now - samples[start - 1].t <= 12 * 3600) start--
+        while (start > 0 && samples[start - 1].level >= samples[start].level &&
+            // Readings stop when the headset disconnects: a gap of more than an hour ends the run.
+            samples[start].t - samples[start - 1].t <= 3600 && now - samples[start - 1].t <= 12 * 3600) start--
         val run = samples.subList(start, samples.size)
         if (run.size < 3) return null
         if (run.last().t - run.first().t < MIN_SPAN_SECONDS || run.first().level - run.last().level < MIN_DROP) return null
-        // Readings stop when the headset disconnects: a gap of more than an hour ends the run.
-        if (run.zipWithNext().any { (a, b) -> b.t - a.t > 3600 }) return null
         val n = run.size.toDouble()
         val mt = run.sumOf { it.t.toDouble() } / n
         val ml = run.sumOf { it.level.toDouble() } / n
@@ -82,7 +82,7 @@ class BatteryHistory private constructor(context: Context) {
         scope.launch { for (u in dirty) save(_all.value) }
     }
 
-    fun record(address: String, level: Int, now: Long = System.currentTimeMillis() / 1000) {
+    @Synchronized fun record(address: String, level: Int, now: Long = System.currentTimeMillis() / 1000) {
         val before = _all.value
         val list = before[address].orEmpty()
         val next = BatteryMath.add(list, now, level)
@@ -94,7 +94,7 @@ class BatteryHistory private constructor(context: Context) {
         dirty.trySend(Unit)
     }
 
-    fun forget(address: String) {
+    @Synchronized fun forget(address: String) {
         _all.value = _all.value - address
         dirty.trySend(Unit)
     }

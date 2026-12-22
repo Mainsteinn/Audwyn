@@ -47,7 +47,7 @@ class SonyMdr(private val v2: Boolean) : BrandProtocol {
         val cmd = queue.removeFirstOrNull() ?: run { inFlight = null; return emptyList() }
         inFlight = cmd
         retried = false
-        waitingSince = System.currentTimeMillis()
+        waitingSince = monotonicMs()
         return listOf(pack(DATA_MDR, seq, cmd))
     }
 
@@ -133,7 +133,7 @@ class SonyMdr(private val v2: Boolean) : BrandProtocol {
         val cmd = u(0)
         val battery = if (v2) cmd == 0x23 || cmd == 0x25 else cmd == 0x11 || cmd == 0x13
         if (battery && p.size >= 4) return when (u(1)) {
-            0 -> s.copy(single = pct(2))
+            0 -> s.copy(single = pct(2), leftCharging = charging(3))
             1 -> if (p.size >= 6) s.copy(left = pct(2), leftCharging = charging(3), right = pct(4), rightCharging = charging(5)) else null
             2 -> s.copy(case = pct(2), caseCharging = charging(3))
             else -> null

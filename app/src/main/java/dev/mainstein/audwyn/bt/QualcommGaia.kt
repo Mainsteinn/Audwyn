@@ -66,7 +66,7 @@ class QualcommGaia(private val ble: Boolean = false) : BrandProtocol {
             Path.ANC_V1 -> frame(F_ANC_V1, C_V1_SET_STATE, if (mode == NoiseMode.ANC) 1 else 0)
         }
         pending = mode
-        pendingAt = System.currentTimeMillis()
+        pendingAt = monotonicMs()
         rawBefore = lastRaw
         return wire(listOf(set, query(p)))
     }
@@ -75,7 +75,7 @@ class QualcommGaia(private val ble: Boolean = false) : BrandProtocol {
         if (id != X_ANC_TYPE || path != Path.ANC_V2) return emptyList()
         val raw = when (value) { 0 -> 1; 1 -> 4; 2 -> 3; else -> return emptyList() }
         pending = NoiseMode.ANC
-        pendingAt = System.currentTimeMillis()
+        pendingAt = monotonicMs()
         rawBefore = lastRaw
         return wire(listOf(frame(F_ANC_V2, C_SET_MODE, raw), query(Path.ANC_V2)))
     }
@@ -128,7 +128,7 @@ class QualcommGaia(private val ble: Boolean = false) : BrandProtocol {
             F_CORE -> if (cmd == C_APP_VERSION && type == T_RESPONSE) return s.copy(firmware = firmwareText(p) ?: s.firmware)
             F_BATTERY -> when {
                 cmd == C_BATTERY_SUPPORTED && type == T_RESPONSE -> {
-                    batteries = p.filter { it in 0..3 }.toByteArray()
+                    batteries = p.filter { it in 0..3 }.distinct().toByteArray()
                     out += frame(F_BATTERY, C_BATTERY_LEVELS, batteries)
                 }
                 // Older firmware doesn't list its batteries but answers a bare level query with all of them.
@@ -148,7 +148,7 @@ class QualcommGaia(private val ble: Boolean = false) : BrandProtocol {
                         val modes = if (p0 == Path.ANC_V1) listOf(NoiseMode.OFF, NoiseMode.ANC)
                         else listOf(NoiseMode.OFF, NoiseMode.TRANSPARENCY, NoiseMode.ANC)
                         val raw = p[0].toInt() and 0xFF
-                        val asked = pending?.takeIf { System.currentTimeMillis() - pendingAt < 5_000 }
+                        val asked = pending?.takeIf { monotonicMs() - pendingAt < 5_000 }
                         val stale = asked != null && raw == rawBefore
                         // A stale echo keeps waiting for the real answer; anything else settles the switch.
                         if (!stale) { pending = null; rawBefore = null }
@@ -249,6 +249,7 @@ class QualcommGaia(private val ble: Boolean = false) : BrandProtocol {
         fun frame(feature: Int, cmd: Int, vararg payload: Int) = frame(feature, cmd, ByteArray(payload.size) { payload[it].toByte() })
 
         fun frame(feature: Int, cmd: Int, payload: ByteArray, type: Int = T_COMMAND): ByteArray {
+            require(payload.size <= 0xFF)
             val value = (feature shl 9) or (type shl 7) or (cmd and 0x7F)
             val out = ByteArray(8 + payload.size)
             out[0] = SOF.toByte(); out[1] = VERSION.toByte(); out[2] = 0; out[3] = payload.size.toByte()

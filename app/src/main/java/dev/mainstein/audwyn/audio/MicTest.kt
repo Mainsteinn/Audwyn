@@ -48,8 +48,9 @@ class MicTest(context: Context) {
         var routed = false
         try {
             _step.value = Step.Connecting
-            routed = route()
-            if (!routed) { _step.value = Step.Failed(S(R.string.no_headset_microphone_available_connect_the)); return@withContext }
+            // Set first: cancelling while the route opens must still give it back.
+            routed = true
+            if (!route()) { _step.value = Step.Failed(S(R.string.no_headset_microphone_available_connect_the)); return@withContext }
             val pcm = record() ?: return@withContext
             last = pcm
             _step.value = Step.Playing
@@ -89,23 +90,25 @@ class MicTest(context: Context) {
     /** Forgets the recording. */
     fun clear() { last = null }
 
-    /** Sends call audio to the Bluetooth headset and waits until the link is up. */
+    /** Sends call audio to the Bluetooth headset and waits until the link is up. The caller always calls [unroute]. */
     private suspend fun route(): Boolean {
         am.mode = AudioManager.MODE_IN_COMMUNICATION
         if (Build.VERSION.SDK_INT >= 31) {
             val sco = am.availableCommunicationDevices.firstOrNull {
                 it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || it.type == AudioDeviceInfo.TYPE_BLE_HEADSET
-            } ?: return false.also { am.mode = AudioManager.MODE_NORMAL }
-            if (!am.setCommunicationDevice(sco)) { am.mode = AudioManager.MODE_NORMAL; return false }
+            } ?: return false
+            if (!am.setCommunicationDevice(sco)) return false
             // Some headsets take a few seconds to open the call link: wait for it rather than record silence.
             var waited = 0
             while (am.communicationDevice?.id != sco.id && waited < 4000) { delay(100); waited += 100 }
+            // Never opened: recording now would use the phone's own microphone.
+            if (am.communicationDevice?.id != sco.id) return false
             delay(400)
             return true
         }
         @Suppress("DEPRECATION")
         run {
-            if (!am.isBluetoothScoAvailableOffCall) { am.mode = AudioManager.MODE_NORMAL; return false }
+            if (!am.isBluetoothScoAvailableOffCall) return false
             am.startBluetoothSco()
             am.isBluetoothScoOn = true
         }

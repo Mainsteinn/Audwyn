@@ -1,17 +1,27 @@
 version: 2
 updates:
+  # Releases younger than a week are left alone, so a hijacked one is likely to be found and pulled first.
   - package-ecosystem: gradle
     directory: /
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     groups:
-      gradle:
+      # The only group that dependabot-merge.yml merges by itself: small updates of the app's own libraries.
+      libraries:
+        patterns: ["androidx.*", "org.jetbrains.kotlinx:*"]
+        update-types: [minor, patch]
+      # Build plugins, test tools and major versions wait for a person.
+      review:
         patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ["*"]

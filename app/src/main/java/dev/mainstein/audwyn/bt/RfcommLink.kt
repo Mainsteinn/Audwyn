@@ -49,28 +49,31 @@ class RfcommLink(
         ticker.scheduleWithFixedDelay(::tick, 1, 1, TimeUnit.SECONDS)
     }
 
-    override fun setNoise(mode: NoiseMode) {
+    /** Writes can wait on a congested link, so they run on the ticker's thread and never on the caller's. */
+    private fun later(block: () -> Unit) { runCatching { ticker.execute { runCatching(block) } } }
+
+    override fun setNoise(mode: NoiseMode) = later {
         synchronized(lock) {
-            val p = protocol ?: return
+            val p = protocol ?: return@later
             // Only modes the headset reported, and only when it lets apps switch them.
-            if (out == null || !state.noiseSettable || mode !in state.noiseModes) return
+            if (out == null || !state.noiseSettable || mode !in state.noiseModes) return@later
             val frames = runCatching { p.setNoise(mode, state) }.getOrDefault(emptyList())
             if (frames.isNotEmpty()) {
                 write(frames)
                 chosen = mode
-                chosenAt = System.currentTimeMillis()
+                chosenAt = monotonicMs()
                 state = state.copy(noise = mode)
                 onState(state)
             }
         }
     }
 
-    override fun setExtra(id: String, value: Int) {
+    override fun setExtra(id: String, value: Int) = later {
         synchronized(lock) {
-            val p = protocol ?: return
-            if (out == null || state.extras.none { it.id == id }) return
+            val p = protocol ?: return@later
+            if (out == null || state.extras.none { it.id == id }) return@later
             val frames = runCatching { p.setExtra(id, value, state) }.getOrDefault(emptyList())
-            if (frames.isEmpty()) return
+            if (frames.isEmpty()) return@later
             write(frames)
             state = state.withExtra(id, value)
             onState(state)
@@ -87,11 +90,11 @@ class RfcommLink(
     private fun tick() {
         runCatching {
             // A protocol that connected but never answered is the wrong one: drop it so the next can be tried.
-            if (!confirmed && openedAt != 0L && System.currentTimeMillis() - openedAt > PROBE_MS) {
+            if (!confirmed && openedAt != 0L && monotonicMs() - openedAt > PROBE_MS) {
                 runCatching { socket?.close() }
                 return
             }
-            synchronized(lock) { protocol?.let { write(it.tick(System.currentTimeMillis())) } }
+            synchronized(lock) { protocol?.let { write(it.tick(monotonicMs())) } }
         }
     }
 
@@ -148,7 +151,7 @@ class RfcommLink(
             protocol = p
             state = p.initialState.copy(left = state.left, right = state.right, case = state.case, single = state.single)
             out = s.outputStream
-            openedAt = System.currentTimeMillis()
+            openedAt = monotonicMs()
             write(p.hello())
         }
         val buffer = ByteArray(1024)
@@ -164,9 +167,9 @@ class RfcommLink(
                         if (!confirmed) { confirmed = true; onStatus(p.name, false) }
                         // Headsets often echo the old mode before switching: keep the user's pick for a moment.
                         val pick = chosen
-                        val shown = if (pick != null && next.noise != pick && System.currentTimeMillis() - chosenAt < HOLD_MS && pick in next.noiseModes)
+                        val shown = if (pick != null && next.noise != pick && monotonicMs() - chosenAt < HOLD_MS && pick in next.noiseModes)
                             next.copy(noise = pick) else next
-                        if (pick != null && (next.noise == pick || System.currentTimeMillis() - chosenAt >= HOLD_MS)) chosen = null
+                        if (pick != null && (next.noise == pick || monotonicMs() - chosenAt >= HOLD_MS)) chosen = null
                         state = shown
                         onState(shown)
                     }

@@ -26,10 +26,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -54,7 +53,7 @@ fun HearingTestPage(core: Core, onBack: () -> Unit) {
     val state by core.store.state.collectAsState()
     // Results and the per-headset switch follow whatever plays now, wired too; the mic test needs Bluetooth.
     val target by core.target.collectAsState()
-    var testing by remember { mutableStateOf(false) }
+    var testing by rememberSaveable { mutableStateOf(false) }
     SubPage(S(R.string.hearing_test), onBack = { if (testing) testing = false else onBack() }) {
         if (testing) {
             Test(core, state.pulsedTone, onCancel = { testing = false }) { result ->
@@ -82,7 +81,7 @@ fun HearingTestPage(core: Core, onBack: () -> Unit) {
             target?.let { h ->
                 val on = state.devices[h.key]?.hearingCorrection == true
                 Card(padding = 0.dp) {
-                    ListRow(S(R.string.apply_to, h.name), S(R.string.each_headset_can_turn_it_on)) {
+                    ListRow(S(R.string.apply_to, Labels.of(h.name)), S(R.string.each_headset_can_turn_it_on)) {
                         Toggle(on, { v -> core.store.updateDevice(h.key) { it.copy(hearingCorrection = v) } })
                     }
                 }
@@ -156,17 +155,36 @@ private fun Test(core: Core, pulsed: Boolean, onCancel: () -> Unit, onDone: (Hea
     val p = LocalPalette.current
     val freqs = ToneSynth.TEST_FREQS
     val synth = remember { ToneSynth() }
-    var step by remember { mutableIntStateOf(0) }
     var level by remember { mutableFloatStateOf(MIN_DB) }
-    val heard = remember { mutableStateListOf<Float>() }
-    var result by remember { mutableStateOf<HearingProfile?>(null) }
+    // The answers are the only progress there is: the step and the result follow from them, so a quick double tap
+    // can't run past the end, and turning the phone keeps the test where it was.
+    var heard by rememberSaveable { mutableStateOf(floatArrayOf()) }
+    val takenAt = rememberSaveable { System.currentTimeMillis() }
     val total = freqs.size * 2
+    val step = heard.size.coerceAtMost(total - 1)
+    val result = remember(heard) {
+        if (heard.size < total) null else {
+            // Relative to the best 1 kHz threshold of either ear.
+            val l = heard.take(freqs.size); val r = heard.drop(freqs.size)
+            val k = freqs.indexOf(1000f)
+            val ref = minOf(l[k], r[k])
+            // Normal ears are less sensitive in the bass and more around 3 kHz (ISO 226): count only loss beyond that.
+            fun loss(ear: List<Float>) = ear.mapIndexed { i, v -> (v - ref - ToneSynth.normalThreshold(freqs[i])).coerceAtLeast(0f) }
+            HearingProfile(freqs, loss(l), loss(r), takenAt)
+        }
+    }
     val left = step < freqs.size
     val freq = freqs[step % freqs.size]
 
-    DisposableEffect(Unit) { core.hearingTest.value = true; synth.pulsed = pulsed; synth.start(); onDispose { synth.stop(); core.hearingTest.value = false } }
-    LaunchedEffect(step) { synth.leftEar = left; synth.freq = freq.toDouble(); level = MIN_DB; synth.levelDb = MIN_DB.toDouble() }
-    LaunchedEffect(result) { if (result != null) synth.levelDb = -200.0 }
+    // The tone, and the pause of the user's EQ, last only while there is something to answer: not behind the result.
+    val asking = result == null
+    DisposableEffect(asking) {
+        if (asking) { core.hearingTest.value = true; synth.pulsed = pulsed; synth.start() }
+        onDispose { if (asking) { synth.stop(); core.hearingTest.value = false } }
+    }
+    LaunchedEffect(step, asking) {
+        if (asking) { synth.leftEar = left; synth.freq = freq.toDouble(); level = MIN_DB; synth.levelDb = MIN_DB.toDouble() }
+    }
 
     result?.let { hp ->
         // Before saving: the thresholds, and what the EQ will play with the correction on top of the current curve.
@@ -199,7 +217,7 @@ private fun Test(core: Core, pulsed: Boolean, onCancel: () -> Unit, onDone: (Hea
 
     // Every tone is compared at one media volume: changing it mid-test shifts the later answers.
     val volume by core.volume.level.collectAsState()
-    val startVolume = remember { volume }
+    val startVolume = rememberSaveable { volume }
     val pct = { v: Float -> (v * 100).roundToInt() }
     val moved = kotlin.math.abs(pct(volume) - pct(startVolume)) >= 3
     Card(padding = 0.dp) {
@@ -223,17 +241,13 @@ private fun Test(core: Core, pulsed: Boolean, onCancel: () -> Unit, onDone: (Hea
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SecondaryButton(S(R.string.cancel), Modifier.weight(1f), onClick = onCancel)
             // Back undoes the last answer, for a tap that came too early.
-            SecondaryButton(S(R.string.back), Modifier.weight(1f), enabled = step > 0) { heard.removeLastOrNull(); step-- }
+            SecondaryButton(S(R.string.back), Modifier.weight(1f), enabled = step > 0) { heard = heard.copyOf((heard.size - 1).coerceAtLeast(0)); level = MIN_DB; synth.levelDb = MIN_DB.toDouble() }
             PrimaryButton(S(R.string.i_hear_it), Modifier.weight(1.4f), enabled = level > MIN_DB) {
-                heard += level
-                if (step + 1 < total) step++ else {
-                    // Relative to the best 1 kHz threshold of either ear.
-                    val l = heard.take(freqs.size); val r = heard.drop(freqs.size)
-                    val k = freqs.indexOf(1000f)
-                    val ref = minOf(l[k], r[k])
-                    // Normal ears are less sensitive in the bass and more around 3 kHz (ISO 226): count only loss beyond that.
-                    fun loss(ear: List<Float>) = ear.mapIndexed { i, v -> (v - ref - ToneSynth.normalThreshold(freqs[i])).coerceAtLeast(0f) }
-                    result = HearingProfile(freqs, loss(l), loss(r), System.currentTimeMillis())
+                // Checked again here: a second tap can land before the screen redraws.
+                if (level > MIN_DB && heard.size < total) {
+                    heard += level
+                    level = MIN_DB
+                    synth.levelDb = MIN_DB.toDouble()
                 }
             }
         }
@@ -289,18 +303,19 @@ internal fun SoundCheckCard(core: Core) {
     val undoBar = LocalUndo.current
     fun freqOf(f: Float) = (20.0 * 1000.0.pow(f.toDouble())).toFloat()
     val synth = remember { ToneSynth() }
-    DisposableEffect(check != null) {
-        if (check != null) synth.start()
-        onDispose { synth.stop() }
-    }
-    LaunchedEffect(check, sweep) {
-        val c = check ?: return@LaunchedEffect
+    fun tune(c: Check) {
         synth.both = c != Check.LEFT && c != Check.RIGHT
         synth.leftEar = c != Check.RIGHT
         synth.inverted = c == Check.PHASE
         synth.freq = when (c) { Check.SWEEP -> freqOf(sweep).toDouble(); Check.BOTH, Check.PHASE -> 250.0; else -> 1000.0 }
         synth.levelDb = -24.0
     }
+    DisposableEffect(check != null) {
+        // Tuned before it starts, or a restart would begin on the ear chosen last time.
+        check?.let { tune(it); synth.start() }
+        onDispose { synth.stop() }
+    }
+    LaunchedEffect(check, sweep) { check?.let(::tune) }
     Card {
         Title(S(R.string.sound_check))
         Spacer(Modifier.height(4.dp))
@@ -324,7 +339,7 @@ internal fun SoundCheckCard(core: Core) {
                 if (base.filters.size < dev.mainstein.audwyn.audio.EqCurve.MAX_FILTERS) {
                     val cut = dev.mainstein.audwyn.audio.EqFilter(dev.mainstein.audwyn.audio.FilterType.PEAK, f, -3f, 4f).sanitized()
                     val before = prof
-                    undoBar.show(S(R.string.added_a_db_cut_at, hz(f))) { core.store.updateDevice(t.key) { before } }
+                    undoBar.show(S(R.string.added_a_db_cut_at, hz(f))) { core.store.updateDevice(t.key) { it.copy(custom = before.custom, preset = before.preset, eqEnabled = before.eqEnabled) } }
                     core.store.updateDevice(t.key) {
                         it.copy(custom = base.copy(filters = base.filters + cut).sanitized(), preset = dev.mainstein.audwyn.data.PresetRef(dev.mainstein.audwyn.data.PresetKind.CUSTOM), eqEnabled = true)
                     }

@@ -17,20 +17,26 @@ interface ControlLink {
 class LinkLog(private val cap: Int = 300) {
     private val lines = ArrayDeque<String>()
     private var start = SystemClock.elapsedRealtime()
-    private var hidden: ByteArray? = null
+    /** The address in every form a message might carry it: raw bytes in both orders, and as text. */
+    @Volatile private var hidden: List<ByteArray> = emptyList()
 
     @Synchronized fun reset(address: String?) {
         lines.clear()
         start = SystemClock.elapsedRealtime()
-        hidden = address?.let { a ->
-            runCatching { a.split(':').map { it.toInt(16).toByte() }.toByteArray().takeIf { it.size == 6 } }.getOrNull()
+        val raw = address?.let { a -> runCatching { a.split(':').map { it.toInt(16).toByte() }.toByteArray().takeIf { it.size == 6 } }.getOrNull() }
+        hidden = if (raw == null) emptyList() else buildList {
+            add(raw); add(raw.reversedArray())
+            for (order in listOf(raw, raw.reversedArray())) for (sep in listOf(":", "-", "")) {
+                val text = order.joinToString(sep) { "%02X".format(java.util.Locale.ROOT, it) }
+                add(text.encodeToByteArray()); add(text.lowercase(java.util.Locale.ROOT).encodeToByteArray())
+            }
         }
     }
 
     /** Keeps whole messages (up to 1 KB) instead of the first 64 bytes, for reports on new models. */
     @Volatile var full = false
 
-    fun event(text: String) = add("  ", text)
+    fun event(text: String) = add("  ", withoutAddresses(text))
 
     /** A note from the user about what they just did, so the messages around it can be matched to it. */
     fun mark(text: String) = add("# ", "MARK: " + text.take(60))
@@ -63,26 +69,33 @@ class LinkLog(private val cap: Int = 300) {
     /** Bytes as unsigned ints, with any copy of the headset address (either byte order) replaced by null. */
     private fun maskAddress(b: ByteArray): Array<Int?> {
         val out = Array<Int?>(b.size) { b[it].toInt() and 0xFF }
-        val a = hidden ?: return out
-        for (pattern in listOf(a, a.reversedArray())) {
+        for (pattern in hidden) {
+            val m = pattern.size
             var i = 0
-            while (i + 6 <= b.size) {
-                if ((0 until 6).all { b[i + it] == pattern[it] }) { for (k in 0 until 6) out[i + k] = null; i += 6 } else i++
+            while (i + m <= b.size) {
+                if ((0 until m).all { b[i + it] == pattern[it] }) { for (k in 0 until m) out[i + k] = null; i += m } else i++
             }
-            // An address split over two reads: hide a partial copy at either edge of this one.
-            for (k in 5 downTo 2) {
+            // An address split over two reads: hide a partial copy at either edge of this one. Text needs a longer
+            // match, as a couple of letters or digits are common.
+            val least = if (m == 6) 2 else 5
+            for (k in m - 1 downTo least) {
                 if (k <= b.size && (0 until k).all { b[b.size - k + it] == pattern[it] }) { for (j in 0 until k) out[b.size - k + j] = null; break }
             }
-            for (k in 5 downTo 2) {
-                if (k <= b.size && (0 until k).all { b[it] == pattern[6 - k + it] }) { for (j in 0 until k) out[j] = null; break }
+            for (k in m - 1 downTo least) {
+                if (k <= b.size && (0 until k).all { b[it] == pattern[m - k + it] }) { for (j in 0 until k) out[j] = null; break }
             }
         }
         return out
     }
 
-    private companion object {
-        const val MAX_BYTES = 64
-        const val FULL_BYTES = 1024
-        const val HEX = "0123456789ABCDEF"
+    companion object {
+        private val ADDRESS = Regex("(?i)\\b[0-9a-f]{2}(?:[:-][0-9a-f]{2}){5}\\b")
+
+        /** [text] with any Bluetooth address in it hidden. A headset without a name goes by its address. */
+        fun withoutAddresses(text: String): String = ADDRESS.replace(text, "xx:xx:xx:xx:xx:xx")
+
+        private const val MAX_BYTES = 64
+        private const val FULL_BYTES = 1024
+        private const val HEX = "0123456789ABCDEF"
     }
 }

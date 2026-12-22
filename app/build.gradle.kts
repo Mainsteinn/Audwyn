@@ -22,8 +22,8 @@ android {
         minSdk = 28
         targetSdk = 36
         // versionCode = major * 10000 + minor * 100 + patch; CI checks that the two agree.
-        versionCode = 11800
-        versionName = "1.18.0"
+        versionCode = 11801
+        versionName = "1.18.1"
     }
 
     signingConfigs {
@@ -43,7 +43,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName(if (ksPath != null) "release" else "debug")
+            // Without the release key the APK stays unsigned, so a debug-signed one can never pass for a release.
+            signingConfig = if (ksPath != null) signingConfigs.getByName("release") else null
         }
     }
     compileOptions {

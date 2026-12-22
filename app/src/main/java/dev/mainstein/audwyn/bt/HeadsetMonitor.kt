@@ -126,6 +126,8 @@ class HeadsetMonitor(private val context: Context) {
         ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
         runCatching { adapter?.getProfileProxy(context, object : BluetoothProfile.ServiceListener {
             override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
+                // The answer can arrive after stop(): give the proxy straight back.
+                if (!started) { adapter?.closeProfileProxy(profile, proxy); return }
                 a2dp = proxy as? BluetoothA2dp ?: return
                 refresh()
             }

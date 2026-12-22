@@ -19,6 +19,8 @@ class LowBatteryWatch {
     private val alerted = HashMap<String, Int>()
     private var address: String? = null
 
+    fun reset() = alerted.clear()
+
     /** Returns the parts to warn about now, as (label string id, level), e.g. (R.string.left_earbud, 18). */
     fun check(h: Headset?, threshold: Int, case: Boolean = false): List<Pair<Int, Int>> {
         if (h == null) return emptyList()

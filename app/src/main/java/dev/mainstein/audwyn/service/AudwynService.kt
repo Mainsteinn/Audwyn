@@ -84,10 +84,18 @@ class AudwynService : Service() {
                     .collect { getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(core.monitor.headset.value, core.target.value)) }
             }
             launch {
+                val settings = core.store.state.map { Triple(it.lowBatteryAlert, it.lowBatteryLevel, it.caseAlert) }.distinctUntilChanged()
+                combine(core.monitor.headset, settings) { h, s -> h to s }.collect { (h, s) ->
+                    val (on, level, case) = s
+                    // Off: forget what was seen, so turning alerts on with a low battery warns at once.
+                    if (!on) { lowBattery.reset(); return@collect }
+                    val warn = lowBattery.check(h, level.coerceIn(5, 50), case)
+                    if (h != null) BatteryAlerts.show(this@AudwynService, h.name, warn)
+                }
+            }
+            launch {
                 core.monitor.headset.collect { h ->
                     val s = core.store.state.value
-                    val warn = lowBattery.check(h, s.lowBatteryLevel.coerceIn(5, 50), s.caseAlert)
-                    if (s.lowBatteryAlert && h != null) BatteryAlerts.show(this@AudwynService, h.name, warn)
                     val act = earPause.update(h?.address, h?.brand?.takeIf { it.wearTrusted }?.inEar, s.earPause, EarPause.isPlaying(this@AudwynService), SystemClock.elapsedRealtime())
                     EarPause.send(this@AudwynService, act)
                 }

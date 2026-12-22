@@ -21,7 +21,8 @@ class EqEngine {
 
     private val thread = HandlerThread("eq-engine").apply { start() }
     private val handler = Handler(thread.looper)
-    private val sessions = HashMap<Int, Attached>()
+    /** Oldest first, so the limit drops the session that has been open longest. */
+    private val sessions = LinkedHashMap<Int, Attached>()
     @Volatile var resolver: (String?) -> EqOutput = { EqOutput.OFF }
 
     private val _attached = kotlinx.coroutines.flow.MutableStateFlow<List<String?>>(emptyList())

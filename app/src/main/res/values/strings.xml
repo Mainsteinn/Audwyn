@@ -468,4 +468,7 @@
     <string name="wn_mono_and_info">Mono audio shows its state and opens the system switch. Spatial audio and the equalizer have short explanations behind the (i) button.</string>
     <string name="wn_hearing_volume">The hearing test shows the media volume and warns if it changes during the test. Music and video apps come first in the app picker.</string>
     <string name="wn_only_headphones">Car stereos, radios and speakers are left alone: Audwyn makes no connection to them, and their equalizer starts off.</string>
+    <string name="no_file_picker">No app on this phone can pick files.</string>
+    <string name="wn_smoother">Smoother and sturdier: graphs draw faster, search doesn\'t stall while you type, and a busy headset can\'t freeze the screen. The microphone test always hands the audio route back, even when stopped halfway.</string>
+    <string name="wn_accurate">More accurate: time left, the low battery alert, listening time, and battery readings on JBL and Sony are fixed. Turning the phone no longer restarts the hearing test.</string>
 </resources>

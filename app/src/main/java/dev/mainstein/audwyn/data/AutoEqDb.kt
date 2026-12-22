@@ -121,11 +121,12 @@ class AutoEqDb(val entries: List<AutoEqEntry>, alternates: List<AutoEqEntry> = e
                 val source = sources.getOrElse(s.readUnsignedShort()) { error("Bad source") }
                 val form = forms.getOrElse(s.readUnsignedByte()) { Form.OTHER }
                 val preamp = s.readShort() / 10f
-                val filters = List(s.readUnsignedByte().coerceAtMost(EqCurve.MAX_FILTERS)) {
+                // Every filter is read, even past the limit, or the next record would start in the wrong place.
+                val filters = List(s.readUnsignedByte()) {
                     val type = types.getOrElse(s.readUnsignedByte()) { error("Bad filter type") }
                     EqFilter(type, s.readUnsignedShort().toFloat(), s.readShort() / 10f, s.readUnsignedShort() / 100f).sanitized()
                 }
-                list += AutoEqEntry(name, source, form, EqCurve(preamp, filters).sanitized())
+                list += AutoEqEntry(name, source, form, EqCurve(preamp, filters.take(EqCurve.MAX_FILTERS)).sanitized())
             }
             return AutoEqDb(list)
         }

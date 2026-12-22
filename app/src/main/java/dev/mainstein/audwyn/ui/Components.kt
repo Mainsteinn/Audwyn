@@ -184,13 +184,19 @@ fun Ring(value: Int?, color: Color, modifier: Modifier = Modifier, content: @Com
 
 /** Frequency response graph. [compare] draws a second, dashed curve (the AutoEq target, or the original). */
 private const val GRAPH_POINTS = 96
+private val DASHES = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f, 10f))
+private fun graphPoints(c: EqCurve) = FloatArray(GRAPH_POINTS + 1) { i -> c.responseDb(20.0 * 1000.0.pow(i / GRAPH_POINTS.toDouble())).toFloat() }
 
 @Composable
 fun CurveGraph(curve: EqCurve, modifier: Modifier = Modifier, compare: EqCurve? = null, range: Float = 12f, grid: Boolean = false, applied: FloatArray? = null, glideKey: Any? = curve) {
     val p = LocalPalette.current
     // The curve glides only when [glideKey] changes (another preset or measurement); a slider or a dragged handle
     // moves it at once, so the graph never trails behind the finger.
-    val target = remember(curve) { FloatArray(GRAPH_POINTS + 1) { i -> curve.responseDb(20.0 * 1000.0.pow(i / GRAPH_POINTS.toDouble())).toFloat() } }
+    val target = remember(curve) { graphPoints(curve) }
+    val dashed = remember(compare) { compare?.let(::graphPoints) }
+    val line = remember { Path() }
+    val compareLine = remember { Path() }
+    val fill = remember { Path() }
     val shown = remember { mutableStateOf(target) }
     val from = remember { mutableStateOf(target) }
     val t = remember { androidx.compose.animation.core.Animatable(1f) }
@@ -219,25 +225,20 @@ fun CurveGraph(curve: EqCurve, modifier: Modifier = Modifier, compare: EqCurve? 
             listOf(-range / 2.0, range / 2.0).forEach { d -> drawLine(p.line, Offset(0f, y(d)), Offset(w, y(d)), 1.dp.toPx()) }
         }
         drawLine(p.line, Offset(0f, h / 2), Offset(w, h / 2), 1.dp.toPx())
-        fun path(c: EqCurve): Path = Path().apply {
-            val n = 96
-            for (i in 0..n) {
-                val f = 20.0 * 1000.0.pow(i / n.toDouble())
-                val px = x(f); val py = y(c.responseDb(f))
-                if (i == 0) moveTo(px, py) else lineTo(px, py)
-            }
-        }
-        if (compare != null) drawPath(path(compare), p.accent, style = Stroke(2.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f, 10f))))
-        val main = Path().apply {
+        // The points are evenly spaced on the log axis, so their place needs no logarithm.
+        fun trace(path: Path, db: (Int) -> Double) {
+            path.rewind()
             for (i in 0..GRAPH_POINTS) {
-                val px = x(20.0 * 1000.0.pow(i / GRAPH_POINTS.toDouble())); val py = y(sample(i))
-                if (i == 0) moveTo(px, py) else lineTo(px, py)
+                val px = i / GRAPH_POINTS.toFloat() * w; val py = y(db(i))
+                if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
             }
         }
+        if (dashed != null) drawPath(compareLine.also { trace(it) { i -> dashed[i].toDouble() } }, p.accent, style = Stroke(2.dp.toPx(), pathEffect = DASHES))
+        trace(line, ::sample)
         // Shade between the curve and 0 dB, so a flat curve draws only its line.
-        val fill = Path().apply { addPath(main); lineTo(w, h / 2); lineTo(0f, h / 2); close() }
+        fill.apply { rewind(); addPath(line); lineTo(w, h / 2); lineTo(0f, h / 2); close() }
         drawPath(fill, p.accent.copy(alpha = 0.13f))
-        drawPath(main, p.primary, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(line, p.primary, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
         // What the 40-band processor really plays, as dots: very narrow filters can fall between its bands.
         applied?.forEachIndexed { i, db ->
             val c = dev.mainstein.audwyn.audio.Bands.centers.getOrNull(i) ?: return@forEachIndexed

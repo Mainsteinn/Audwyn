@@ -26,7 +26,12 @@ object CrashLog {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             val written = runCatching { file.writeText(format(app, thread, error)) }.isSuccess
-            val shown = written && runCatching {
+            // Android silently drops screens started from the background: only take over while the app is in front.
+            val front = runCatching {
+                android.app.ActivityManager.RunningAppProcessInfo().also(android.app.ActivityManager::getMyMemoryState).importance ==
+                    android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+            }.getOrDefault(false)
+            val shown = written && front && runCatching {
                 app.startActivity(Intent(app, CrashActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
             }.isSuccess

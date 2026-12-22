@@ -468,4 +468,7 @@
     <string name="wn_mono_and_info">L\'audio mono affiche son état et ouvre le réglage système. Le son spatial et l\'égaliseur ont de courtes explications derrière le bouton (i).</string>
     <string name="wn_hearing_volume">Le test auditif affiche le volume média et prévient s\'il change pendant le test. Les apps de musique et de vidéo passent en premier dans le choix d\'app.</string>
     <string name="wn_only_headphones">Les autoradios, radios et enceintes sont laissés tranquilles : Audwyn ne s\'y connecte pas et leur égaliseur est désactivé au départ.</string>
+    <string name="no_file_picker">Aucune app de ce téléphone ne permet de choisir un fichier.</string>
+    <string name="wn_smoother">Plus fluide et plus robuste : les graphiques se dessinent plus vite, la recherche ne bloque plus la saisie et un casque occupé ne fige plus l\'écran. Le test du micro libère toujours la voie audio, même interrompu.</string>
+    <string name="wn_accurate">Plus juste : autonomie restante, alerte de batterie, temps d\'écoute et batterie des JBL et Sony corrigés. Tourner le téléphone n\'efface plus le test auditif.</string>
 </resources>
