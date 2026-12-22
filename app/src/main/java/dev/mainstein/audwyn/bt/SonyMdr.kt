@@ -9,7 +9,7 @@ import java.util.UUID
  * Noise settings are changed by echoing back the last parameter block the headphones reported, so the fields we
  * don't touch (ambient level, voice focus, adaptive settings) keep their values.
  */
-class SonyMdr(private val v2: Boolean) : BrandProtocol {
+class SonyMdr(private val v2: Boolean, private val clock: () -> Long = ::monotonicMs) : BrandProtocol {
     override val name = if (v2) "Sony (v2)" else "Sony"
     override val uuids: List<UUID> = listOf(if (v2) V2_UUID else V1_UUID)
     override val initialState = BrandState()
@@ -47,7 +47,7 @@ class SonyMdr(private val v2: Boolean) : BrandProtocol {
         val cmd = queue.removeFirstOrNull() ?: run { inFlight = null; return emptyList() }
         inFlight = cmd
         retried = false
-        waitingSince = monotonicMs()
+        waitingSince = clock()
         return listOf(pack(DATA_MDR, seq, cmd))
     }
 

@@ -63,16 +63,6 @@
             android:exported="false"
             android:foregroundServiceType="connectedDevice"/>
 
-        <!-- Optional listening time: notification access is the only way Android shows other apps' media sessions.
-             Notifications themselves are never read. -->
-        <service
-            android:name=".service.ListeningService"
-            android:exported="true"
-            android:label="@string/listening_time"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
-        </service>
-
         <!-- System broadcasts only; the receiver does nothing but start the service above. -->
         <receiver android:name=".service.BootReceiver" android:exported="true">
             <intent-filter>

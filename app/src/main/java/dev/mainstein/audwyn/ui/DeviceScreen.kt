@@ -6,8 +6,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.semantics.clearAndSetSemantics
 
@@ -17,6 +15,7 @@ import androidx.compose.foundation.layout.imePadding
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -108,6 +107,7 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit, 
     val headset by core.monitor.headset.collectAsState()
     val state by core.store.state.collectAsState()
     val permitted by core.monitor.permitted.collectAsState()
+    val target by core.target.collectAsState()
     // The monitor may have been created before the permission was granted (by a widget or tile): check again.
     androidx.compose.runtime.LaunchedEffect(Unit) { core.monitor.hasPermission() }
     val h = headset
@@ -139,8 +139,7 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit, 
             return@Screen
         }
         if (h == null) {
-            val wired by core.target.collectAsState()
-            val w = wired?.takeIf { it.wired }
+            val w = target?.takeIf { it.wired }
             if (w != null) {
                 // Wired headphones have no battery or controls, but get their own EQ like any headset.
                 Header(S(R.string.wired), Labels.of(w.name))
@@ -199,20 +198,23 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit, 
         h.brand?.extras?.takeIf { it.isNotEmpty() }?.let { ControlsCard(core, it) }
         if (android.os.Build.VERSION.SDK_INT >= 33) SpatialCard(h.address)
         ShareCard(core, h, profile)
-        EqCard(core, h.address, profile, onOpen)
+        // The sound cards follow what really plays, like the EQ itself: wired headphones can take over from the headset above.
+        val eqKey = target?.key ?: h.address
+        val eqProfile = state.devices[eqKey] ?: DeviceProfile(name = target?.name ?: h.name)
+        EqCard(core, eqKey, eqProfile, onOpen, output = target?.takeIf { it.wired }?.let { Labels.of(it.name) })
         Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Card(Modifier.weight(1f).fillMaxHeight(), padding = 16.dp, onClick = { onOpen(Tab.SOUND) }) {
                 IconBadge(R.drawable.ic_search, ToolColors.blue, 36.dp)
                 Spacer(Modifier.height(12.dp))
                 Sub(S(R.string.model_2))
-                Text(profile.model ?: S(R.string.not_matched), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = p.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(eqProfile.model ?: S(R.string.not_matched), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = p.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Card(Modifier.weight(1f).fillMaxHeight(), padding = 16.dp, onClick = { onTool(Tool.HEARING) }) {
                 IconBadge(R.drawable.ic_ear, ToolColors.blue, 36.dp)
                 Spacer(Modifier.height(12.dp))
                 Sub(S(R.string.hearing_test))
                 Text(
-                    when { !(profile.hearing ?: state.hearing).isValid -> S(R.string.not_taken); profile.hearingCorrection -> S(R.string.applied); else -> S(R.string.off) },
+                    when { !(eqProfile.hearing ?: state.hearing).isValid -> S(R.string.not_taken); eqProfile.hearingCorrection -> S(R.string.applied); else -> S(R.string.off) },
                     fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = p.text,
                 )
             }
@@ -235,9 +237,9 @@ private fun BatteryCard(core: Core, h: Headset) {
             val leftIn = b.leftInEar.takeIf { b.wearTrusted }
             val rightIn = b.rightInEar.takeIf { b.wearTrusted }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Top) {
-                BatteryRing(S(R.string.left), b.left, b.leftCharging, low, leftIn, Modifier.weight(1f)) { c -> BudIcon(c, mirror = false) }
-                BatteryRing(S(R.string.right), b.right, b.rightCharging, low, rightIn, Modifier.weight(1f)) { c -> BudIcon(c, mirror = true) }
-                if (b.case != null || b.caseCharging) BatteryRing(S(R.string.case_label), b.case, b.caseCharging, low, null, Modifier.weight(1f)) { c -> Icon(R.drawable.ic_case, c, 20.dp) }
+                BatteryRing(S(R.string.left), b.left, b.leftCharging, low, leftIn, Modifier.weight(1f)) { c -> EarBadge("L", c) }
+                BatteryRing(S(R.string.right), b.right, b.rightCharging, low, rightIn, Modifier.weight(1f)) { c -> EarBadge("R", c) }
+                if (b.case != null || b.caseCharging) BatteryRing(S(R.string.case_label), b.case, b.caseCharging, low, null, Modifier.weight(1f)) { c -> Icon(R.drawable.ic_case, c, 24.dp) }
             }
         } else {
             val level = b?.single ?: h.battery
@@ -301,6 +303,16 @@ internal fun BatteryGraph(samples: List<dev.mainstein.audwyn.data.BatterySample>
 }
 
 
+/** Offers another try when the headset's controls were lost or never answered. */
+@Composable
+internal fun RetryRow(core: Core, h: Headset) {
+    if (!h.canRetry) return
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Sub(S(R.string.controls_not_connected), Modifier.weight(1f).padding(end = 8.dp), maxLines = 2)
+        Chip(S(R.string.retry), false) { core.monitor.reconnect() }
+    }
+}
+
 @Composable
 private fun NoiseCard(core: Core, h: Headset) {
     val modes = h.brand?.noiseModes.orEmpty()
@@ -334,6 +346,7 @@ private fun NoiseCard(core: Core, h: Headset) {
                 Sub(S(R.string.shown_from_the_headset_switch_it), maxLines = 2)
             }
         }
+        RetryRow(core, h)
     }
 }
 
@@ -423,8 +436,9 @@ private fun ControlsCard(core: Core, extras: List<dev.mainstein.audwyn.bt.Extra>
     }
 }
 
+/** The EQ of one output. [output] names it when it isn't the headset the screen is about. */
 @Composable
-private fun EqCard(core: Core, address: String, profile: DeviceProfile, onOpen: (Tab) -> Unit) {
+private fun EqCard(core: Core, address: String, profile: DeviceProfile, onOpen: (Tab) -> Unit, output: String? = null) {
     val p = LocalPalette.current
     val curve = core.effectiveCurve(profile)
     val state by core.store.state.collectAsState()
@@ -433,7 +447,8 @@ private fun EqCard(core: Core, address: String, profile: DeviceProfile, onOpen: 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Title(S(R.string.tile_eq))
-                Sub(if (profile.eqEnabled) presetLabel(profile.preset, profile) + (profile.model?.let { " · $it" } ?: "") else S(R.string.off))
+                val preset = if (profile.eqEnabled) presetLabel(profile.preset, profile) + (profile.model?.let { " · $it" } ?: "") else S(R.string.off)
+                Sub(listOfNotNull(output, preset).joinToString(" · "), maxLines = 2)
             }
             Toggle(profile.eqEnabled, { on -> core.store.updateDevice(address) { it.copy(eqEnabled = on) } })
         }
@@ -518,31 +533,12 @@ fun levelColor(value: Int?, low: Int, normal: androidx.compose.ui.graphics.Color
     }
 }
 
-/** A small earbud with a hard, rounded shell and a short, solid stem (no ear tip). [mirror] draws the right one. */
+/** The ear's letter in a circle, as printed on earbuds. Sized in dp, so large system fonts can't push it out of the ring. */
 @Composable
-private fun BudIcon(color: androidx.compose.ui.graphics.Color, mirror: Boolean) {
-    val hole = LocalPalette.current.surface
-    androidx.compose.foundation.Canvas(Modifier.size(width = 21.dp, height = 21.dp).graphicsLayer { if (mirror) scaleX = -1f }) {
-        val u = size.height / 21f
-        fun x(v: Float) = (v + 1.5f) * u
-        fun y(v: Float) = v * u
-        // One outline: the shell, then the stem flowing out of its lower side.
-        val bud = androidx.compose.ui.graphics.Path().apply {
-            moveTo(x(15f), y(4f))
-            cubicTo(x(14f), y(1f), x(9f), y(0f), x(6f), y(1.5f))
-            cubicTo(x(2.5f), y(3f), x(2f), y(8f), x(4.5f), y(10.5f))
-            cubicTo(x(6.5f), y(12.5f), x(9.5f), y(12.6f), x(11.2f), y(12f))
-            lineTo(x(11.35f), y(18.5f))
-            cubicTo(x(11.45f), y(20.3f), x(15.15f), y(20.3f), x(15.25f), y(18.5f))
-            lineTo(x(15.6f), y(9f))
-            cubicTo(x(15.8f), y(7f), x(15.6f), y(5.5f), x(15f), y(4f))
-            close()
-        }
-        drawPath(bud, color)
-        // Speaker opening on the side that faces the ear.
-        rotate(-30f, androidx.compose.ui.geometry.Offset(x(5.6f), y(5.6f))) {
-            drawOval(hole, androidx.compose.ui.geometry.Offset(x(3.6f), y(4.1f)), androidx.compose.ui.geometry.Size(4f * u, 3f * u))
-        }
+private fun EarBadge(letter: String, color: androidx.compose.ui.graphics.Color) {
+    val size = with(androidx.compose.ui.platform.LocalDensity.current) { 10.5.dp.toSp() }
+    Box(Modifier.size(20.dp).border(1.6.dp, color, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+        Text(letter, color = color, fontSize = size, lineHeight = size, fontWeight = FontWeight.ExtraBold)
     }
 }
 

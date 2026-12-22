@@ -135,7 +135,7 @@
     <string name="pause_when_taken_out">Çıkarınca duraklat</string>
     <string name="pause_music_when_both_earbuds_come">İki kulaklık da çıkınca müziği duraklat, biri geri takılınca devam ettir. Galaxy Buds gibi bunu bildiren kulaklıklarla çalışır.</string>
     <string name="wallpaper_colours">Duvar kağıdı renkleri</string>
-    <string name="use_the_colours_of_your_wallpaper">Lacivert tema yerine duvar kağıdının renklerini kullan</string>
+    <string name="use_the_colours_of_your_wallpaper">Uygulamanın kendi renkleri yerine duvar kağıdının renklerini kullan</string>
     <string name="headsets">Kulaklıklar</string>
     <string name="each_keeps_its_own_eq_and">Her biri kendi EQ\'sunu saklar ve bağlanınca otomatik geçer.</string>
     <string name="no_model">Model yok</string>
@@ -396,9 +396,8 @@
     <string name="today_and_week">Bugün %1$s · bu hafta %2$s</string>
     <string name="new_badge">YENİ</string>
     <string name="see_how_long_you_listen">Ne kadar dinlediğini uygulama ve kulaklık bazında gör.</string>
-    <string name="listening_privacy">Kulaklığa müzik çalarken geçen süreyi sayar. Android diğer uygulamaların oynatıcılarını yalnızca bildirim erişimi olan uygulamalara gösterir. Audwyn bu yüzden bu izni ister ama bildirimleri asla okumaz. Şarkı adı değil yalnızca dakikalar, 30 gün boyunca bu telefonda saklanır.</string>
+    <string name="listening_privacy">Kulaklığında medya çalan süreyi ek izin istemeden sayar. Yalnızca dakikalar tutulur, şarkı adları asla kaydedilmez; veriler 30 gün boyunca bu telefonda kalır. Kendini bildirmeyen oynatıcılar diğer uygulamalar olarak sayılır, bu yüzden uygulama dağılımı yaklaşıktır.</string>
     <string name="turn_on">Aç</string>
-    <string name="allow_access">Erişime izin ver</string>
     <string name="nothing_counted_yet">Henüz bir şey sayılmadı. Süre, kulaklığa müzik çalarken birikir.</string>
     <string name="delete_listening_data">Dinleme verilerini sil</string>
     <string name="removes_every_day_counted_so_far">Şimdiye kadar sayılan tüm günleri siler.</string>
@@ -428,9 +427,6 @@
     <string name="listening_time_on">Dinleme süresi açık</string>
     <string name="works_offline_short">Çevrimdışı çalışır</string>
     <string name="on_this_phone_only">Yalnızca bu telefonda</string>
-    <string name="notification_access">Bildirim erişimi</string>
-    <string name="allowed_turn_off_in_system">İzin verildi. Sistem ayarlarından geri alabilirsin.</string>
-    <string name="not_allowed_yet">Henüz izin yok: hiçbir şey sayılmıyor.</string>
     <string name="per_app_and_global_mode">Uygulamaya göre ve genel mod</string>
     <string name="now_in_the_sound_tab">Bunlar artık Ses › Uygulamalar\'da.</string>
     <string name="check_for_updates">Güncellemeleri kontrol et</string>
@@ -443,7 +439,6 @@
     <string name="wn_feat_listening">Her gün ne kadar dinlediğini, en çok hangi uygulamayı ve hangi kulaklığı kullandığını gör. İsteğe bağlı ve yalnızca telefonunda.</string>
     <string name="wn_feat_tools">İşitme testi, ses kontrolü, mikrofon testi, pil geçmişi ve kulaklık raporu artık Araçlar\'da bir arada.</string>
     <string name="theme">Tema</string>
-    <string name="theme_system">Sistem</string>
     <string name="theme_light">Açık</string>
     <string name="theme_dark">Koyu</string>
     <string name="theme_colours_and_language">Tema, renkler ve dil</string>
@@ -456,7 +451,6 @@
     <string name="mono_audio">Mono ses</string>
     <string name="mono_audio_hint">İki kulak da aynı sesi duyar. Android bu anahtarı Erişilebilirlik\'te tutar (Samsung\'da: İşitme geliştirmeleri).</string>
     <string name="music_and_video">Müzik ve video</string>
-    <string name="now_playing">Şimdi çalıyor</string>
     <string name="share_with_the_headsets_own_app">Kulaklığın kendi uygulamasıyla paylaş</string>
     <string name="share_on_hint">Audwyn kontrolleri yalnızca açıkken kullanır</string>
     <string name="share_off_hint">Galaxy Wearable kulaklığa ulaşamıyorsa aç</string>
@@ -471,4 +465,18 @@
     <string name="no_file_picker">Bu telefonda dosya seçebilecek bir uygulama yok.</string>
     <string name="wn_smoother">Akıcılık ve sağlamlık: grafikler daha hızlı çizilir, arama yazarken takılmaz, meşgul bir kulaklık ekranı dondurmaz. Mikrofon testi yarıda kesilince ses yolunu hep geri verir.</string>
     <string name="wn_accurate">Doğruluk: kalan süre tahmini, düşük pil uyarısı, dinleme süresi ve JBL ile Sony pil bilgisi düzeltildi. Telefonu çevirmek işitme testini sıfırlamaz.</string>
+    <string name="volume_is_high">Ses seviyesi yüksek. Teste başlamadan önce %%%1$d civarına indirmen önerilir.</string>
+    <string name="reset_to_defaults">Varsayılana sıfırla</string>
+    <string name="reset_1">%1$s sıfırlansın mı?</string>
+    <string name="reset_explained">EQ\'su, uygulama kuralları, işitme testi ve diğer ayarları silinir. Kulaklık bağlı olduğu için hemen varsayılan ayarlarla yeniden başlar. Bu geri alınamaz.</string>
+    <string name="retry">Yeniden dene</string>
+    <string name="controls_not_connected">Kulaklığın kontrollerine bağlı değil.</string>
+    <string name="wn_real_output">Bluetooth cihazı ve kablolu kulaklık birlikte bağlıyken EQ, sesin gerçekten çıktığı cihazı izler (Android 13 ve üstü).</string>
+    <string name="wn_retry_reset">Kulaklığın kontrolleri koptuğunda Yeniden dene ile bağlanabilir, bağlı kulaklığı Ayarlar\'dan varsayılana sıfırlayabilirsin.</string>
+    <string name="wn_loud_warning">İşitme testi, ses yüksekken seni uyarır. Uygulama açılışta daha az iş yapar.</string>
+    <string name="other_apps">Diğer uygulamalar</string>
+    <string name="wn_no_access">Dinleme süresi artık bildirim erişimi istemiyor. Audwyn bu izni hiç istemediği için Play Protect\'in kurulumu bu yüzden engellemesine gerek kalmıyor. Kendini bildirmeyen oynatıcılar diğer uygulamalar olarak sayılır, widget da artık çalan şarkıyı göstermez.</string>
+    <string name="theme_follow">Telefonun temasını izle</string>
+    <string name="theme_follow_text">Telefonda açık ya da koyu hangisi seçiliyse</string>
+    <string name="wn_oled">Yeni OLED teması: tam siyah ve nötr griler. Ayarlar › Görünüm.</string>
 </resources>

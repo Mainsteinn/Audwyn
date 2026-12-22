@@ -63,12 +63,12 @@ fun SectionLabel(text: String) {
     )
 }
 
-/** Tool colours: four blues, from sky to navy, so the tools stay in the app's blue family. */
+/** Tool colours: four blues, from sky to navy, so the tools stay in the app's blue family. Neutral on OLED. */
 object ToolColors {
-    val blue = Color(0xFF3A7BD5)
-    val sky = Color(0xFF1C9AD6)
-    val indigo = Color(0xFF4A5FD0)
-    val steel = Color(0xFF2D6AA8)
+    val blue: Color @Composable get() = LocalPalette.current.tools[0]
+    val sky: Color @Composable get() = LocalPalette.current.tools[1]
+    val indigo: Color @Composable get() = LocalPalette.current.tools[2]
+    val steel: Color @Composable get() = LocalPalette.current.tools[3]
 }
 
 /** A small (i) that opens a plain explanation, for screens whose terms aren't obvious. */

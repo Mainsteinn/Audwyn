@@ -125,7 +125,7 @@ class RfcommLink(
                 if (closed) return
                 if (!ok && !everConfirmed) break // never answered: try the next candidate
                 if (ok) { everConfirmed = true; retry = 0 }
-                if (retry >= RETRY_DELAYS_MS.size) { onStatus("${p.name}: connection lost", false); return }
+                if (retry >= RETRY_DELAYS_MS.size) { onStatus("${p.name}: ${Headset.LOST}", false); return }
                 if (!pause(RETRY_DELAYS_MS[retry++])) return
             }
             if (i == candidates.lastIndex) {

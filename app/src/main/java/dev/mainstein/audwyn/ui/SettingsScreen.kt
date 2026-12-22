@@ -53,7 +53,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import dev.mainstein.audwyn.data.Backup
 import kotlinx.coroutines.withContext
 
-import dev.mainstein.audwyn.service.ListeningService
 
 /** The groups on the Settings tab; each opens its own page. */
 enum class SettingsPage { HEADSETS, NOTIFICATIONS, PLAYBACK, APPEARANCE, PRIVACY, ABOUT }
@@ -65,6 +64,8 @@ fun SettingsScreen(core: Core, open: SettingsPage?, onOpen: (SettingsPage?) -> U
     val p = LocalPalette.current
     val context = LocalContext.current
     val state by core.store.state.collectAsState()
+    // Deleting the headset that plays now would only bring it straight back, so that one is reset instead.
+    val target by core.target.collectAsState()
     var forgetting by remember { mutableStateOf<String?>(null) }
     val back = { onOpen(null) }
 
@@ -79,7 +80,8 @@ fun SettingsScreen(core: Core, open: SettingsPage?, onOpen: (SettingsPage?) -> U
                         HorizontalDivider(color = p.line, modifier = Modifier.padding(top = 8.dp))
                         ListRow(Labels.of(d.name).ifEmpty { S(R.string.headset) }, d.model ?: S(R.string.no_model)) {
                             Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable { forgetting = address }.padding(4.dp)) {
-                                Icon(R.drawable.ic_trash, p.muted, 18.dp, S(R.string.forget))
+                                if (address == target?.key) Icon(R.drawable.ic_refresh, p.muted, 18.dp, S(R.string.reset_to_defaults))
+                                else Icon(R.drawable.ic_trash, p.muted, 18.dp, S(R.string.forget))
                             }
                         }
                     }
@@ -125,10 +127,16 @@ fun SettingsScreen(core: Core, open: SettingsPage?, onOpen: (SettingsPage?) -> U
             Card {
                 Title(S(R.string.theme))
                 Spacer(Modifier.height(10.dp))
+                val system = if (androidx.compose.foundation.isSystemInDarkTheme()) AppTheme.DARK else AppTheme.LIGHT
                 Segmented(
-                    listOf(Segment(S(R.string.theme_system), null, AppTheme.SYSTEM), Segment(S(R.string.theme_light), null, AppTheme.LIGHT), Segment(S(R.string.theme_dark), null, AppTheme.DARK)),
-                    state.theme,
+                    listOf(Segment(S(R.string.theme_light), null, AppTheme.LIGHT), Segment(S(R.string.theme_dark), null, AppTheme.DARK), Segment("OLED", null, AppTheme.OLED)),
+                    if (state.theme == AppTheme.SYSTEM) system else state.theme,
                 ) { m -> core.store.update { it.copy(theme = m as Int) } }
+                Spacer(Modifier.height(6.dp))
+                // Off keeps what is on screen; choosing a theme above turns it off too.
+                ListRow(S(R.string.theme_follow), S(R.string.theme_follow_text), padding = 0.dp) {
+                    Toggle(state.theme == AppTheme.SYSTEM, { on -> core.store.update { it.copy(theme = if (on) AppTheme.SYSTEM else system) } })
+                }
             }
             if (android.os.Build.VERSION.SDK_INT >= 31) {
                 Card(padding = 0.dp) {
@@ -196,16 +204,18 @@ fun SettingsScreen(core: Core, open: SettingsPage?, onOpen: (SettingsPage?) -> U
 
     forgetting?.let { address ->
         val d = state.devices[address]
+        val name = d?.name?.ifEmpty { null }?.let { Labels.of(it) } ?: S(R.string.headset)
+        val connected = address == target?.key
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { forgetting = null },
-            title = { Text(S(R.string.forget_1, d?.name?.ifEmpty { null }?.let { Labels.of(it) } ?: S(R.string.headset))) },
-            text = { Text(S(R.string.its_eq_app_rules_hearing_test)) },
+            title = { Text(S(if (connected) R.string.reset_1 else R.string.forget_1, name)) },
+            text = { Text(S(if (connected) R.string.reset_explained else R.string.its_eq_app_rules_hearing_test)) },
             confirmButton = {
                 androidx.compose.material3.TextButton({
-                    core.store.update { it.copy(devices = it.devices - address) }
-                    core.batteryHistory.forget(address)
+                    core.reset(address)
+                    if (!connected) core.batteryHistory.forget(address)
                     forgetting = null
-                }) { Text(S(R.string.forget), color = p.danger) }
+                }) { Text(S(if (connected) R.string.reset_to_defaults else R.string.forget), color = p.danger) }
             },
             dismissButton = { androidx.compose.material3.TextButton({ forgetting = null }) { Text(S(R.string.cancel)) } },
         )
@@ -244,9 +254,7 @@ private fun LanguageCard() {
 @Composable
 private fun PrivacyPage(core: Core) {
     val p = LocalPalette.current
-    val context = LocalContext.current
     val state by core.store.state.collectAsState()
-    val granted = rememberListeningAccess()
     var deleting by remember { mutableStateOf(false) }
     Card {
         Title(S(R.string.on_this_phone_only))
@@ -255,16 +263,7 @@ private fun PrivacyPage(core: Core) {
     }
     Card(padding = 0.dp) {
         ListRow(S(R.string.listening_time), S(R.string.listening_privacy)) {
-            Toggle(state.listeningTime, { on ->
-                core.store.update { it.copy(listeningTime = on) }
-                if (on && !granted) runCatching { context.startActivity(ListeningService.accessIntent(context)) }
-            })
-        }
-        if (state.listeningTime || granted) {
-            HorizontalDivider(color = p.line)
-            ListRow(S(R.string.notification_access), if (granted) S(R.string.allowed_turn_off_in_system) else S(R.string.not_allowed_yet), onClick = {
-                runCatching { context.startActivity(ListeningService.accessIntent(context)) }
-            }) { Icon(R.drawable.ic_chevron, p.muted, 18.dp) }
+            Toggle(state.listeningTime, { on -> core.store.update { it.copy(listeningTime = on) } })
         }
         HorizontalDivider(color = p.line)
         ListRow(S(R.string.delete_listening_data), S(R.string.removes_every_day_counted_so_far), onClick = { deleting = true }) {
@@ -306,6 +305,7 @@ internal fun HeadsetReportCard(core: Core) {
             Sub(S(R.string.if_noise_control_or_the_case), maxLines = 5)
             Spacer(Modifier.height(10.dp))
             Text(details, fontSize = 12.sp, color = p.muted, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+            RetryRow(core, h)
             Spacer(Modifier.height(10.dp))
             Sub(S(R.string.do_something_on_the_headset_then), maxLines = 3)
             Spacer(Modifier.height(6.dp))

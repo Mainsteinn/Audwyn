@@ -12,7 +12,7 @@ enum class Form { IN_EAR, OVER_EAR, EARBUD, OTHER }
 
 class AutoEqEntry(val name: String, val source: String, val form: Form, val curve: EqCurve) {
     /** Lower-case letters and digits only, used for matching device names. */
-    val key: String = normalize(name)
+    val key: String by lazy(LazyThreadSafetyMode.PUBLICATION) { normalize(name) }
     /** The model name without its measurement variant, as compared with device names. Computed once. */
     internal val base: String by lazy(LazyThreadSafetyMode.PUBLICATION) { normalize(stripNoise(name.substringBefore('('))) }
 }
@@ -21,11 +21,22 @@ class AutoEqEntry(val name: String, val source: String, val form: Form, val curv
  * The AutoEq presets bundled in assets/autoeq.bin (see tools/autoeq_import.py). The file is read once, on first
  * use, from a background thread; the parser checks every length so a damaged asset fails instead of misreading.
  */
-class AutoEqDb(val entries: List<AutoEqEntry>, alternates: List<AutoEqEntry> = emptyList()) {
-    /** Other measurements of the same models (another source or rig), by model name. Not searched or matched. */
-    private val others: Map<String, List<AutoEqEntry>> = alternates.groupBy { it.name }
+class AutoEqDb(
+    val entries: List<AutoEqEntry>,
+    alternates: List<AutoEqEntry> = emptyList(),
+    alternatesLoader: (() -> List<AutoEqEntry>)? = null,
+) {
+    /**
+     * Other measurements of the same models (another source or rig), by model name. Not searched or matched, and
+     * read only when first asked for: most headsets never need them.
+     */
+    private val others: Map<String, List<AutoEqEntry>> by lazy {
+        // Optional: a missing or broken file only hides the measurement switcher.
+        val loaded = alternatesLoader?.let { load -> runCatching(load).getOrDefault(emptyList()) }.orEmpty()
+        (alternates + loaded).groupBy { it.name }
+    }
 
-    /** Every measurement of [name], the recommended one first. */
+    /** Every measurement of [name], the recommended one first. The first call may read a file. */
     fun variants(name: String): List<AutoEqEntry> = listOfNotNull(byName[name]) + others[name].orEmpty()
 
     /** [name] as measured by [source]; the recommended measurement when [source] is null or unknown. */
@@ -99,9 +110,8 @@ class AutoEqDb(val entries: List<AutoEqEntry>, alternates: List<AutoEqEntry> = e
         fun get(context: Context): AutoEqDb = cached ?: synchronized(this) {
             cached ?: run {
                 val main = context.assets.open("autoeq.bin").use(::parse)
-                // The alternates are optional: a missing or broken file only hides the measurement switcher.
-                val alt = runCatching { context.assets.open("autoeq-alt.bin").use(::parse).entries }.getOrDefault(emptyList())
-                AutoEqDb(main.entries, alt)
+                val assets = context.applicationContext.assets
+                AutoEqDb(main.entries, alternatesLoader = { assets.open("autoeq-alt.bin").use(::parse).entries })
             }.also { cached = it }
         }
 

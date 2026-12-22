@@ -1,0 +1,6 @@
+* Yeni OLED teması: tam siyah, nötr griler
+* Dinleme süresi bildirim erişimi olmadan çalışır, uygulama artık bu izni istemez
+* Bluetooth ve kablolu birlikte bağlıyken EQ, sesin gerçekten çıktığı cihazı izler
+* Kulaklığın kontrolleri koptuğunda Yeniden dene düğmesi
+* Bağlı kulaklığı varsayılana sıfırlama
+* İşitme testinden önce yüksek ses uyarısı

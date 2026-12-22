@@ -1,0 +1,1 @@
+Kablosuz kulaklıklar için ölçüme dayalı EQ, pil ve gürültü kontrolü. Çevrimdışı.

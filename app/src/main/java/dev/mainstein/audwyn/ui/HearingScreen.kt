@@ -47,6 +47,7 @@ import kotlin.math.roundToInt
 
 private const val MIN_DB = -90f
 private const val MAX_DB = -10f
+private const val LOUD_PERCENT = 75
 
 @Composable
 fun HearingTestPage(core: Core, onBack: () -> Unit) {
@@ -99,6 +100,8 @@ fun HearingTestPage(core: Core, onBack: () -> Unit) {
             ListRow(S(R.string.beeping_tone), S(R.string.short_beeps_are_easier_to_tell), padding = 0.dp) {
                 Toggle(state.pulsedTone, { v -> core.store.update { it.copy(pulsedTone = v) } })
             }
+            val volume by core.volume.level.collectAsState()
+            LoudWarning(volume, Modifier.padding(top = 4.dp))
             Spacer(Modifier.height(8.dp))
             PrimaryButton(S(R.string.start), Modifier.fillMaxWidth()) { testing = true }
         }
@@ -147,6 +150,17 @@ internal fun MicTestCard(connected: Boolean) {
                 else ask.launch(android.Manifest.permission.RECORD_AUDIO)
             }
         }
+    }
+}
+
+/** Only advice, the test can still start: loud media volume is hard on the ears and leaves little room for quiet tones. */
+@Composable
+private fun LoudWarning(volume: Float, modifier: Modifier = Modifier) {
+    if ((volume * 100).roundToInt() < LOUD_PERCENT) return
+    val p = LocalPalette.current
+    Row(modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Icon(R.drawable.ic_info, p.danger, 18.dp)
+        Text(S(R.string.volume_is_high, 50), Modifier.padding(start = 8.dp), color = p.danger, fontSize = 12.sp)
     }
 }
 
@@ -217,14 +231,17 @@ private fun Test(core: Core, pulsed: Boolean, onCancel: () -> Unit, onDone: (Hea
 
     // Every tone is compared at one media volume: changing it mid-test shifts the later answers.
     val volume by core.volume.level.collectAsState()
-    val startVolume = rememberSaveable { volume }
+    // Until the first answer the volume can still be set freely: that is when the warning asks for it.
+    var startVolume by rememberSaveable { mutableFloatStateOf(volume) }
+    LaunchedEffect(volume, heard.isEmpty()) { if (heard.isEmpty()) startVolume = volume }
     val pct = { v: Float -> (v * 100).roundToInt() }
-    val moved = kotlin.math.abs(pct(volume) - pct(startVolume)) >= 3
+    val moved = heard.isNotEmpty() && kotlin.math.abs(pct(volume) - pct(startVolume)) >= 3
     Card(padding = 0.dp) {
         ListRow(
             S(R.string.media_volume_n, pct(volume)),
             if (moved) S(R.string.volume_changed_set_back, pct(startVolume)) else S(R.string.keep_the_volume_during_the_test),
         ) { if (moved) Icon(R.drawable.ic_info, p.danger, 20.dp) }
+        if (heard.isEmpty()) LoudWarning(volume, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
     }
     Card {
         Sub(S(R.string.ear_tone_of, if (left) S(R.string.left) else S(R.string.right), step + 1, total))

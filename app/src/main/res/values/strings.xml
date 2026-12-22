@@ -135,7 +135,7 @@
     <string name="pause_when_taken_out">Pause when taken out</string>
     <string name="pause_music_when_both_earbuds_come">Pause music when both earbuds come out, and play again when one goes back in. Works with headsets that report it, such as Galaxy Buds.</string>
     <string name="wallpaper_colours">Wallpaper colours</string>
-    <string name="use_the_colours_of_your_wallpaper">Use the colours of your wallpaper instead of the navy theme</string>
+    <string name="use_the_colours_of_your_wallpaper">Use the colours of your wallpaper instead of the app\'s own</string>
     <string name="headsets">Headsets</string>
     <string name="each_keeps_its_own_eq_and">Each keeps its own EQ and switches automatically when it connects.</string>
     <string name="no_model">No model</string>
@@ -396,9 +396,8 @@
     <string name="today_and_week">Today %1$s · this week %2$s</string>
     <string name="new_badge">NEW</string>
     <string name="see_how_long_you_listen">See how long you listen, per app and per headset.</string>
-    <string name="listening_privacy">Counts time while music plays to your headphones. Android only shows other apps\' players to apps with notification access, so Audwyn asks for it, but never reads notifications. Only minutes are stored, never song names, for 30 days, on this phone.</string>
+    <string name="listening_privacy">Counts the time media plays to your headphones, without any extra permission. Only minutes are stored, never song names, for 30 days, on this phone. Players that don\'t announce themselves are counted as other apps, so the split per app is approximate.</string>
     <string name="turn_on">Turn on</string>
-    <string name="allow_access">Allow access</string>
     <string name="nothing_counted_yet">Nothing counted yet. Time adds up while music plays to your headphones.</string>
     <string name="delete_listening_data">Delete listening data</string>
     <string name="removes_every_day_counted_so_far">Removes every day counted so far.</string>
@@ -428,9 +427,6 @@
     <string name="listening_time_on">Listening time on</string>
     <string name="works_offline_short">Works offline</string>
     <string name="on_this_phone_only">On this phone only</string>
-    <string name="notification_access">Notification access</string>
-    <string name="allowed_turn_off_in_system">Allowed. You can take it back in system settings.</string>
-    <string name="not_allowed_yet">Not allowed yet: nothing is counted.</string>
     <string name="per_app_and_global_mode">Per app and global mode</string>
     <string name="now_in_the_sound_tab">These are now in Sound › Apps.</string>
     <string name="check_for_updates">Check for updates</string>
@@ -443,7 +439,6 @@
     <string name="wn_feat_listening">See how long you listen each day, which apps you use most and on which headset. Optional, and only on your phone.</string>
     <string name="wn_feat_tools">Hearing test, sound check, microphone test, battery history and the headset report now live together in Tools.</string>
     <string name="theme">Theme</string>
-    <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
     <string name="theme_colours_and_language">Theme, colours and language</string>
@@ -456,7 +451,6 @@
     <string name="mono_audio">Mono audio</string>
     <string name="mono_audio_hint">Both ears hear the same sound. Android keeps this switch in Accessibility (on Samsung: Hearing enhancements).</string>
     <string name="music_and_video">Music and video</string>
-    <string name="now_playing">Now playing</string>
     <string name="share_with_the_headsets_own_app">Share with the headset\'s own app</string>
     <string name="share_on_hint">Audwyn uses the controls only while it is open</string>
     <string name="share_off_hint">Turn on if Galaxy Wearable can\'t reach the earbuds</string>
@@ -471,4 +465,18 @@
     <string name="no_file_picker">No app on this phone can pick files.</string>
     <string name="wn_smoother">Smoother and sturdier: graphs draw faster, search doesn\'t stall while you type, and a busy headset can\'t freeze the screen. The microphone test always hands the audio route back, even when stopped halfway.</string>
     <string name="wn_accurate">More accurate: time left, the low battery alert, listening time, and battery readings on JBL and Sony are fixed. Turning the phone no longer restarts the hearing test.</string>
+    <string name="volume_is_high">Volume is high. It is best to turn it down to around %1$d%% before you start the test.</string>
+    <string name="reset_to_defaults">Reset to defaults</string>
+    <string name="reset_1">Reset %1$s?</string>
+    <string name="reset_explained">Its EQ, app rules, hearing test and other settings are cleared. It is connected, so it starts over with the defaults right away. This can\'t be undone.</string>
+    <string name="retry">Try again</string>
+    <string name="controls_not_connected">The headset\'s controls aren\'t connected.</string>
+    <string name="wn_real_output">With a Bluetooth device and wired headphones both connected, the EQ follows the one that really plays (Android 13 and newer).</string>
+    <string name="wn_retry_reset">Try again reconnects the headset\'s controls when they drop, and the connected headset can be reset to defaults in Settings.</string>
+    <string name="wn_loud_warning">The hearing test warns you when the volume is high, and the app does less work when it starts.</string>
+    <string name="other_apps">Other apps</string>
+    <string name="wn_no_access">Listening time no longer needs notification access, so Audwyn doesn\'t ask for it at all and Play Protect has no reason to block the install for it. Players that don\'t announce themselves count as other apps, and the widget no longer shows the song.</string>
+    <string name="theme_follow">Follow the phone</string>
+    <string name="theme_follow_text">Light or dark, as set on the phone</string>
+    <string name="wn_oled">New OLED theme: pure black with neutral greys, in Settings › Appearance.</string>
 </resources>

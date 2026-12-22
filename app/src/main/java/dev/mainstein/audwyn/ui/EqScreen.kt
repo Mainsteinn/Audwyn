@@ -224,7 +224,11 @@ fun EqScreen(core: Core) {
                 Icon(R.drawable.ic_search, LocalPalette.current.muted)
             }
             // The same model measured elsewhere often sounds a little different; one tap compares them.
-            val variants = remember(model, db) { model?.let { db?.variants(it.name) }.orEmpty() }
+            // The first look reads the other measurements from the app's files, so it happens off the main thread.
+            val name = model?.name
+            val variants by androidx.compose.runtime.produceState(emptyList<AutoEqEntry>(), name, db) {
+                value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { name?.let { db?.variants(it) }.orEmpty() }
+            }
             if (variants.size > 1) {
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

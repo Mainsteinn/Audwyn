@@ -15,6 +15,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 
 @Immutable
 data class Palette(
@@ -22,6 +23,12 @@ data class Palette(
     val text: Color, val muted: Color, val line: Color, val soft: Color, val track: Color,
     /** Low battery and destructive actions. */
     val danger: Color = Color(0xFFD0483B), val warn: Color = Color(0xFFE09A2B),
+    /** The listening card: a deep gradient that white text and bars sit on. */
+    val hero: List<Color> = listOf(Color(0xFF1E3A5F), Color(0xFF2F5F99)), val heroBar: Color = Color(0xFF8DB8F2),
+    /** The undo bar and its action. */
+    val snack: Color = Color(0xFF14223A), val snackAction: Color = Color(0xFF9FC3FF),
+    /** Icon colours of the tools and settings groups, see [ToolColors]. */
+    val tools: List<Color> = listOf(Color(0xFF3A7BD5), Color(0xFF1C9AD6), Color(0xFF4A5FD0), Color(0xFF2D6AA8)),
 )
 
 val LightPalette = Palette(
@@ -34,6 +41,16 @@ val DarkPalette = Palette(
     primary = Color(0xFF8FB6EC), onPrimary = Color(0xFF0F1620), accent = Color(0xFF6FA3EC), bg = Color(0xFF0F1620),
     surface = Color(0xFF172131), text = Color(0xFFE6ECF4), muted = Color(0xFF93A0B2), line = Color(0xFF26334A),
     soft = Color(0xFF22344F), track = Color(0xFF34445C), danger = Color(0xFFF08A7E), warn = Color(0xFFF2B85C),
+)
+
+/** Pure black, so OLED pixels switch off, with neutral greys and white instead of the blues. Only the graphs keep one ice-blue accent. */
+val OledPalette = Palette(
+    primary = Color(0xFFF2F2F2), onPrimary = Color.Black, accent = Color(0xFF8FD3F4), bg = Color.Black,
+    surface = Color(0xFF0F0F0F), text = Color(0xFFF2F2F2), muted = Color(0xFF9E9E9E), line = Color(0xFF262626),
+    soft = Color(0xFF262626), track = Color(0xFF454545), danger = Color(0xFFF08A7E), warn = Color(0xFFF2B85C),
+    hero = listOf(Color(0xFF161616), Color(0xFF2B2B2B)), heroBar = Color(0xFF8A8A8A),
+    snack = Color(0xFF2B2B2B), snackAction = Color.White,
+    tools = List(4) { Color(0xFFDADADA) },
 )
 
 val LocalPalette = staticCompositionLocalOf { LightPalette }
@@ -51,10 +68,20 @@ fun dynamicPalette(context: Context, dark: Boolean): Palette {
     )
 }
 
+/** The palette for a theme. On OLED the wallpaper only gives the highlights; backgrounds stay black and grey. */
+fun paletteFor(context: Context, dynamic: Boolean, dark: Boolean, oled: Boolean): Palette {
+    val wall = if (dynamic && Build.VERSION.SDK_INT >= 31) dynamicPalette(context, dark) else null
+    return when {
+        oled -> wall?.let { OledPalette.copy(primary = it.primary, onPrimary = it.onPrimary, accent = it.accent, tools = List(4) { _ -> it.primary }) } ?: OledPalette
+        else -> wall ?: if (dark) DarkPalette else LightPalette
+    }
+}
+
 @Composable
 fun AudwynTheme(dynamic: Boolean = false, mode: Int = AppTheme.SYSTEM, content: @Composable () -> Unit) {
-    val dark = when (mode) { AppTheme.LIGHT -> false; AppTheme.DARK -> true; else -> isSystemInDarkTheme() }
+    val dark = when (mode) { AppTheme.LIGHT -> false; AppTheme.DARK, AppTheme.OLED -> true; else -> isSystemInDarkTheme() }
     val context = LocalContext.current
+    val p = paletteFor(context, dynamic, dark, mode == AppTheme.OLED)
     // A chosen light or dark mode can differ from the system's: the status and navigation bar icons follow the app.
     val view = androidx.compose.ui.platform.LocalView.current
     if (!view.isInEditMode) androidx.compose.runtime.SideEffect {
@@ -63,9 +90,10 @@ fun AudwynTheme(dynamic: Boolean = false, mode: Int = AppTheme.SYSTEM, content: 
                 isAppearanceLightStatusBars = !dark
                 isAppearanceLightNavigationBars = !dark
             }
+            // The window behind the app too: no light edge while a keyboard or a transition uncovers it.
+            w.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(p.bg.toArgb()))
         }
     }
-    val p = if (dynamic && Build.VERSION.SDK_INT >= 31) dynamicPalette(context, dark) else if (dark) DarkPalette else LightPalette
     val scheme = if (dark) darkColorScheme(
         primary = p.primary, onPrimary = p.onPrimary, secondary = p.accent, background = p.bg, surface = p.surface,
         onBackground = p.text, onSurface = p.text, surfaceVariant = p.soft, outline = p.line,
@@ -78,9 +106,10 @@ fun AudwynTheme(dynamic: Boolean = false, mode: Int = AppTheme.SYSTEM, content: 
     }
 }
 
-/** Light or dark: follow the system, or always one of them. */
+/** Follow the system, or always light, dark or pure black. */
 object AppTheme {
     const val SYSTEM = 0
     const val LIGHT = 1
     const val DARK = 2
+    const val OLED = 3
 }

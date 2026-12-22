@@ -5,6 +5,7 @@ import android.app.Application
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -22,6 +23,7 @@ import dev.mainstein.audwyn.ui.Tab
 import dev.mainstein.audwyn.ui.AudwynTheme
 import org.junit.Before
 import org.junit.Rule
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows
@@ -58,22 +60,20 @@ class ScreenshotTest {
         )
         // A week of listening for the Tools and listening-time screenshots, with real-looking app names.
         val pm = Shadows.shadowOf(app.packageManager)
-        listOf("com.spotify.music" to "Spotify", "com.apple.android.music" to "Apple Music", "com.google.android.youtube" to "YouTube").forEach { (pkg, label) ->
+        listOf("com.spotify.music" to "Spotify", "com.apple.android.music" to "Apple Music").forEach { (pkg, label) ->
             pm.installPackage(android.content.pm.PackageInfo().apply {
                 packageName = pkg
                 applicationInfo = android.content.pm.ApplicationInfo().apply { packageName = pkg; nonLocalizedLabel = label }
             })
         }
         core.store.update { it.copy(listeningTime = true) }
-        android.provider.Settings.Secure.putString(app.contentResolver, "enabled_notification_listeners",
-            android.content.ComponentName(app, dev.mainstein.audwyn.service.ListeningService::class.java).flattenToString())
         core.listening.clear()
         val now = System.currentTimeMillis()
         listOf(38, 62, 45, 80, 55, 92, 70).forEachIndexed { i, m ->
             val t = now - (6 - i) * 86_400_000L
             core.listening.add("com.spotify.music", address, m * 60L, t)
             core.listening.add("com.apple.android.music", address, m * 25L, t)
-            core.listening.add("com.google.android.youtube", "wired:jack", m * 12L, t)
+            core.listening.add(dev.mainstein.audwyn.data.ListeningMath.OTHER, "wired:jack", m * 12L, t)
         }
         core.batteryHistory.forget(address)
         val sec = now / 1000
@@ -81,8 +81,8 @@ class ScreenshotTest {
         Thread.sleep(300) // let the preset database finish loading
     }
 
-    private fun shot(tab: Tab, name: String, scrollTo: String? = null, tool: dev.mainstein.audwyn.ui.Tool? = null, page: dev.mainstein.audwyn.ui.SettingsPage? = null) {
-        compose.setContent { AudwynTheme { App(core, {}, tab, tool, page) } }
+    private fun shot(tab: Tab, name: String, scrollTo: String? = null, tool: dev.mainstein.audwyn.ui.Tool? = null, page: dev.mainstein.audwyn.ui.SettingsPage? = null, mode: Int = 0) {
+        compose.setContent { AudwynTheme(mode = mode) { App(core, {}, tab, tool, page) } }
         compose.waitForIdle()
         scrollTo?.let { compose.onNodeWithText(it).performScrollTo(); compose.waitForIdle() }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
@@ -130,4 +130,46 @@ class ScreenshotTest {
 
     @Config(qualifiers = "w400dp-h860dp-night-xxhdpi")
     @Test fun deviceDark() = shot(Tab.DEVICE, "device-dark")
+
+    private val oled = dev.mainstein.audwyn.ui.AppTheme.OLED
+    @Test fun deviceOled() = shot(Tab.DEVICE, "device-oled", mode = oled)
+    @Test fun equalizerOled() = shot(Tab.SOUND, "equalizer-oled", mode = oled)
+    @Test fun toolsOled() = shot(Tab.TOOLS, "tools-oled", mode = oled)
+    @Test fun listeningOled() = shot(Tab.TOOLS, "listening-oled", tool = dev.mainstein.audwyn.ui.Tool.LISTENING, mode = oled)
+    @Test fun settingsOled() = shot(Tab.SETTINGS, "settings-oled", mode = oled)
+    @Test fun appearanceOled() {
+        core.store.update { it.copy(theme = oled) }
+        shot(Tab.SETTINGS, "appearance-oled", page = dev.mainstein.audwyn.ui.SettingsPage.APPEARANCE, mode = oled)
+        core.store.update { it.copy(theme = 0) }
+    }
+
+    /** A USB-C DAC plugged in while the headset stays connected: the sound cards show the DAC, the hardware cards the headset. */
+    @Test fun deviceWithWiredOutput() {
+        val dac = org.robolectric.shadows.AudioDeviceInfoBuilder.newBuilder().setType(android.media.AudioDeviceInfo.TYPE_USB_HEADSET).build()
+        // The app state lives across test classes, so this is the audio manager it really listens to, not this test's own.
+        val audio = Shadows.shadowOf(core.wired.javaClass.getDeclaredField("am").apply { isAccessible = true }.get(core.wired) as android.media.AudioManager)
+        val music = android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).build()
+        audio.setAudioDevicesForAttributes(music, com.google.common.collect.ImmutableList.of(dac))
+        audio.addOutputDevice(dac, true)
+        compose.waitUntil(5000) { Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); core.target.value?.wired == true }
+        val target = core.target.value!!
+        val before = core.store.state.value.devices.getValue("00:11:22:33:44:55")
+        core.store.updateDevice(target.key) { it.copy(name = target.name, model = "Test DAC model", hearingCorrection = false, eqEnabled = false) }
+        shot(Tab.DEVICE, "device-wired-output")
+        compose.onNodeWithText("WF-1000XM5").assertExists()
+        compose.onNodeWithText("80%").assertExists()
+        compose.onNodeWithText(dev.mainstein.audwyn.ui.Labels.of(target.name) + " · Off").performScrollTo()
+        compose.onNodeWithText("Test DAC model").performScrollTo()
+        // The switch acts on the output that plays, not on the headset.
+        compose.onNodeWithText("Flat").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(PresetKind.FLAT, core.store.state.value.devices.getValue(target.key).preset.kind)
+        assertEquals(before, core.store.state.value.devices.getValue("00:11:22:33:44:55"))
+        // Unplugged: the same cards go back to the headset.
+        audio.setAudioDevicesForAttributes(music, com.google.common.collect.ImmutableList.of())
+        audio.removeOutputDevice(dac, true)
+        compose.waitUntil(5000) { Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); core.target.value?.wired == false }
+        compose.onNodeWithText("Test DAC model").assertDoesNotExist()
+        core.reset(target.key)
+    }
 }

@@ -1,19 +1,14 @@
 package dev.mainstein.audwyn.data
 
 import android.content.Context
-import android.util.AtomicFile
-import android.util.Log
 import dev.mainstein.audwyn.bt.Headset
-import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import java.io.File
 
 /** One battery reading: seconds since the epoch and the lowest level the headset reported then. */
@@ -70,62 +65,31 @@ object BatteryMath {
 }
 
 /** Battery readings per headset over the last two days, in app-private storage, for the graph and the estimate. */
-class BatteryHistory private constructor(context: Context) {
-    private val file = AtomicFile(File(context.filesDir, "battery.json"))
-    private val json = Json { ignoreUnknownKeys = true }
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val dirty = Channel<Unit>(Channel.CONFLATED)
-    private val _all = MutableStateFlow(load())
-    val all: StateFlow<Map<String, List<BatterySample>>> = _all.asStateFlow()
+class BatteryHistory internal constructor(dir: File, dispatcher: CoroutineDispatcher = Dispatchers.IO) {
+    private val store = JsonStore(
+        File(dir, "battery.json"), MapSerializer(String.serializer(), ListSerializer(BatterySample.serializer())), "BatteryHistory",
+        empty = { emptyMap() },
+        clean = { m -> m.filterValues { it.size <= BatteryMath.MAX_SAMPLES }.mapValues { (_, v) -> v.filter { it.level in 0..100 }.sortedBy { it.t } } },
+        async = true, dispatcher = dispatcher,
+    )
+    val all: StateFlow<Map<String, List<BatterySample>>> = store.state
 
-    init {
-        scope.launch { for (u in dirty) save(_all.value) }
-    }
-
-    @Synchronized fun record(address: String, level: Int, now: Long = System.currentTimeMillis() / 1000) {
-        val before = _all.value
+    fun record(address: String, level: Int, now: Long = System.currentTimeMillis() / 1000) = store.update { before ->
         val list = before[address].orEmpty()
         val next = BatteryMath.add(list, now, level)
-        if (next === list) return
+        val map = if (next === list) before else before + (address to next)
         // Only the most recently used headsets are kept.
-        var map = before + (address to next)
-        if (map.size > MAX_DEVICES) map = map.entries.sortedByDescending { it.value.lastOrNull()?.t ?: 0 }.take(MAX_DEVICES).associate { it.key to it.value }
-        _all.value = map
-        dirty.trySend(Unit)
+        if (map.size <= MAX_DEVICES) map
+        else map.entries.sortedByDescending { it.value.lastOrNull()?.t ?: 0 }.take(MAX_DEVICES).associate { it.key to it.value }
     }
 
-    @Synchronized fun forget(address: String) {
-        _all.value = _all.value - address
-        dirty.trySend(Unit)
-    }
-
-    private fun load(): Map<String, List<BatterySample>> = try {
-        if (!file.baseFile.exists()) emptyMap()
-        else json.decodeFromString<Map<String, List<BatterySample>>>(file.readFully().decodeToString())
-            .filterValues { it.size <= BatteryMath.MAX_SAMPLES }
-            .mapValues { (_, v) -> v.filter { it.level in 0..100 }.sortedBy { it.t } }
-    } catch (e: Exception) {
-        Log.w(TAG, "Battery history unreadable, starting fresh", e)
-        emptyMap()
-    }
-
-    private fun save(map: Map<String, List<BatterySample>>) {
-        val out = file.startWrite()
-        try {
-            out.write(json.encodeToString(map).encodeToByteArray())
-            file.finishWrite(out)
-        } catch (e: Exception) {
-            file.failWrite(out)
-            Log.w(TAG, "Saving battery history failed", e)
-        }
-    }
+    fun forget(address: String) = store.update { it - address }
 
     companion object {
-        private const val TAG = "BatteryHistory"
         private const val MAX_DEVICES = 8
         @Volatile private var instance: BatteryHistory? = null
         fun get(context: Context): BatteryHistory = instance ?: synchronized(this) {
-            instance ?: BatteryHistory(context.applicationContext).also { instance = it }
+            instance ?: BatteryHistory(context.applicationContext.filesDir).also { instance = it }
         }
     }
 }

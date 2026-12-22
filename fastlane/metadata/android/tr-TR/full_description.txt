@@ -1,0 +1,22 @@
+Audwyn, birçok markanın kablosuz kulaklıkları için tek bir yardımcı uygulamadır. Kulaklığın bağlandığında modelini 6.032 ölçülmüş model arasında bulur ve ona uygun EQ'yu yükler.
+
+<b>Ses</b>
+* AutoEq projesinden ön ayarlar ve güç kaydırıcısı
+* On kolay bant ve şablonlar ya da tam parametrik düzenleyici
+* İşitme testi, dinamik loudness, bas, tiz ve denge
+* Kablolular dahil her kulaklık ve her uygulama için ayrı ön ayar
+* Equalizer APO ve GraphicEQ içe ve dışa aktarma
+
+<b>Kulaklık</b>
+* Desteklenen markalarda her kulaklığın ve kutunun pili, geçmişi ve uyarıları
+* Uygulamadan, widget'tan veya Hızlı Ayarlar'dan Kapalı, Şeffaf ve ANC
+* Kodek, yazılım sürümü ve kulaklığın sunduğu ek kontroller
+* Mikrofon testi ve ses kontrolü
+
+<b>Gizlilik</b>
+* İnternet izni, hesap, reklam ve analiz yok
+* Dinleme süresi isteğe bağlıdır, izin istemez ve telefonda kalır
+
+Sony, Samsung, Xiaomi, Nothing, Soundcore, OPPO, Huawei, Sennheiser, JBL, Bose, Jabra, Moondrop ve Qualcomm tabanlı diğer kulaklıklarda pil veya gürültü kontrolü desteği vardır; neyin çalıştığı modele ve yazılımına bağlıdır. EQ tüm kulaklıklarla çalışır.
+
+Audwyn bağımsız bir projedir, hiçbir kulaklık üreticisiyle bağlantısı yoktur.

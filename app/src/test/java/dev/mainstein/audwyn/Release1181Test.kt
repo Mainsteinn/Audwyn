@@ -19,7 +19,6 @@ import dev.mainstein.audwyn.data.BatteryMath
 import dev.mainstein.audwyn.data.BatterySample
 import dev.mainstein.audwyn.data.HearingProfile
 import dev.mainstein.audwyn.service.LowBatteryWatch
-import dev.mainstein.audwyn.service.ListeningService
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -170,15 +169,5 @@ class Release1181Test {
         assertEquals(EqFilter(FilterType.PEAK, 1000f, 6f, 1f), f)
         assertFalse(Json.encodeToString(EqFilter.serializer(), f).contains("biquad"))
         assertEquals(24f, Bands.gains(EqCurve(0f, listOf(f)), FloatArray(Bands.COUNT) { 30f })[0])
-    }
-
-    @Test fun shortListenerNameCounts() {
-        val c = RuntimeEnvironment.getApplication()
-        for (v in listOf("dev.mainstein.audwyn/.service.ListeningService", "a.b/c.D:dev.mainstein.audwyn/dev.mainstein.audwyn.service.ListeningService")) {
-            android.provider.Settings.Secure.putString(c.contentResolver, "enabled_notification_listeners", v)
-            assertTrue(v, ListeningService.granted(c))
-        }
-        android.provider.Settings.Secure.putString(c.contentResolver, "enabled_notification_listeners", "a.b/c.D")
-        assertFalse(ListeningService.granted(c))
     }
 }

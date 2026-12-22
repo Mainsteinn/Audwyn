@@ -1,0 +1,6 @@
+* New OLED theme: pure black, neutral greys
+* Listening time works without notification access, which the app no longer asks for
+* The EQ follows the output that really plays when Bluetooth and wired are both connected
+* Try again button when the headset's controls drop
+* Reset the connected headset to defaults
+* Volume warning before the hearing test

@@ -135,7 +135,7 @@
     <string name="pause_when_taken_out">Pause beim Herausnehmen</string>
     <string name="pause_music_when_both_earbuds_come">Musik pausieren, wenn beide Ohrhörer herauskommen, und weiterspielen, wenn einer wieder drin ist. Funktioniert mit Kopfhörern, die das melden, etwa Galaxy Buds.</string>
     <string name="wallpaper_colours">Hintergrundfarben</string>
-    <string name="use_the_colours_of_your_wallpaper">Die Farben deines Hintergrunds statt des Marine-Designs verwenden</string>
+    <string name="use_the_colours_of_your_wallpaper">Die Farben deines Hintergrunds statt der App-Farben verwenden</string>
     <string name="headsets">Kopfhörer</string>
     <string name="each_keeps_its_own_eq_and">Jeder behält seinen eigenen EQ und wechselt beim Verbinden automatisch.</string>
     <string name="no_model">Kein Modell</string>
@@ -396,9 +396,8 @@
     <string name="today_and_week">Heute %1$s · diese Woche %2$s</string>
     <string name="new_badge">NEU</string>
     <string name="see_how_long_you_listen">Sieh, wie lange du hörst, pro App und pro Kopfhörer.</string>
-    <string name="listening_privacy">Zählt die Zeit, in der Musik über deine Kopfhörer läuft. Android zeigt die Player anderer Apps nur Apps mit Benachrichtigungszugriff, deshalb fragt Audwyn danach, liest aber nie Benachrichtigungen. Gespeichert werden nur Minuten, nie Songtitel, 30 Tage lang, auf diesem Telefon.</string>
+    <string name="listening_privacy">Zählt die Zeit, in der Medien auf deinem Kopfhörer laufen, ohne zusätzliche Berechtigung. Gespeichert werden nur Minuten, nie Titel, 30 Tage lang auf diesem Handy. Player, die sich nicht melden, zählen als andere Apps, daher ist die Aufteilung pro App ungefähr.</string>
     <string name="turn_on">Einschalten</string>
-    <string name="allow_access">Zugriff erlauben</string>
     <string name="nothing_counted_yet">Noch nichts gezählt. Die Zeit läuft, während Musik über deine Kopfhörer spielt.</string>
     <string name="delete_listening_data">Hördaten löschen</string>
     <string name="removes_every_day_counted_so_far">Entfernt alle bisher gezählten Tage.</string>
@@ -428,9 +427,6 @@
     <string name="listening_time_on">Hörzeit an</string>
     <string name="works_offline_short">Funktioniert offline</string>
     <string name="on_this_phone_only">Nur auf diesem Telefon</string>
-    <string name="notification_access">Benachrichtigungszugriff</string>
-    <string name="allowed_turn_off_in_system">Erlaubt. Du kannst ihn in den Systemeinstellungen entziehen.</string>
-    <string name="not_allowed_yet">Noch nicht erlaubt: Es wird nichts gezählt.</string>
     <string name="per_app_and_global_mode">Pro App und globaler Modus</string>
     <string name="now_in_the_sound_tab">Das findest du jetzt unter Klang › Apps.</string>
     <string name="check_for_updates">Nach Updates suchen</string>
@@ -443,7 +439,6 @@
     <string name="wn_feat_listening">Sieh, wie lange du täglich hörst, welche Apps am meisten und mit welchem Kopfhörer. Optional und nur auf deinem Telefon.</string>
     <string name="wn_feat_tools">Hörtest, Klangcheck, Mikrofontest, Akkuverlauf und Kopfhörerbericht sind jetzt gemeinsam unter Werkzeuge.</string>
     <string name="theme">Design</string>
-    <string name="theme_system">System</string>
     <string name="theme_light">Hell</string>
     <string name="theme_dark">Dunkel</string>
     <string name="theme_colours_and_language">Design, Farben und Sprache</string>
@@ -456,7 +451,6 @@
     <string name="mono_audio">Mono-Audio</string>
     <string name="mono_audio_hint">Beide Ohren hören denselben Ton. Android hat den Schalter unter Bedienungshilfen (bei Samsung: Hörverbesserungen).</string>
     <string name="music_and_video">Musik und Video</string>
-    <string name="now_playing">Läuft gerade</string>
     <string name="share_with_the_headsets_own_app">Mit der Hersteller-App teilen</string>
     <string name="share_on_hint">Audwyn nutzt die Steuerung nur, solange es geöffnet ist</string>
     <string name="share_off_hint">Einschalten, wenn Galaxy Wearable die Earbuds nicht erreicht</string>
@@ -471,4 +465,18 @@
     <string name="no_file_picker">Auf diesem Telefon gibt es keine App zur Dateiauswahl.</string>
     <string name="wn_smoother">Flüssiger und robuster: Graphen zeichnen schneller, die Suche stockt nicht beim Tippen, und ein beschäftigter Kopfhörer friert den Bildschirm nicht ein. Der Mikrofontest gibt den Audioweg auch beim Abbrechen immer frei.</string>
     <string name="wn_accurate">Genauer: Restlaufzeit, Akkuwarnung, Hörzeit und die Akkuanzeige bei JBL und Sony wurden korrigiert. Beim Drehen des Telefons bleibt der Hörtest erhalten.</string>
+    <string name="volume_is_high">Die Lautstärke ist hoch. Am besten vor dem Test auf etwa %1$d%% senken.</string>
+    <string name="reset_to_defaults">Auf Standard zurücksetzen</string>
+    <string name="reset_1">%1$s zurücksetzen?</string>
+    <string name="reset_explained">Sein EQ, App-Regeln, Hörtest und übrige Einstellungen werden gelöscht. Da er verbunden ist, beginnt er sofort wieder mit den Standardwerten. Das kann nicht rückgängig gemacht werden.</string>
+    <string name="retry">Erneut versuchen</string>
+    <string name="controls_not_connected">Die Steuerung des Kopfhörers ist nicht verbunden.</string>
+    <string name="wn_real_output">Sind ein Bluetooth-Gerät und Kabelkopfhörer zugleich verbunden, folgt der EQ dem, das wirklich spielt (ab Android 13).</string>
+    <string name="wn_retry_reset">Erneut versuchen verbindet die Steuerung des Kopfhörers wieder, und der verbundene Kopfhörer lässt sich in den Einstellungen auf Standard zurücksetzen.</string>
+    <string name="wn_loud_warning">Der Hörtest warnt bei hoher Lautstärke. Die App tut beim Start weniger.</string>
+    <string name="other_apps">Andere Apps</string>
+    <string name="wn_no_access">Die Hörzeit braucht keinen Benachrichtigungszugriff mehr. Audwyn verlangt ihn gar nicht, Play Protect hat also keinen Grund, die Installation deswegen zu blockieren. Player, die sich nicht melden, zählen als andere Apps, und das Widget zeigt den Titel nicht mehr.</string>
+    <string name="theme_follow">Wie das Telefon</string>
+    <string name="theme_follow_text">Hell oder dunkel, wie am Telefon eingestellt</string>
+    <string name="wn_oled">Neues OLED-Design: reines Schwarz mit neutralen Grautönen, unter Einstellungen › Darstellung.</string>
 </resources>

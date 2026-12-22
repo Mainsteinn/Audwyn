@@ -1,0 +1,22 @@
+Audwyn is one companion app for wireless headphones of many brands. When your headphones connect, it finds the model among 6,032 measured ones and loads an EQ for it.
+
+<b>Sound</b>
+* Presets from the AutoEq project, with a strength slider
+* Ten easy bands and templates, or a full parametric editor
+* Hearing test, dynamic loudness, bass, treble and balance
+* Different presets per headset and per app, wired headphones included
+* Import and export for Equalizer APO and GraphicEQ
+
+<b>Headset</b>
+* Battery of each earbud and the case on supported brands, with history and alerts
+* Off, Transparency and ANC from the app, a widget or a Quick Settings tile
+* Codec, firmware and extra controls where the headset offers them
+* Microphone test and sound check
+
+<b>Privacy</b>
+* No internet permission, no accounts, no ads, no analytics
+* Listening time is optional, needs no permission and stays on the phone
+
+Sony, Samsung, Xiaomi, Nothing, Soundcore, OPPO, Huawei, Sennheiser, JBL, Bose, Jabra, Moondrop and other Qualcomm based headphones have battery or noise control support; what works depends on the model and its firmware. The EQ works with any headphones.
+
+Audwyn is an independent project, not affiliated with any headphone maker.

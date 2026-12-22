@@ -48,13 +48,13 @@ class Core private constructor(val context: Context) {
     val listening = dev.mainstein.audwyn.data.ListeningLog.get(context)
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, e -> Log.w("Core", "Background task failed", e) })
 
-    /** What the EQ plays for: the connected Bluetooth headset, else wired headphones, else nothing. */
-    val target: StateFlow<dev.mainstein.audwyn.audio.Target?> = combine(monitor.headset, wired.current) { h, w ->
-        h?.let { dev.mainstein.audwyn.audio.Target(it.address, it.name, false) } ?: w
-    }.stateIn(
-        scope, kotlinx.coroutines.flow.SharingStarted.Eagerly,
-        monitor.headset.value?.let { dev.mainstein.audwyn.audio.Target(it.address, it.name, false) } ?: wired.current.value,
+    /** What the EQ plays for: the Bluetooth headset or wired headphones, whichever music goes to, or nothing. */
+    val target: StateFlow<dev.mainstein.audwyn.audio.Target?> = combine(monitor.headset, wired.current, wired.route, ::pick).stateIn(
+        scope, kotlinx.coroutines.flow.SharingStarted.Eagerly, pick(monitor.headset.value, wired.current.value, wired.route.value),
     )
+
+    private fun pick(h: Headset?, w: dev.mainstein.audwyn.audio.Target?, route: dev.mainstein.audwyn.audio.Route) =
+        route.pick(h?.let { dev.mainstein.audwyn.audio.Target(it.address, it.name, false) }, w)
 
     private val _db = MutableStateFlow<AutoEqDb?>(null)
     val db: StateFlow<AutoEqDb?> = _db.asStateFlow()
@@ -64,7 +64,14 @@ class Core private constructor(val context: Context) {
     fun loadDb() {
         if (dbAsked) return
         dbAsked = true
-        scope.launch { _db.value = withContext(Dispatchers.IO) { runCatching { AutoEqDb.get(context) }.onFailure { Log.w("Core", "Preset database unreadable", it) }.getOrNull() } }
+        scope.launch { _db.value = withContext(Dispatchers.IO) {
+            runCatching {
+                AutoEqDb.get(context).also { db ->
+                    // Read here, in the background, when a headset uses another measurement; everyone else skips that file.
+                    store.state.value.devices.values.firstNotNullOfOrNull { it.measurement }?.let { db.find("", it) }
+                }
+            }.onFailure { Log.w("Core", "Preset database unreadable", it) }.getOrNull()
+        } }
     }
 
     private val appNoise = dev.mainstein.audwyn.audio.AppNoise(
@@ -74,6 +81,7 @@ class Core private constructor(val context: Context) {
 
     /** A player opened or closed an audio session: attach the EQ and run the app's noise rule. Main thread. */
     fun onSession(session: Int, pkg: String?, opened: Boolean) {
+        playback.onSession(session, pkg, opened)
         if (opened) {
             engine.open(session, pkg)
             val state = store.state.value
@@ -84,6 +92,8 @@ class Core private constructor(val context: Context) {
             appNoise.closed(session)
         }
     }
+
+    private val playback = dev.mainstein.audwyn.service.PlaybackWatch(context, this)
 
     /** Held by the A/B button: everything plays without EQ while it is down. */
     @Volatile var bypass = false
@@ -97,6 +107,7 @@ class Core private constructor(val context: Context) {
 
     init {
         engine.resolver = ::resolve
+        playback.start()
         scope.launch { combine(target, foreground) { t, v -> t != null || v }.first { it }; loadDb() }
         scope.launch {
             // Battery and noise updates arrive every few seconds; only the settings, the headset and the presets change the EQ.
@@ -109,8 +120,8 @@ class Core private constructor(val context: Context) {
                 }
         }
         scope.launch {
-            // The tiles and widget show the headset and the EQ of whatever plays now, wired included.
-            combine(monitor.headset, target, store.state) { h, t, s -> Triple(h, t, t?.let { s.devices[it.key]?.eqEnabled }) }
+            // The tiles and widget show the headset and the EQ of whatever plays now, wired included, in the app's theme.
+            combine(monitor.headset, target, store.state) { h, t, s -> listOf(h, t, t?.let { s.devices[it.key]?.eqEnabled }, s.theme, s.dynamicColor) }
                 .distinctUntilChanged()
                 .debounce(400)
                 .collect { runCatching { onSurfacesChanged?.invoke() } }
@@ -182,6 +193,9 @@ class Core private constructor(val context: Context) {
             )
         }
     }
+
+    /** Clears everything set for [key]. One that is connected is set up again at once, as on its first connection. */
+    fun reset(key: String) = store.update { it.copy(devices = it.devices - key) }
 
     fun profile(state: AppState = store.state.value): Pair<String, DeviceProfile>? {
         val t = target.value ?: return null

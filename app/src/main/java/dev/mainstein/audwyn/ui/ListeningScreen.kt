@@ -28,36 +28,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.mainstein.audwyn.Core
 import dev.mainstein.audwyn.R
 import dev.mainstein.audwyn.S
 import dev.mainstein.audwyn.data.ListeningMath
-import dev.mainstein.audwyn.service.ListeningService
-
-/** Whether notification access is on, checked again each time the user comes back from system settings. */
-@Composable
-fun rememberListeningAccess(): Boolean {
-    val context = LocalContext.current
-    var granted by remember { mutableStateOf(ListeningService.granted(context)) }
-    LifecycleResumeEffect(Unit) {
-        granted = ListeningService.granted(context)
-        onPauseOrDispose { }
-    }
-    return granted
-}
 
 @Composable
 fun ListeningPage(core: Core, onBack: () -> Unit) {
     val p = LocalPalette.current
     val state by core.store.state.collectAsState()
     val all by core.listening.days.collectAsState()
-    val granted = rememberListeningAccess()
     var span by rememberSaveable { mutableIntStateOf(7) }
     var deleting by remember { mutableStateOf(false) }
     SubPage(S(R.string.listening_time), onBack) {
-        if (!state.listeningTime || !granted) {
-            ListeningSetupCard(core, state.listeningTime, granted)
+        if (!state.listeningTime) {
+            ListeningSetupCard(core)
             if (all.isEmpty()) return@SubPage
         }
         Segmented(listOf(Segment(S(R.string.n_days, 7), null, 7), Segment(S(R.string.n_days, 30), null, 30)), span) { span = it as Int }
@@ -110,19 +95,15 @@ fun ListeningPage(core: Core, onBack: () -> Unit) {
     }
 }
 
-/** Explains what listening time needs and turns it on: the setting, then notification access. */
+/** Explains what listening time counts and turns it on. */
 @Composable
-fun ListeningSetupCard(core: Core, on: Boolean, granted: Boolean) {
-    val context = LocalContext.current
+fun ListeningSetupCard(core: Core) {
     Card {
         Title(S(R.string.see_how_long_you_listen))
         Spacer(Modifier.height(6.dp))
         Sub(S(R.string.listening_privacy), maxLines = 8)
         Spacer(Modifier.height(14.dp))
-        PrimaryButton(if (on && !granted) S(R.string.allow_access) else S(R.string.turn_on), Modifier.fillMaxWidth()) {
-            core.store.update { it.copy(listeningTime = true) }
-            if (!granted) runCatching { context.startActivity(ListeningService.accessIntent(context)) }
-        }
+        PrimaryButton(S(R.string.turn_on), Modifier.fillMaxWidth()) { core.store.update { it.copy(listeningTime = true) } }
     }
 }
 

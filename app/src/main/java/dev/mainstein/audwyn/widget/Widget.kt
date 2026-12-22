@@ -55,6 +55,13 @@ private val Soft = androidx.glance.color.ColorProvider(day = Color(0xFFDCE7F5), 
 private class Pal(val accent: ColorProvider, val surface: ColorProvider, val onAccent: ColorProvider, val muted: ColorProvider, val soft: ColorProvider)
 private val NavyPal = Pal(Navy, Surface, OnNavy, Muted, Soft)
 
+/** The app's OLED theme is always black, so the widget is too, day and night. */
+private fun oledPal(context: Context, dynamic: Boolean): Pal {
+    val p = dev.mainstein.audwyn.ui.paletteFor(context, dynamic, dark = true, oled = true)
+    fun fixed(c: Color) = androidx.glance.color.ColorProvider(day = c, night = c)
+    return Pal(fixed(p.primary), fixed(p.bg), fixed(p.onPrimary), fixed(p.muted), fixed(p.soft))
+}
+
 class AudwynWidget : GlanceAppWidget() {
     // One row when the widget is resized low; the full card otherwise.
     override val sizeMode = androidx.glance.appwidget.SizeMode.Responsive(setOf(androidx.compose.ui.unit.DpSize(180.dp, 48.dp), androidx.compose.ui.unit.DpSize(180.dp, 120.dp), androidx.compose.ui.unit.DpSize(180.dp, 210.dp)))
@@ -66,21 +73,22 @@ class AudwynWidget : GlanceAppWidget() {
             val state by core.store.state.collectAsState()
             val target by core.target.collectAsState()
             val eq = target?.let { state.devices[it.key]?.eqEnabled ?: true }
-            val playing by dev.mainstein.audwyn.service.ListeningService.nowPlaying.collectAsState()
             val profile = target?.let { state.devices[it.key] ?: dev.mainstein.audwyn.data.DeviceProfile(name = it.name) }
             androidx.glance.GlanceTheme {
                 val c = androidx.glance.GlanceTheme.colors
-                val pal = if (state.dynamicColor && android.os.Build.VERSION.SDK_INT >= 31) {
+                val pal = if (state.theme == dev.mainstein.audwyn.ui.AppTheme.OLED) {
+                    oledPal(context, state.dynamicColor)
+                } else if (state.dynamicColor && android.os.Build.VERSION.SDK_INT >= 31) {
                     Pal(c.primary, c.widgetBackground, c.onPrimary, c.onSurfaceVariant, c.secondaryContainer)
                 } else NavyPal
                 val height = androidx.glance.LocalSize.current.height
-                if (height < 100.dp) Compact(h, pal) else Content(h, pal, eq, if (height >= 200.dp) profile else null, if (height >= 200.dp) playing else null, state.saved.keys.take(2))
+                if (height < 100.dp) Compact(h, pal) else Content(h, pal, eq, if (height >= 200.dp) profile else null, state.saved.keys.take(2))
             }
         }
     }
 
     @Composable
-    private fun Content(h: Headset?, pal: Pal, eq: Boolean?, profile: dev.mainstein.audwyn.data.DeviceProfile?, playing: dev.mainstein.audwyn.service.ListeningService.NowPlaying?, saved: List<String>) {
+    private fun Content(h: Headset?, pal: Pal, eq: Boolean?, profile: dev.mainstein.audwyn.data.DeviceProfile?, saved: List<String>) {
         Column(
             GlanceModifier.fillMaxSize().background(pal.surface).cornerRadius(24.dp).padding(14.dp)
                 .clickable(actionStartActivity<MainActivity>()),
@@ -127,7 +135,7 @@ class AudwynWidget : GlanceAppWidget() {
                     }
                 }
             }
-            // The tall widget: quick presets for what plays now, and the track playing (when listening access is on).
+            // The tall widget: quick presets for what plays now.
             if (profile != null) {
                 Spacer(GlanceModifier.height(12.dp))
                 Text(S(R.string.preset), style = TextStyle(fontSize = 11.sp, color = pal.muted))
@@ -153,20 +161,7 @@ class AudwynWidget : GlanceAppWidget() {
                     }
                 }
             }
-            if (playing != null) {
-                Spacer(GlanceModifier.height(12.dp))
-                Text(S(R.string.now_playing), style = TextStyle(fontSize = 11.sp, color = pal.muted))
-                Text(playing.title ?: appName(playing.pkg), style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 14.sp, color = pal.accent), maxLines = 1)
-                val line = listOfNotNull(playing.artist, appName(playing.pkg).takeIf { playing.title != null }).joinToString(" · ")
-                if (line.isNotEmpty()) Text(line, style = TextStyle(fontSize = 12.sp, color = pal.muted), maxLines = 1)
-            }
         }
-    }
-
-    @Composable
-    private fun appName(pkg: String): String {
-        val context = androidx.glance.LocalContext.current
-        return runCatching { context.packageManager.let { pm -> pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() } }.getOrDefault(pkg)
     }
 
     @Composable

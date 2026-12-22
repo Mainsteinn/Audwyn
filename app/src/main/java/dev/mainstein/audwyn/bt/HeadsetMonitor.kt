@@ -36,7 +36,12 @@ data class Headset(
     val linking: Boolean = false,
     /** False for car stereos, radios, speakers and other devices that aren't worn: they are only shown, never controlled. */
     val headphones: Boolean = true,
-)
+) {
+    /** Whether trying the control link again makes sense: it was lost, or nothing answered. */
+    val canRetry: Boolean get() = headphones && !linking && link != null && link != HeadsetMonitor.HELD && (brand == null || link.endsWith(LOST))
+
+    companion object { internal const val LOST = "connection lost" }
+}
 
 /**
  * Tracks the connected A2DP headset: its name, the battery level Android reads over HFP, the codec, and (for
@@ -65,6 +70,10 @@ class HeadsetMonitor(private val context: Context) {
     /** A link start that waits for a new audio connection to settle. */
     private var pendingLink: Runnable? = null
     private var arrived: Pair<String, Long>? = null
+    /** Headsets whose services were already asked for, once each, because Android listed none. */
+    private val sdpFetched = HashSet<String>()
+    /** The headset whose answer to that is still awaited. */
+    private var sdpWaiting: String? = null
 
     /** Closes the control link and keeps it closed while [on], so the maker's app can use the headset. */
     fun hold(on: Boolean) {
@@ -96,6 +105,7 @@ class HeadsetMonitor(private val context: Context) {
                     })
                     if (info != null) _headset.update { h -> if (h != null && h.address == device.address) h.copy(codec = info) else h }
                 }
+                BluetoothDevice.ACTION_UUID -> servicesFound(device)
                 BluetoothDevice.ACTION_ALIAS_CHANGED, BluetoothDevice.ACTION_NAME_CHANGED ->
                     _headset.update { h -> if (h != null && h.address == device.address) h.copy(name = nameOf(device)) else h }
             }
@@ -119,10 +129,11 @@ class HeadsetMonitor(private val context: Context) {
             addAction(ACTION_BATTERY_LEVEL_CHANGED)
             addAction(ACTION_CODEC_CONFIG_CHANGED)
             addAction(BluetoothDevice.ACTION_NAME_CHANGED)
+            addAction(BluetoothDevice.ACTION_UUID)
             if (Build.VERSION.SDK_INT >= 30) addAction(BluetoothDevice.ACTION_ALIAS_CHANGED)
         }
         // These come from the Bluetooth stack, which runs under its own uid, so the receiver has to be exported.
-        // All four actions are protected broadcasts that ordinary apps can't send, and every value is range-checked.
+        // All of these are protected broadcasts that ordinary apps can't send, and every value is range-checked.
         ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
         runCatching { adapter?.getProfileProxy(context, object : BluetoothProfile.ServiceListener {
             override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
@@ -148,6 +159,27 @@ class HeadsetMonitor(private val context: Context) {
     fun setNoise(mode: NoiseMode) { link?.setNoise(mode) }
 
     fun setExtra(id: String, value: Int) { link?.setExtra(id, value) }
+
+    /** Starts the control link of the current headset over, after it was lost or nothing answered. Sound isn't touched. */
+    fun reconnect() {
+        val address = _headset.value?.takeIf { it.canRetry }?.address ?: return
+        val device = runCatching { a2dp?.connectedDevices }.getOrNull()?.firstOrNull { it.address == address } ?: return
+        restart(device)
+    }
+
+    private fun restart(device: BluetoothDevice) {
+        closeLink()
+        _headset.update { h -> if (h != null && h.address == device.address) h.copy(brand = null, link = null, linking = false) else h }
+        select(device)
+    }
+
+    /** The services Android didn't know at first have arrived: unless a protocol already answered, try again with them. */
+    private fun servicesFound(device: BluetoothDevice) {
+        if (sdpWaiting != device.address || linkAddress != device.address) return
+        if (runCatching { device.uuids }.getOrNull().isNullOrEmpty()) return
+        sdpWaiting = null
+        if (_headset.value?.brand == null) restart(device)
+    }
 
     /** Shows a headset without Bluetooth, for screenshots and UI tests. */
     @androidx.annotation.VisibleForTesting
@@ -218,8 +250,17 @@ class HeadsetMonitor(private val context: Context) {
             }
             // Right after connecting, Android is still setting up music, calls and media buttons: stay out of the way.
             val wait = arrived?.takeIf { it.first == device.address }?.let { it.second + SETTLE_MS - SystemClock.elapsedRealtime() } ?: 0L
-            if (wait <= 0) startLink(device, order, rfcomm)
-            else pendingLink = Runnable { pendingLink = null; startLink(device, order, rfcomm) }.also { main.postDelayed(it, wait) }
+            val begin = {
+                // Once per headset, so an empty answer can't turn into a loop.
+                if (uuids.isEmpty() && sdpFetched.add(device.address)) {
+                    log.event("No services listed: asking the headset")
+                    sdpWaiting = device.address
+                    runCatching { device.fetchUuidsWithSdp() }
+                }
+                startLink(device, order, rfcomm)
+            }
+            if (wait <= 0) begin()
+            else pendingLink = Runnable { pendingLink = null; begin() }.also { main.postDelayed(it, wait) }
         }
     }
 

@@ -14,7 +14,7 @@ import java.util.UUID
  * their levels as (type, level) pairs. Noise control lives in one of three features depending on the firmware:
  * audio curation (8), ANC v2 (32) or the original ANC (2). All three are queried and the best one that answers wins.
  */
-class QualcommGaia(private val ble: Boolean = false) : BrandProtocol {
+class QualcommGaia(private val ble: Boolean = false, private val clock: () -> Long = ::monotonicMs) : BrandProtocol {
     override val name = if (ble) "Qualcomm GAIA (LE)" else "Qualcomm GAIA"
     override val uuids: List<UUID> = if (ble) emptyList() else listOf(UUID_GAIA, UUID_SPP)
     // Over LE the same messages go without the RFCOMM transport header: one message per write or notification.
@@ -66,7 +66,7 @@ class QualcommGaia(private val ble: Boolean = false) : BrandProtocol {
             Path.ANC_V1 -> frame(F_ANC_V1, C_V1_SET_STATE, if (mode == NoiseMode.ANC) 1 else 0)
         }
         pending = mode
-        pendingAt = monotonicMs()
+        pendingAt = clock()
         rawBefore = lastRaw
         return wire(listOf(set, query(p)))
     }
@@ -75,7 +75,7 @@ class QualcommGaia(private val ble: Boolean = false) : BrandProtocol {
         if (id != X_ANC_TYPE || path != Path.ANC_V2) return emptyList()
         val raw = when (value) { 0 -> 1; 1 -> 4; 2 -> 3; else -> return emptyList() }
         pending = NoiseMode.ANC
-        pendingAt = monotonicMs()
+        pendingAt = clock()
         rawBefore = lastRaw
         return wire(listOf(frame(F_ANC_V2, C_SET_MODE, raw), query(Path.ANC_V2)))
     }
@@ -148,7 +148,7 @@ class QualcommGaia(private val ble: Boolean = false) : BrandProtocol {
                         val modes = if (p0 == Path.ANC_V1) listOf(NoiseMode.OFF, NoiseMode.ANC)
                         else listOf(NoiseMode.OFF, NoiseMode.TRANSPARENCY, NoiseMode.ANC)
                         val raw = p[0].toInt() and 0xFF
-                        val asked = pending?.takeIf { monotonicMs() - pendingAt < 5_000 }
+                        val asked = pending?.takeIf { clock() - pendingAt < 5_000 }
                         val stale = asked != null && raw == rawBefore
                         // A stale echo keeps waiting for the real answer; anything else settles the switch.
                         if (!stale) { pending = null; rawBefore = null }

@@ -1,18 +1,11 @@
 package dev.mainstein.audwyn.data
 
 import android.content.Context
-import android.util.AtomicFile
-import android.util.Log
-import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
+import kotlinx.serialization.builtins.ListSerializer
 import java.io.File
 
 /**
@@ -31,6 +24,8 @@ data class ListeningDay(
 /** Pure logic over the days, oldest first; testable without Android. */
 object ListeningMath {
     const val KEEP_DAYS = 30
+    /** Stands for players that can't be told apart. */
+    const val OTHER = "other"
     const val MAX_APPS = 40
     const val MAX_HEADSETS = 12
     /** A single report longer than this is a clock jump or a stuck player, not listening. */
@@ -65,61 +60,31 @@ object ListeningMath {
 }
 
 /** Listening time per day over the last 30 days, in app-private storage. Nothing leaves the phone. */
-class ListeningLog private constructor(context: Context) {
-    private val file = AtomicFile(File(context.filesDir, "listening.json"))
-    private val json = Json { ignoreUnknownKeys = true }
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val dirty = Channel<Unit>(Channel.CONFLATED)
-    private val _days = MutableStateFlow(load())
-    val days: StateFlow<List<ListeningDay>> = _days.asStateFlow()
+class ListeningLog internal constructor(dir: File, dispatcher: CoroutineDispatcher = Dispatchers.IO) {
+    private val store = JsonStore(
+        File(dir, "listening.json"), ListSerializer(ListeningDay.serializer()), "ListeningLog",
+        empty = { emptyList() }, clean = ::checked, isEmpty = { it.isEmpty() },
+        async = true, dispatcher = dispatcher,
+    )
+    val days: StateFlow<List<ListeningDay>> = store.state
 
-    init {
-        scope.launch { for (u in dirty) save(_days.value) }
-    }
+    fun add(pkg: String, headset: String, seconds: Long, now: Long = System.currentTimeMillis()) =
+        store.update { ListeningMath.add(it, ListeningMath.dayOf(now), pkg, headset, seconds) }
 
-    @Synchronized
-    fun add(pkg: String, headset: String, seconds: Long, now: Long = System.currentTimeMillis()) {
-        val next = ListeningMath.add(_days.value, ListeningMath.dayOf(now), pkg, headset, seconds)
-        if (next === _days.value) return
-        _days.value = next
-        dirty.trySend(Unit)
-    }
-
-    @Synchronized
-    fun clear() {
-        _days.value = emptyList()
-        dirty.trySend(Unit)
-    }
-
-    private fun load(): List<ListeningDay> = try {
-        if (!file.baseFile.exists()) emptyList()
-        else json.decodeFromString<List<ListeningDay>>(file.readFully().decodeToString())
-            .take(ListeningMath.KEEP_DAYS * 2)
-            .map { d -> d.copy(apps = d.apps.filterValues { it in 0..86_400 }, headsets = d.headsets.filterValues { it in 0..86_400 }) }
-            .let { list -> val today = ListeningMath.dayOf(System.currentTimeMillis()); list.filter { today - it.day < ListeningMath.KEEP_DAYS } }
-            .sortedBy { it.day }
-    } catch (e: Exception) {
-        Log.w(TAG, "Listening log unreadable, starting fresh", e)
-        emptyList()
-    }
-
-    private fun save(list: List<ListeningDay>) {
-        if (list.isEmpty()) { file.delete(); return }
-        val out = file.startWrite()
-        try {
-            out.write(json.encodeToString(list).encodeToByteArray())
-            file.finishWrite(out)
-        } catch (e: Exception) {
-            file.failWrite(out)
-            Log.w(TAG, "Saving listening log failed", e)
-        }
-    }
+    fun clear() = store.update { emptyList() }
 
     companion object {
-        private const val TAG = "ListeningLog"
+        private fun checked(list: List<ListeningDay>): List<ListeningDay> {
+            val today = ListeningMath.dayOf(System.currentTimeMillis())
+            return list.take(ListeningMath.KEEP_DAYS * 2)
+                .map { d -> d.copy(apps = d.apps.filterValues { it in 0..86_400 }, headsets = d.headsets.filterValues { it in 0..86_400 }) }
+                .filter { today - it.day < ListeningMath.KEEP_DAYS }
+                .sortedBy { it.day }
+        }
+
         @Volatile private var instance: ListeningLog? = null
         fun get(context: Context): ListeningLog = instance ?: synchronized(this) {
-            instance ?: ListeningLog(context.applicationContext).also { instance = it }
+            instance ?: ListeningLog(context.applicationContext.filesDir).also { instance = it }
         }
     }
 }

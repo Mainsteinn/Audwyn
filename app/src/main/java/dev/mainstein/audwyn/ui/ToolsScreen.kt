@@ -132,8 +132,8 @@ private fun ListeningHero(core: Core, onClick: () -> Unit) {
     val top = ListeningMath.byApp(week).firstOrNull()?.first
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-            // Navy in both themes: the dark theme's primary is a light blue that white text can't sit on.
-            .background(Brush.linearGradient(listOf(Color(0xFF1E3A5F), Color(0xFF2F5F99))))
+            // Navy, or grey on OLED: the dark theme's primary is a light blue that white text can't sit on.
+            .background(Brush.linearGradient(p.hero))
             .clickable(role = Role.Button, onClick = onClick).padding(18.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -153,7 +153,7 @@ private fun ListeningHero(core: Core, onClick: () -> Unit) {
             Spacer(Modifier.height(14.dp))
             Text(
                 S(R.string.turn_on), Modifier.clip(RoundedCornerShape(12.dp)).background(Color.White).padding(horizontal = 16.dp, vertical = 9.dp),
-                color = Color(0xFF1E3A5F), fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                color = p.hero.first(), fontSize = 14.sp, fontWeight = FontWeight.Bold,
             )
             return@Column
         }
@@ -164,7 +164,7 @@ private fun ListeningHero(core: Core, onClick: () -> Unit) {
             color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(14.dp))
-        DayBars(week.map { it.total }, week.map { it.day }, Color.White, Color.White.copy(alpha = 0.75f), today, Modifier.fillMaxWidth().height(86.dp), highlight = Color(0xFF8DB8F2))
+        DayBars(week.map { it.total }, week.map { it.day }, Color.White, Color.White.copy(alpha = 0.75f), today, Modifier.fillMaxWidth().height(86.dp), highlight = p.heroBar)
     }
 }
 
@@ -287,6 +287,7 @@ internal fun listenDuration(seconds: Long): String {
 /** An app's name, or its package name when it can't be looked up (uninstalled since). */
 @Composable
 internal fun appLabel(pkg: String): String {
+    if (pkg == ListeningMath.OTHER) return S(R.string.other_apps)
     val context = androidx.compose.ui.platform.LocalContext.current
     return androidx.compose.runtime.remember(pkg) {
         runCatching {

@@ -61,6 +61,6 @@ class Release117Test {
         assertTrue(Backup.restore(text, AppState(listeningTime = true))!!.listeningTime)
         assertEquals(2, Backup.restore(text, AppState())!!.theme)
         val odd = Backup.export(AppState(theme = 9))
-        assertEquals(2, Backup.restore(odd, AppState())!!.theme)
+        assertEquals(3, Backup.restore(odd, AppState())!!.theme)
     }
 }

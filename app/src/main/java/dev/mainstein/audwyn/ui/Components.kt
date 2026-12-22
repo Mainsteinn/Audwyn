@@ -324,13 +324,13 @@ fun UndoBar(state: UndoState, modifier: Modifier = Modifier) {
         val (text, undo) = shown.value ?: return@AnimatedVisibility
         Row(
             Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = 14.dp).clip(RoundedCornerShape(14.dp))
-                .background(Color(0xFF14223A)).padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                .background(p.snack).padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(text, Modifier.weight(1f).padding(vertical = 10.dp), color = Color.White, fontSize = 13.sp, maxLines = 2)
             Text(
                 S(R.string.undo), Modifier.clip(RoundedCornerShape(10.dp)).clickable { undo(); state.dismiss() }.padding(horizontal = 12.dp, vertical = 10.dp),
-                color = Color(0xFF9FC3FF), fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                color = p.snackAction, fontSize = 13.sp, fontWeight = FontWeight.Bold,
             )
         }
     }

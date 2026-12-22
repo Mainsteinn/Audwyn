@@ -309,7 +309,7 @@ class GattLink(
             closed = true
             worker.removeCallbacksAndMessages(null)
             thread.quitSafely()
-            onStatus("Bluetooth LE: connection lost", false)
+            onStatus("Bluetooth LE: ${Headset.LOST}", false)
             return
         }
         reconnectLater(RETRY_DELAYS_MS[retry++])

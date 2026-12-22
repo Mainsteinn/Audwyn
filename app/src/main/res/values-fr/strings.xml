@@ -135,7 +135,7 @@
     <string name="pause_when_taken_out">Pause au retrait</string>
     <string name="pause_music_when_both_earbuds_come">Mettre la musique en pause quand les deux écouteurs sont retirés, et la reprendre quand l\'un est remis. Fonctionne avec les casques qui le signalent, comme les Galaxy Buds.</string>
     <string name="wallpaper_colours">Couleurs du fond d\'écran</string>
-    <string name="use_the_colours_of_your_wallpaper">Utiliser les couleurs de votre fond d\'écran au lieu du thème bleu marine</string>
+    <string name="use_the_colours_of_your_wallpaper">Utiliser les couleurs de votre fond d\'écran au lieu de celles de l\'application</string>
     <string name="headsets">Casques</string>
     <string name="each_keeps_its_own_eq_and">Chacun garde son égaliseur et bascule automatiquement à la connexion.</string>
     <string name="no_model">Aucun modèle</string>
@@ -396,9 +396,8 @@
     <string name="today_and_week">Aujourd\'hui %1$s · cette semaine %2$s</string>
     <string name="new_badge">NOUVEAU</string>
     <string name="see_how_long_you_listen">Voyez combien de temps vous écoutez, par appli et par casque.</string>
-    <string name="listening_privacy">Compte le temps pendant lequel la musique passe dans vos écouteurs. Android ne montre les lecteurs des autres applis qu\'aux applis ayant l\'accès aux notifications : Audwyn le demande donc, mais ne lit jamais les notifications. Seules les minutes sont gardées, jamais les titres, 30 jours, sur ce téléphone.</string>
+    <string name="listening_privacy">Compte le temps de lecture multimédia dans votre casque, sans autorisation supplémentaire. Seules les minutes sont enregistrées, jamais les titres, pendant 30 jours, sur ce téléphone. Les lecteurs qui ne s\'annoncent pas comptent comme autres applis : la répartition par appli est donc approximative.</string>
     <string name="turn_on">Activer</string>
-    <string name="allow_access">Autoriser l\'accès</string>
     <string name="nothing_counted_yet">Rien de compté pour l\'instant. Le temps s\'ajoute quand la musique passe dans vos écouteurs.</string>
     <string name="delete_listening_data">Supprimer les données d\'écoute</string>
     <string name="removes_every_day_counted_so_far">Efface tous les jours comptés jusqu\'ici.</string>
@@ -428,9 +427,6 @@
     <string name="listening_time_on">Temps d\'écoute activé</string>
     <string name="works_offline_short">Fonctionne hors ligne</string>
     <string name="on_this_phone_only">Uniquement sur ce téléphone</string>
-    <string name="notification_access">Accès aux notifications</string>
-    <string name="allowed_turn_off_in_system">Autorisé. Vous pouvez le retirer dans les réglages système.</string>
-    <string name="not_allowed_yet">Pas encore autorisé : rien n\'est compté.</string>
     <string name="per_app_and_global_mode">Par appli et mode global</string>
     <string name="now_in_the_sound_tab">Ils sont maintenant dans Son › Applis.</string>
     <string name="check_for_updates">Rechercher des mises à jour</string>
@@ -443,7 +439,6 @@
     <string name="wn_feat_listening">Voyez combien de temps vous écoutez chaque jour, avec quelles applis et quel casque. Facultatif, et seulement sur votre téléphone.</string>
     <string name="wn_feat_tools">Test auditif, contrôle du son, test du micro, historique de batterie et rapport du casque sont réunis dans Outils.</string>
     <string name="theme">Thème</string>
-    <string name="theme_system">Système</string>
     <string name="theme_light">Clair</string>
     <string name="theme_dark">Sombre</string>
     <string name="theme_colours_and_language">Thème, couleurs et langue</string>
@@ -456,7 +451,6 @@
     <string name="mono_audio">Audio mono</string>
     <string name="mono_audio_hint">Les deux oreilles entendent le même son. Android place ce réglage dans Accessibilité (sur Samsung : Amélioration de l\'audition).</string>
     <string name="music_and_video">Musique et vidéo</string>
-    <string name="now_playing">En cours de lecture</string>
     <string name="share_with_the_headsets_own_app">Partager avec l\'app du fabricant</string>
     <string name="share_on_hint">Audwyn utilise les commandes seulement quand il est ouvert</string>
     <string name="share_off_hint">À activer si Galaxy Wearable n\'atteint pas les écouteurs</string>
@@ -471,4 +465,18 @@
     <string name="no_file_picker">Aucune app de ce téléphone ne permet de choisir un fichier.</string>
     <string name="wn_smoother">Plus fluide et plus robuste : les graphiques se dessinent plus vite, la recherche ne bloque plus la saisie et un casque occupé ne fige plus l\'écran. Le test du micro libère toujours la voie audio, même interrompu.</string>
     <string name="wn_accurate">Plus juste : autonomie restante, alerte de batterie, temps d\'écoute et batterie des JBL et Sony corrigés. Tourner le téléphone n\'efface plus le test auditif.</string>
+    <string name="volume_is_high">Le volume est élevé. Mieux vaut le baisser à environ %1$d %% avant de commencer le test.</string>
+    <string name="reset_to_defaults">Réinitialiser par défaut</string>
+    <string name="reset_1">Réinitialiser %1$s ?</string>
+    <string name="reset_explained">Son égaliseur, ses règles par appli, son test auditif et ses autres réglages sont effacés. Comme il est connecté, il repart aussitôt avec les réglages par défaut. Action irréversible.</string>
+    <string name="retry">Réessayer</string>
+    <string name="controls_not_connected">Les commandes du casque ne sont pas connectées.</string>
+    <string name="wn_real_output">Quand un appareil Bluetooth et un casque filaire sont connectés, l\'égaliseur suit celui qui joue vraiment (Android 13 et plus).</string>
+    <string name="wn_retry_reset">Réessayer reconnecte les commandes du casque après une coupure, et le casque connecté peut être réinitialisé dans les réglages.</string>
+    <string name="wn_loud_warning">Le test auditif vous prévient quand le volume est élevé. L\'appli en fait moins au démarrage.</string>
+    <string name="other_apps">Autres applis</string>
+    <string name="wn_no_access">Le temps d\'écoute n\'a plus besoin de l\'accès aux notifications. Audwyn ne le demande plus du tout, Play Protect n\'a donc plus cette raison de bloquer l\'installation. Les lecteurs qui ne s\'annoncent pas comptent comme autres applis, et le widget n\'affiche plus le titre.</string>
+    <string name="theme_follow">Comme le téléphone</string>
+    <string name="theme_follow_text">Clair ou sombre, selon le réglage du téléphone</string>
+    <string name="wn_oled">Nouveau thème OLED : noir pur et gris neutres, dans Réglages › Apparence.</string>
 </resources>

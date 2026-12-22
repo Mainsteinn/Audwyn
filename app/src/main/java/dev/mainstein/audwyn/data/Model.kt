@@ -104,9 +104,9 @@ data class AppState(
     val caseAlert: Boolean = false,
     /** The user has read the disclaimer shown on first launch. */
     val disclaimerAccepted: Boolean = false,
-    /** 0 follows the system, 1 always light, 2 always dark (ui.AppTheme). */
+    /** 0 follows the system, 1 always light, 2 always dark, 3 always pure black (ui.AppTheme). */
     val theme: Int = 0,
-    /** Counts how long each app plays to headphones (needs notification access). Off unless the user turns it on. */
+    /** Counts how long each app plays to headphones. Off unless the user turns it on. */
     val listeningTime: Boolean = false,
     /** versionCode whose "What's new" the user has seen; 0 before the first one. */
     val seenVersion: Int = 0,
