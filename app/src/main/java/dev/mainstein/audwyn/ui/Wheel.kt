@@ -114,6 +114,7 @@ internal fun Wheel(state: WheelState, name: String, unit: String, modifier: Modi
                     .graphicsLayer {
                         // Rows from the middle: on a drum they tilt away, move closer together and get darker.
                         val at = state.list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == i } ?: return@graphicsLayer
+                        if (at.size == 0) return@graphicsLayer
                         val d = at.offset.toFloat() / at.size
                         val angle = (d * TURN).coerceIn(-89f, 89f)
                         val turn = Math.toRadians(TURN.toDouble()).toFloat()

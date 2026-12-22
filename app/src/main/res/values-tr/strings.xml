@@ -388,7 +388,6 @@
     <string name="most_played">En çok %1$s</string>
     <string name="n_days">%1$d gün</string>
     <string name="today_and_week">Bugün %1$s · bu hafta %2$s</string>
-    <string name="new_badge">YENİ</string>
     <string name="see_how_long_you_listen">Ne kadar dinlediğini uygulama ve kulaklık bazında gör.</string>
     <string name="listening_privacy">Kulaklığında medya çalan süreyi ek izin istemeden sayar. Yalnızca dakikalar tutulur, şarkı adları asla kaydedilmez; veriler 30 gün boyunca bu telefonda kalır. Kendini bildirmeyen oynatıcılar diğer uygulamalar olarak sayılır, bu yüzden uygulama dağılımı yaklaşıktır.</string>
     <string name="turn_on">Aç</string>
@@ -519,6 +518,7 @@
     <string name="sleep_ends">Müziğin duracağı saat: %1$s</string>
     <string name="sleep_fading">Ses kısılıyor</string>
     <string name="sleep_add">+%1$d dk</string>
+    <string name="sleep_notif">Uyku %1$s</string>
     <string name="sleep_note_title">Süre dolunca</string>
     <string name="sleep_note">Müzik son beş saniyede yavaşça kısılıp duraklatılır. Ardından ses seviyen eski haline döner. Bu ekrandan çıksan da saymaya devam eder.</string>
     <string name="wn_sleep">Uyku zamanlayıcısı: müzik yavaşça kısılıp durur, sonra ses seviyen geri gelir (Araçlar).</string>

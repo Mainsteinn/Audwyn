@@ -13,7 +13,8 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.SeekableTransitionState
-import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.TargetBasedAnimation
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -50,13 +51,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 
 /** False for a page that is on its way out: its back handler doesn't answer for the page coming in, and its tones stop. */
 val LocalPageActive = compositionLocalOf { true }
@@ -133,7 +134,14 @@ fun <T : Any> PageHost(open: T?, onClose: () -> Unit, label: String, content: @C
     else LaunchedEffect(open) {
         if (seek.currentState != open) seek.animateTo(open, if (pulled) tween(260, easing = Settle) else null)
         else if (seek.targetState != open) {
-            animate(seek.fraction, 0f, animationSpec = tween(160, easing = Settle)) { v, _ -> launch { if (v > 0f) seek.seekTo(v) else seek.snapTo(open) } }
+            // The same way back as it came. One step a frame, each done before the next, and settled on the page only then.
+            val way = TargetBasedAnimation(tween(160, easing = Settle), Float.VectorConverter, seek.fraction, 0f)
+            val start = withFrameNanos { it }
+            do {
+                val time = withFrameNanos { it } - start
+                seek.seekTo(way.getValueFromNanos(time).coerceIn(0f, 1f))
+            } while (!way.isFinishedFromNanos(time))
+            seek.snapTo(open)
         }
         pulled = false
     }

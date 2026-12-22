@@ -388,7 +388,6 @@
     <string name="most_played">%1$s the most</string>
     <string name="n_days">%1$d days</string>
     <string name="today_and_week">Today %1$s · this week %2$s</string>
-    <string name="new_badge">NEW</string>
     <string name="see_how_long_you_listen">See how long you listen, per app and per headset.</string>
     <string name="listening_privacy">Counts the time media plays to your headphones, without any extra permission. Only minutes are stored, never song names, for 30 days, on this phone. Players that don\'t announce themselves are counted as other apps, so the split per app is approximate.</string>
     <string name="turn_on">Turn on</string>
@@ -519,6 +518,7 @@
     <string name="sleep_ends">Music stops at %1$s</string>
     <string name="sleep_fading">Fading out</string>
     <string name="sleep_add">+%1$d min</string>
+    <string name="sleep_notif">Sleep %1$s</string>
     <string name="sleep_note_title">When the time is up</string>
     <string name="sleep_note">The music gets quieter over the last five seconds and pauses. Then your volume goes back to where it was. It keeps counting when you leave this screen.</string>
     <string name="wn_sleep">Sleep timer: music fades out, pauses, and the volume comes back afterwards (Tools).</string>

@@ -7,9 +7,12 @@ import dev.mainstein.audwyn.service.EarPause
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -38,6 +41,8 @@ class SleepTimer(private val scope: CoroutineScope, private val player: Player, 
     private val _remainingSec = MutableStateFlow<Int?>(null)
     /** Seconds left, null while no timer runs. */
     val remainingSec: StateFlow<Int?> = _remainingSec.asStateFlow()
+    /** The same in minutes, begun ones counted whole. Changes once a minute, for what shouldn't be redrawn every second. */
+    val remainingMin: Flow<Int?> = _remainingSec.map(::minutes).distinctUntilChanged()
     private val _fading = MutableStateFlow(false)
     val fading: StateFlow<Boolean> = _fading.asStateFlow()
 
@@ -148,6 +153,8 @@ class SleepTimer(private val scope: CoroutineScope, private val player: Player, 
 
     companion object {
         const val MAX_MINUTES = 240
+        /** Whole minutes for [seconds] left, null once there are none. */
+        fun minutes(seconds: Int?): Int? = seconds?.takeIf { it > 0 }?.let { (it + 59) / 60 }
         const val FADE_MS = 5_000L
         private const val LATE_MS = 60_000L
         private const val STEP_MS = 100L

@@ -21,7 +21,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import dev.mainstein.audwyn.Core
 import dev.mainstein.audwyn.R
-import dev.mainstein.audwyn.bt.Headset
+import dev.mainstein.audwyn.audio.SleepTimer
 import dev.mainstein.audwyn.ui.MainActivity
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
@@ -56,7 +56,7 @@ class AudwynService : Service() {
         core = Core.get(this)
         createChannel()
         try {
-            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(core.monitor.headset.value, core.target.value), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         } catch (e: Exception) {
             // Missing Bluetooth permission or a background start the system refuses: try again when the app opens.
             Log.w(TAG, "Can't start in foreground: ${e.message}")
@@ -77,11 +77,12 @@ class AudwynService : Service() {
                     core.store.state.map { it.lockScreenBattery }.distinctUntilChanged(),
                     core.batteryHistory.all,
                     combine(core.target, core.store.state.map { s -> s.devices.mapValues { it.value.nickname } }.distinctUntilChanged()) { t, names -> t to names },
-                ) { h, lock, history, t ->
+                    core.sleepTimer.remainingMin,
+                ) { h, lock, history, t, sleep ->
                     // The history counts too: the time-left estimate appears once enough samples exist.
-                    listOf(t, h?.let { Triple(it.name, it.brand?.let { b -> listOf(b.left, b.right, b.case, b.single) }, it.battery) }, lock, h?.let { history[it.address]?.size })
+                    listOf(t, sleep, h?.let { Triple(it.name, it.brand?.let { b -> listOf(b.left, b.right, b.case, b.single) }, it.battery) }, lock, h?.let { history[it.address]?.size })
                 }.distinctUntilChanged()
-                    .collect { getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(core.monitor.headset.value, core.target.value)) }
+                    .collect { getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification()) }
             }
             launch {
                 val settings = core.store.state.map { Triple(it.lowBatteryAlert, it.lowBatteryLevel, it.caseAlert) }.distinctUntilChanged()
@@ -106,7 +107,7 @@ class AudwynService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // Every startForegroundService call must be answered with startForeground, even when already running.
         if (job != null) runCatching {
-            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(core.monitor.headset.value, core.target.value), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         }
         return START_STICKY
     }
@@ -135,11 +136,14 @@ class AudwynService : Service() {
     private fun nameOf(key: String, name: String) =
         core.store.state.value.devices[key]?.let { dev.mainstein.audwyn.ui.Labels.of(it, name) } ?: dev.mainstein.audwyn.ui.Labels.of(name)
 
-    private fun notification(h: Headset?, t: dev.mainstein.audwyn.audio.Target?): Notification {
+    private fun notification(): Notification {
+        val h = core.monitor.headset.value
+        val t = core.target.value
+        val sleep = SleepTimer.minutes(core.sleepTimer.remainingSec.value)?.let { S(R.string.sleep_notif, dev.mainstein.audwyn.ui.formatDuration(it)) }
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val text = when {
+        val status = when {
             h == null && t != null -> nameOf(t.key, t.name)
-            h == null -> getString(R.string.no_headset)
+            h == null -> getString(if (sleep == null) R.string.no_headset else R.string.no_headset_2)
             else -> {
                 val b = h.brand
                 val parts = listOfNotNull(
@@ -152,12 +156,15 @@ class AudwynService : Service() {
                 if (all.isEmpty()) name else "$name · ${all.joinToString(" · ")}"
             }
         }
+        val text = listOfNotNull(status, sleep).joinToString(" · ")
         val visible = core.store.state.value.lockScreenBattery
         return NotificationCompat.Builder(this, if (visible) CHANNEL_VISIBLE else CHANNEL)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle(getString(R.string.app_name))
             .setContentText(text)
+            // Battery, time left and timer can be more than one line holds: opened up, all of it shows.
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(open)
             .setOngoing(true)
             .setSilent(true)

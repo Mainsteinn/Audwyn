@@ -29,6 +29,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -192,6 +193,44 @@ class Release120Test {
         assertEquals(9, audio.getStreamVolume(AudioManager.STREAM_MUSIC))
         val keys = shadowOf(audio).dispatchedMediaKeyEvents.map { it.action to it.keyCode }
         assertEquals(listOf(0, 1).map { it to android.view.KeyEvent.KEYCODE_MEDIA_PAUSE }, keys)
+    }
+
+    @Test fun minutesLeftChangeOnceAMinute() {
+        assertEquals(listOf(null, null, 1, 1, 2, 25, 25, 240), listOf(null, 0, 1, 60, 61, 24 * 60 + 1, 25 * 60, 240 * 60).map { SleepTimer.minutes(it) })
+        val t = SleepTimer(scope, FakePlayer(10))
+        val seen = ArrayList<Int?>()
+        scope.launch { t.remainingMin.collect { seen += it } }
+        t.start(3); pass(185_000)
+        assertEquals(listOf(null, 3, 2, 1, null), seen)
+    }
+
+    @Test fun theNotificationTellsTheTimerFromTheBattery() {
+        shadowOf(app).grantPermissions(android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.POST_NOTIFICATIONS)
+        val c = Core.get(app)
+        val service = Robolectric.buildService(dev.mainstein.audwyn.service.AudwynService::class.java).create()
+        fun text(): String {
+            // The status is put together off the main thread's turn: give it a moment.
+            repeat(5) { pass(0); Thread.sleep(20) }
+            val n = shadowOf(app.getSystemService(android.app.NotificationManager::class.java)).getNotification(1)
+            assertEquals(n.extras.getCharSequence(android.app.Notification.EXTRA_TEXT).toString(), n.extras.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT).toString())
+            return n.extras.getCharSequence(android.app.Notification.EXTRA_TEXT).toString()
+        }
+        try {
+            c.monitor.showForTest(null)
+            assertEquals("No headset connected", text())
+            c.sleepTimer.start(25)
+            assertEquals("No headset · Sleep 25 min", text())
+            c.monitor.showForTest(Headset("AA", "Buds", battery = 80))
+            assertEquals("Buds · 80% · Sleep 25 min", text())
+            pass(61_000)
+            assertEquals("Buds · 80% · Sleep 24 min", text())
+            c.sleepTimer.start(90)
+            assertEquals("Buds · 80% · Sleep 1 h 30 min", text())
+            c.sleepTimer.cancel()
+            assertEquals("Buds · 80%", text())
+        } finally {
+            c.sleepTimer.cancel(); c.monitor.showForTest(null); service.destroy()
+        }
     }
 
     // Night mode

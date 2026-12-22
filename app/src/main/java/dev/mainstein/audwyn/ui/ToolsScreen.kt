@@ -295,10 +295,6 @@ private fun ListeningHero(core: Core, onClick: () -> Unit) {
             }
             Spacer(Modifier.width(10.dp))
             Text(S(R.string.listening_time), Modifier.weight(1f), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Text(
-                S(R.string.new_badge), Modifier.clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.22f)).padding(horizontal = 8.dp, vertical = 3.dp),
-                color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold,
-            )
         }
         if (!state.listeningTime) {
             Spacer(Modifier.height(14.dp))

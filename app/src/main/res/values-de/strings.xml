@@ -388,7 +388,6 @@
     <string name="most_played">%1$s am meisten</string>
     <string name="n_days">%1$d Tage</string>
     <string name="today_and_week">Heute %1$s · diese Woche %2$s</string>
-    <string name="new_badge">NEU</string>
     <string name="see_how_long_you_listen">Sieh, wie lange du hörst, pro App und pro Kopfhörer.</string>
     <string name="listening_privacy">Zählt die Zeit, in der Medien auf deinem Kopfhörer laufen, ohne zusätzliche Berechtigung. Gespeichert werden nur Minuten, nie Titel, 30 Tage lang auf diesem Handy. Player, die sich nicht melden, zählen als andere Apps, daher ist die Aufteilung pro App ungefähr.</string>
     <string name="turn_on">Einschalten</string>
@@ -519,6 +518,7 @@
     <string name="sleep_ends">Musik stoppt um %1$s</string>
     <string name="sleep_fading">Wird leiser</string>
     <string name="sleep_add">+%1$d Min.</string>
+    <string name="sleep_notif">Timer %1$s</string>
     <string name="sleep_note_title">Wenn die Zeit um ist</string>
     <string name="sleep_note">Die Musik wird in den letzten fünf Sekunden leiser und pausiert. Danach ist deine Lautstärke wieder wie vorher. Der Timer läuft weiter, wenn du diese Seite verlässt.</string>
     <string name="wn_sleep">Einschlaf-Timer: Musik wird leiser, pausiert, danach ist die Lautstärke wieder da (Tools).</string>
