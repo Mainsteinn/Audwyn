@@ -72,7 +72,7 @@ fun ListeningPage(core: Core, onBack: () -> Unit) {
                 Spacer(Modifier.height(4.dp))
                 val max = sets.firstOrNull()?.second?.coerceAtLeast(1) ?: 1
                 sets.forEach { (key, s) ->
-                    val name = state.devices[key]?.name?.ifEmpty { null }?.let { Labels.of(it) }
+                    val name = state.devices[key]?.let { Labels.of(it) }?.ifEmpty { null }
                         ?: when { key == "wired:jack" -> S(R.string.wired_headphones); key.startsWith("wired:usb") -> S(R.string.usb_audio); else -> S(R.string.headset) }
                     ShareRow(name, s, s.toFloat() / max, p.accent)
                 }

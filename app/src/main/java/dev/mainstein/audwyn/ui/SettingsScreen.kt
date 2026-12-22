@@ -67,6 +67,7 @@ fun SettingsScreen(core: Core, open: SettingsPage?, onOpen: (SettingsPage?) -> U
     // Deleting the headset that plays now would only bring it straight back, so that one is reset instead.
     val target by core.target.collectAsState()
     var forgetting by remember { mutableStateOf<String?>(null) }
+    var naming by remember { mutableStateOf<String?>(null) }
     val back = { onOpen(null) }
 
     when (open) {
@@ -78,7 +79,7 @@ fun SettingsScreen(core: Core, open: SettingsPage?, onOpen: (SettingsPage?) -> U
                     Sub(S(R.string.each_keeps_its_own_eq_and), Modifier.padding(horizontal = 16.dp), maxLines = 2)
                     state.devices.forEach { (address, d) ->
                         HorizontalDivider(color = p.line, modifier = Modifier.padding(top = 8.dp))
-                        ListRow(Labels.of(d.name).ifEmpty { S(R.string.headset) }, d.model ?: S(R.string.no_model)) {
+                        ListRow(Labels.of(d, S(R.string.headset)), listOfNotNull(Labels.of(d.name).takeIf { d.nickname.isNotBlank() && it.isNotEmpty() }, d.model ?: S(R.string.no_model)).distinct().joinToString(" · "), onClick = { naming = address }) {
                             Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable { forgetting = address }.padding(4.dp)) {
                                 if (address == target?.key) Icon(R.drawable.ic_refresh, p.muted, 18.dp, S(R.string.reset_to_defaults))
                                 else Icon(R.drawable.ic_trash, p.muted, 18.dp, S(R.string.forget))
@@ -181,6 +182,12 @@ fun SettingsScreen(core: Core, open: SettingsPage?, onOpen: (SettingsPage?) -> U
         }
         null -> Screen {
             Header(S(R.string.app_name), S(R.string.settings))
+            Card {
+                Title(S(R.string.view_level))
+                Sub(S(R.string.view_level_text), maxLines = 3)
+                Spacer(Modifier.height(10.dp))
+                Segmented(listOf(Segment(S(R.string.view_basic), null, true), Segment(S(R.string.advanced), null, false)), state.basic) { v -> core.store.update { it.copy(basic = v as Boolean) } }
+            }
             Card(padding = 0.dp) {
                 GroupRow(R.drawable.ic_device, ToolColors.blue, S(R.string.headsets), if (state.devices.isEmpty()) S(R.string.none_yet) else S(R.string.n_saved, state.devices.size)) { onOpen(SettingsPage.HEADSETS) }
                 HorizontalDivider(color = p.line)
@@ -203,9 +210,12 @@ fun SettingsScreen(core: Core, open: SettingsPage?, onOpen: (SettingsPage?) -> U
         }
     }
 
+    naming?.let { address ->
+        state.devices[address]?.let { d -> NicknameDialog(core, address, d.nickname, Labels.of(d.name)) { naming = null } }
+    }
     forgetting?.let { address ->
         val d = state.devices[address]
-        val name = d?.name?.ifEmpty { null }?.let { Labels.of(it) } ?: S(R.string.headset)
+        val name = d?.let { Labels.of(it, S(R.string.headset)) } ?: S(R.string.headset)
         val connected = address == target?.key
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { forgetting = null },

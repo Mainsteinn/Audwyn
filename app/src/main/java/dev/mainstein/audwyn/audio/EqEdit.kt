@@ -33,10 +33,13 @@ object EqEdit {
 
     fun stepPreamp(p: Float, dir: Int): Float = round1(p + dir * 0.1f).coerceIn(-EqFilter.MAX_GAIN, 0f)
 
-    /** The preamp that just keeps the curve's loudest boost from clipping. */
+    /** The preamp that just keeps the curve's loudest boost, in either ear, from clipping. */
     fun autoPreamp(curve: EqCurve): Float {
         var peak = 0.0
-        for (i in 0..240) peak = maxOf(peak, curve.responseDb(20.0 * 1000.0.pow(i / 240.0)))
+        for (i in 0..240) {
+            val f = 20.0 * 1000.0.pow(i / 240.0)
+            peak = maxOf(peak, curve.responseDb(f, FilterChannel.LEFT), curve.responseDb(f, FilterChannel.RIGHT))
+        }
         if (peak <= 0.0) return 0f
         return -(ceil(peak * 10) / 10).toFloat().coerceAtMost(EqFilter.MAX_GAIN)
     }

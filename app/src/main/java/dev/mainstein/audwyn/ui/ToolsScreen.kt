@@ -46,13 +46,14 @@ import dev.mainstein.audwyn.data.BatteryMath
 import dev.mainstein.audwyn.data.ListeningMath
 
 /** The tools a tile or row opens. */
-enum class Tool { LISTENING, HEARING, SOUND_CHECK, MIC, BATTERY, FIND, REPORT, BACKUP }
+enum class Tool { LISTENING, SLEEP, HEARING, SOUND_CHECK, MIC, BATTERY, FIND, REPORT, BACKUP }
 
 @Composable
 fun ToolsScreen(core: Core, open: Tool?, onOpen: (Tool?) -> Unit) {
     val back = { onOpen(null) }
     when (open) {
         Tool.LISTENING -> return ListeningPage(core, back)
+        Tool.SLEEP -> return SleepPage(core, back)
         Tool.HEARING -> return HearingTestPage(core, back)
         Tool.SOUND_CHECK -> return SubPage(S(R.string.sound_check), back) { SoundCheckCard(core) }
         Tool.MIC -> return SubPage(S(R.string.microphone_test), back) {
@@ -72,6 +73,7 @@ fun ToolsScreen(core: Core, open: Tool?, onOpen: (Tool?) -> Unit) {
     Screen {
         Header(S(R.string.app_name), S(R.string.tools))
         ListeningHero(core) { onOpen(Tool.LISTENING) }
+        SleepCard(core) { onOpen(Tool.SLEEP) }
 
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val own = target?.let { state.devices[it.key]?.hearing }?.takeIf { it.isValid }
@@ -82,7 +84,7 @@ fun ToolsScreen(core: Core, open: Tool?, onOpen: (Tool?) -> Unit) {
                 if (hp.isValid) ThresholdGraph(hp, Modifier.fillMaxWidth().height(40.dp), dots = false)
                 else MiniLines(ToolColors.blue)
             }
-            ToolTile(R.drawable.ic_speaker, ToolColors.sky, S(R.string.sound_check), S(R.string.channels_phase_and_sweep), onClick = { onOpen(Tool.SOUND_CHECK) }) {
+            if (!state.basic) ToolTile(R.drawable.ic_speaker, ToolColors.sky, S(R.string.sound_check), S(R.string.channels_phase_and_sweep), onClick = { onOpen(Tool.SOUND_CHECK) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("L", fontWeight = FontWeight.ExtraBold, color = ToolColors.sky, fontSize = 14.sp)
                     Box(Modifier.padding(horizontal = 8.dp).weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp))
@@ -113,9 +115,97 @@ fun ToolsScreen(core: Core, open: Tool?, onOpen: (Tool?) -> Unit) {
                 ToolRow(R.drawable.ic_pin, ToolColors.blue, S(R.string.find_earbuds), S(R.string.ring_them_to_find_them)) { onOpen(Tool.FIND) }
                 HorizontalDivider(color = p.line)
             }
-            ToolRow(R.drawable.ic_doc, ToolColors.sky, S(R.string.headset_report), S(R.string.for_adding_support_for_your_model)) { onOpen(Tool.REPORT) }
-            HorizontalDivider(color = p.line)
+            if (!state.basic) {
+                ToolRow(R.drawable.ic_doc, ToolColors.sky, S(R.string.headset_report), S(R.string.for_adding_support_for_your_model)) { onOpen(Tool.REPORT) }
+                HorizontalDivider(color = p.line)
+            }
             ToolRow(R.drawable.ic_download, ToolColors.steel, S(R.string.backup_restore), S(R.string.all_settings_in_one_file)) { onOpen(Tool.BACKUP) }
+        }
+    }
+}
+
+/** The clock time [seconds] from now. It only moves when the end does, not with every tick. */
+@Composable
+private fun endTime(core: Core, seconds: Int): String {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val end = androidx.compose.runtime.remember(core.sleepTimer.totalSec, seconds == core.sleepTimer.totalSec) { System.currentTimeMillis() + seconds * 1000L }
+    return android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(end))
+}
+
+/** The sleep timer on the Tools screen: a way in, or the time left while it runs. */
+@Composable
+private fun SleepCard(core: Core, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    val left by core.sleepTimer.remainingSec.collectAsState()
+    Card(padding = 0.dp, onClick = onClick) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(R.drawable.ic_moon, ToolColors.indigo, 38.dp)
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text(S(R.string.sleep_timer), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = p.text)
+                Sub(left?.let { S(R.string.sleep_ends, endTime(core, it)) } ?: S(R.string.sleep_card_text), maxLines = 2)
+            }
+            left?.let {
+                Text(
+                    S(R.string.minutes_short, (it + 59) / 60), Modifier.clip(RoundedCornerShape(9.dp)).background(p.primary).padding(horizontal = 9.dp, vertical = 4.dp),
+                    color = p.onPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                )
+                Spacer(Modifier.width(8.dp))
+            }
+            Icon(R.drawable.ic_chevron, p.muted, 18.dp)
+        }
+        left?.let {
+            Box(Modifier.fillMaxWidth().height(3.dp).background(p.line)) {
+                Box(Modifier.fillMaxWidth((it.toFloat() / core.sleepTimer.totalSec.coerceAtLeast(1)).coerceIn(0f, 1f)).fillMaxHeight().background(p.primary))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SleepPage(core: Core, onBack: () -> Unit) {
+    val p = LocalPalette.current
+    val timer = core.sleepTimer
+    val left by timer.remainingSec.collectAsState()
+    val fading by timer.fading.collectAsState()
+    SubPage(S(R.string.sleep_timer), onBack) {
+        Card {
+            val now = left
+            if (now == null) {
+                Title(S(R.string.sleep_question))
+                Sub(S(R.string.sleep_question_text), maxLines = 2)
+                Spacer(Modifier.height(14.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(15, 30, 45, 60, 90).forEach { m ->
+                        Text(
+                            S(R.string.minutes_short, m), Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(p.soft).clickable(role = Role.Button) { timer.start(m) }.padding(vertical = 13.dp),
+                            color = p.primary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1,
+                        )
+                    }
+                }
+            } else {
+                Box(Modifier.fillMaxWidth().padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+                    Canvas(Modifier.size(232.dp)) {
+                        val w = 11.dp.toPx()
+                        val area = Size(size.width - w, size.height - w)
+                        drawArc(p.line, 0f, 360f, false, Offset(w / 2, w / 2), area, style = Stroke(w))
+                        drawArc(p.primary, -90f, 360f * (now.toFloat() / timer.totalSec.coerceAtLeast(1)).coerceIn(0f, 1f), false, Offset(w / 2, w / 2), area, style = Stroke(w, cap = StrokeCap.Round))
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        val time = if (now >= 3600) "%d:%02d:%02d".format(java.util.Locale.ROOT, now / 3600, now / 60 % 60, now % 60) else "%d:%02d".format(java.util.Locale.ROOT, now / 60, now % 60)
+                        Text(time, fontSize = if (now >= 3600) 38.sp else 46.sp, fontWeight = FontWeight.ExtraBold, color = p.text)
+                        Sub(if (fading) S(R.string.sleep_fading) else S(R.string.sleep_ends, endTime(core, now)))
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SecondaryButton(S(R.string.sleep_add, 10), Modifier.weight(1f)) { timer.add(10) }
+                    PrimaryButton(S(R.string.cancel), Modifier.weight(1f)) { timer.cancel() }
+                }
+            }
+        }
+        Card {
+            Title(S(R.string.sleep_note_title))
+            Spacer(Modifier.height(4.dp))
+            Sub(S(R.string.sleep_note), maxLines = 6)
         }
     }
 }
@@ -309,11 +399,11 @@ private fun BatteryHistoryPage(core: Core, onBack: () -> Unit) {
             return@SubPage
         }
         history.entries.sortedByDescending { it.value.lastOrNull()?.t ?: 0 }.forEach { (address, samples) ->
-            val name = state.devices[address]?.name?.ifEmpty { null } ?: S(R.string.headset)
+            val name = state.devices[address]?.let { Labels.of(it, S(R.string.headset)) } ?: S(R.string.headset)
             Card {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Title(Labels.of(name))
+                        Title(name)
                         Sub(S(R.string.last_48_hours))
                     }
                     samples.lastOrNull()?.let { Text("${it.level}%", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = p.text) }
@@ -335,7 +425,7 @@ private fun FindPage(core: Core, onBack: () -> Unit) {
     val find = headset?.brand?.extras?.firstOrNull { it.id == dev.mainstein.audwyn.bt.SamsungBuds.X_FIND }
     SubPage(S(R.string.find_earbuds), onBack) {
         Card {
-            Title(headset?.name ?: S(R.string.headset))
+            Title(headset?.let { h -> core.store.state.collectAsState().value.devices[h.address]?.let { Labels.of(it, h.name) } ?: h.name } ?: S(R.string.headset))
             Spacer(Modifier.height(6.dp))
             Sub(S(R.string.the_earbuds_beep_loudly), maxLines = 4)
             Spacer(Modifier.height(16.dp))

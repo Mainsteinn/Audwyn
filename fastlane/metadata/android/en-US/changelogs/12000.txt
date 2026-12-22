@@ -1,0 +1,7 @@
+- Sleep timer: music fades out, pauses, and the volume returns
+- Basic view in Settings: fewer controls, same sound
+- Night mode tile, and night mode by the clock on connect
+- Filters for the left ear, the right ear or both
+- Import Poweramp Equalizer presets
+- Battery of Beats with Apple's chip on Android 12+
+- Name your headsets and copy sound settings between them

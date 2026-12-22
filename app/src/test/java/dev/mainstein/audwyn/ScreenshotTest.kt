@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ApplicationProvider
@@ -159,10 +160,10 @@ class ScreenshotTest {
         val sony = core.monitor.headset.value
         core.monitor.showForTest(Headset("00:11:22:33:44:56", "AirPods Pro", battery = 70))
         shot(Tab.DEVICE, "device-airpods")
-        compose.onNodeWithText("AirPods battery").assertExists()
+        compose.onNodeWithText("AirPods and Beats battery").assertExists()
         core.monitor.showForTest(sony)
         compose.waitForIdle()
-        compose.onNodeWithText("AirPods battery").assertDoesNotExist()
+        compose.onNodeWithText("AirPods and Beats battery").assertDoesNotExist()
         core.reset("00:11:22:33:44:56")
     }
 
@@ -218,5 +219,106 @@ class ScreenshotTest {
         compose.waitUntil(5000) { Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); core.target.value?.wired == false }
         compose.onNodeWithText("Test DAC model").assertDoesNotExist()
         core.reset(target.key)
+    }
+
+    private val sony = "00:11:22:33:44:55"
+
+    /** The basic view leaves the everyday controls and says when a hidden setting shapes the sound. */
+    private fun basicSound(name: String) {
+        core.store.update { it.copy(basic = true) }
+        shot(Tab.SOUND, name, mode = oled)
+    }
+    private fun leaveBasic() = core.store.update { it.copy(basic = false) }
+
+    @Test fun basicView() {
+        basicSound("basic-sound")
+        listOf("Tone", "Limiter", "Tilt", "Advanced").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+        compose.onNodeWithText("Show").assertDoesNotExist()
+        core.store.updateDevice(sony) { it.copy(tilt = 0.5f) }
+        compose.waitForIdle()
+        compose.onNodeWithText("Night mode").performScrollTo()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/basic-sound-2.png")
+        compose.onNodeWithText("Show").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.waitForIdle()
+        assertEquals(false, core.store.state.value.basic)
+        assertEquals(0.5f, core.store.state.value.devices.getValue(sony).tilt)
+        compose.onNodeWithText("Tone").assertExists()
+        core.store.updateDevice(sony) { it.copy(tilt = 0f) }
+    }
+
+    @Test fun basicTools() {
+        core.store.update { it.copy(basic = true) }
+        shot(Tab.TOOLS, "basic-tools", mode = oled)
+        compose.onNodeWithText("Sound check").assertDoesNotExist()
+        compose.onNodeWithText("Headset report").assertDoesNotExist()
+        leaveBasic()
+        compose.waitForIdle()
+        compose.onNodeWithText("Sound check").assertExists()
+    }
+
+    @Config(qualifiers = "+tr")
+    @Test fun basicSettingsTurkish() { core.store.update { it.copy(basic = true) }; shot(Tab.SETTINGS, "basic-settings-tr", mode = oled); leaveBasic() }
+
+    @Config(qualifiers = "+tr")
+    @Test fun basicSoundTurkish() { basicSound("basic-sound-tr"); leaveBasic() }
+
+    @Test fun viewQuestion() {
+        core.store.update { it.copy(askView = true) }
+        compose.setContent { AudwynTheme(mode = oled) { App(core, {}, Tab.DEVICE) } }
+        compose.waitForIdle()
+        com.github.takahirom.roborazzi.captureScreenRoboImage("build/outputs/roborazzi/notice-view.png")
+        compose.onNodeWithText("Continue").performClick()
+        compose.waitForIdle()
+        assertEquals(true to false, core.store.state.value.let { it.basic to it.askView })
+        leaveBasic()
+    }
+
+    @Test fun sleepTimer() {
+        shot(Tab.TOOLS, "sleep-idle", tool = dev.mainstein.audwyn.ui.Tool.SLEEP, mode = oled)
+        compose.runOnUiThread { core.sleepTimer.start(30) }
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/sleep-running.png")
+        compose.runOnUiThread { core.sleepTimer.cancel() }
+    }
+
+    @Test fun toolsWithTimer() {
+        core.sleepTimer.start(30)
+        shot(Tab.TOOLS, "tools-timer", mode = oled)
+        compose.runOnUiThread { core.sleepTimer.cancel() }
+    }
+
+    @Test fun nightByTheClock() {
+        core.store.updateDevice(sony) { it.copy(nightMode = true, nightAtNight = true) }
+        compose.setContent { AudwynTheme(mode = oled) { App(core, {}, Tab.SOUND) } }
+        compose.onNodeWithText("Tone").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.waitForIdle()
+        compose.onNodeWithText("Limiter").performScrollTo()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/tone-night-auto.png")
+        core.store.updateDevice(sony) { it.copy(nightMode = false, nightAtNight = false) }
+    }
+
+    @Test fun earFilters() {
+        val before = core.store.state.value.devices.getValue(sony)
+        val c = before.custom
+        core.store.updateDevice(sony) {
+            it.copy(preset = PresetRef(PresetKind.CUSTOM, ""), custom = c.copy(filters = c.filters.mapIndexed { i, f ->
+                if (i < 2) f.copy(gain = if (i == 0) 6f else -5f, channel = if (i == 0) dev.mainstein.audwyn.audio.FilterChannel.LEFT else dev.mainstein.audwyn.audio.FilterChannel.RIGHT) else f
+            }))
+        }
+        compose.setContent { AudwynTheme(mode = oled) { App(core, {}, Tab.SOUND) } }
+        compose.waitForIdle()
+        compose.onNodeWithText("Advanced").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/ear-filters.png")
+        core.store.updateDevice(sony) { before }
+    }
+
+    /** The form alone: a text field inside a Material dialog never comes to rest in Robolectric. */
+    @Test fun nickname() {
+        var saved = 0
+        compose.setContent { AudwynTheme(mode = oled) { androidx.compose.material3.Surface { dev.mainstein.audwyn.ui.NicknameForm("Gym", {}, "WF-1000XM5") { saved++ } } } }
+        compose.onNodeWithText("Gym").performImeAction()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/nickname.png")
+        assertEquals(1, saved)
     }
 }

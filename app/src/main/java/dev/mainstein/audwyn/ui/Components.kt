@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.mainstein.audwyn.audio.EqCurve
+import dev.mainstein.audwyn.audio.FilterChannel
 import kotlin.math.log10
 import kotlin.math.pow
 
@@ -182,18 +183,21 @@ fun Ring(value: Int?, color: Color, modifier: Modifier = Modifier, content: @Com
     }
 }
 
-/** Frequency response graph. [compare] draws a second, dashed curve (the AutoEq target, or the original). */
+/**
+ * Frequency response graph. [compare] draws a second, dashed curve (the AutoEq target, or the original). When the ears
+ * differ, the line is the left one and the dashed curve the right one instead.
+ */
 private const val GRAPH_POINTS = 96
 private val DASHES = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f, 10f))
-private fun graphPoints(c: EqCurve) = FloatArray(GRAPH_POINTS + 1) { i -> c.responseDb(20.0 * 1000.0.pow(i / GRAPH_POINTS.toDouble())).toFloat() }
+private fun graphPoints(c: EqCurve, ear: FilterChannel) = FloatArray(GRAPH_POINTS + 1) { i -> c.responseDb(20.0 * 1000.0.pow(i / GRAPH_POINTS.toDouble()), ear).toFloat() }
 
 @Composable
 fun CurveGraph(curve: EqCurve, modifier: Modifier = Modifier, compare: EqCurve? = null, range: Float = 12f, grid: Boolean = false, applied: FloatArray? = null, glideKey: Any? = curve) {
     val p = LocalPalette.current
     // The curve glides only when [glideKey] changes (another preset or measurement); a slider or a dragged handle
     // moves it at once, so the graph never trails behind the finger.
-    val target = remember(curve) { graphPoints(curve) }
-    val dashed = remember(compare) { compare?.let(::graphPoints) }
+    val target = remember(curve) { graphPoints(curve, FilterChannel.LEFT) }
+    val dashed = remember(curve.split, if (curve.split) curve else compare) { (if (curve.split) curve else compare)?.let { graphPoints(it, FilterChannel.RIGHT) } }
     val line = remember { Path() }
     val compareLine = remember { Path() }
     val fill = remember { Path() }

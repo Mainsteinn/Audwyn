@@ -1,0 +1,7 @@
+- Uyku zamanlayıcısı: müzik kısılarak durur, ses seviyesi geri gelir
+- Ayarlar'da basit görünüm: daha az düğme, aynı ses
+- Gece modu kutucuğu ve bağlanınca saate göre gece modu
+- Sol, sağ ya da iki kulak için ayrı filtreler
+- Poweramp Equalizer ön ayarlarını içe aktarma
+- Android 12+ için Apple çipli Beats pili
+- Kulaklıklara ad verme ve ses ayarlarını kopyalama

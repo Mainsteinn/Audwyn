@@ -11,10 +11,15 @@ object WhatsNew {
     /** One release. A release with [features] brings something big enough to introduce on its own screens. */
     data class Release(val code: Int, val name: String, val changes: List<Int>, val features: List<Feature> = emptyList())
 
-    enum class Notice { DISCLAIMER, FEATURES, LOG }
+    enum class Notice { DISCLAIMER, VIEW, FEATURES, LOG }
 
     /** Newest first. Add the new release at the top with every version bump. */
     val releases = listOf(
+        Release(
+            12000, "1.20.0",
+            listOf(R.string.wn_sleep, R.string.wn_night, R.string.wn_ears, R.string.wn_poweramp, R.string.wn_beats, R.string.wn_names, R.string.wn_basic),
+            features = listOf(Feature(R.drawable.ic_moon, R.string.sleep_timer, R.string.wn_feat_sleep), Feature(R.drawable.ic_settings, R.string.view_basic_title, R.string.wn_feat_basic)),
+        ),
         Release(
             11900, "1.19.0",
             listOf(R.string.wn_dynamics, R.string.wn_tilt, R.string.wn_connect_noise, R.string.wn_airpods, R.string.wn_le_audio, R.string.wn_eq_help),
@@ -117,6 +122,8 @@ object WhatsNew {
     /** The notice to show at start, or null. */
     fun pending(state: AppState, current: Int): Notice? = when {
         !state.disclaimerAccepted -> Notice.DISCLAIMER
+        // Only on a new install: whoever used the app before keeps every control where it was.
+        state.askView -> Notice.VIEW
         state.seenVersion in 1 until current -> if (since(state.seenVersion, current).any { it.features.isNotEmpty() }) Notice.FEATURES else Notice.LOG
         else -> null
     }
@@ -130,6 +137,7 @@ object WhatsNew {
      */
     fun accept(state: AppState, current: Int): AppState = state.copy(
         disclaimerAccepted = true,
+        askView = state.seenVersion == 0 && !state.onboarded,
         seenVersion = when {
             state.seenVersion > 0 -> state.seenVersion
             state.onboarded -> releases.firstOrNull { it.code < current }?.code ?: current

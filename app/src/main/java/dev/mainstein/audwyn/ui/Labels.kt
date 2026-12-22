@@ -43,4 +43,7 @@ object Labels {
     )
 
     fun of(name: String): String = ids[name]?.let { S(it) } ?: name
+
+    /** What to call a headset: the user's own name for it as typed, or the one it came with. */
+    fun of(p: dev.mainstein.audwyn.data.DeviceProfile, fallback: String = ""): String = p.nickname.ifBlank { of(p.displayName(fallback)) }
 }

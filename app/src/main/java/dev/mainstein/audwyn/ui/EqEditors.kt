@@ -66,6 +66,7 @@ import dev.mainstein.audwyn.S
 import dev.mainstein.audwyn.audio.EqCurve
 import dev.mainstein.audwyn.audio.EqEdit
 import dev.mainstein.audwyn.audio.EqFilter
+import dev.mainstein.audwyn.audio.FilterChannel
 import dev.mainstein.audwyn.audio.FilterType
 import dev.mainstein.audwyn.audio.GraphicEq
 import java.util.Locale
@@ -209,6 +210,7 @@ internal fun FilterList(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Tag(when (f.type) { FilterType.PEAK -> "PK"; FilterType.LOW_SHELF -> "LS"; FilterType.HIGH_SHELF -> "HS" })
+                    if (f.channel != FilterChannel.BOTH) { Spacer(Modifier.width(6.dp)); EarTag(f.channel) }
                     Spacer(Modifier.width(10.dp))
                     Text(
                         "${hz(f.freq)}  ·  ${fmt(f.gain)} dB  ·  Q ${"%.2f".format(Locale.ROOT, f.q)}" + if (f.on) "" else "  ·  " + S(R.string.filter_off),
@@ -224,6 +226,12 @@ internal fun FilterList(
                             Chip(S(R.string.peak), f.type == FilterType.PEAK) { set(f.copy(type = FilterType.PEAK)) }
                             Chip(S(R.string.low_shelf), f.type == FilterType.LOW_SHELF) { set(f.copy(type = FilterType.LOW_SHELF)) }
                             Chip(S(R.string.high_shelf), f.type == FilterType.HIGH_SHELF) { set(f.copy(type = FilterType.HIGH_SHELF)) }
+                        }
+                        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Sub(S(R.string.filter_ear), Modifier.weight(1f))
+                            Chip("L+R", f.channel == FilterChannel.BOTH) { set(f.copy(channel = FilterChannel.BOTH)) }
+                            Chip("L", f.channel == FilterChannel.LEFT) { set(f.copy(channel = FilterChannel.LEFT)) }
+                            Chip("R", f.channel == FilterChannel.RIGHT) { set(f.copy(channel = FilterChannel.RIGHT)) }
                         }
                         FineControl(
                             label = S(R.string.frequency), text = f.freq.roundToInt().toString(), unit = "Hz",
@@ -256,6 +264,20 @@ internal fun FilterList(
             }
         }
     }
+}
+
+/** Marks a filter for one ear: filled for the left, outlined for the right, like the two lines in the graph. */
+@Composable
+private fun EarTag(ear: FilterChannel) {
+    val p = LocalPalette.current
+    val left = ear == FilterChannel.LEFT
+    val shape = RoundedCornerShape(8.dp)
+    val name = S(if (left) R.string.left else R.string.right)
+    Text(
+        if (left) "L" else "R",
+        Modifier.semantics { contentDescription = name }.clip(shape).background(if (left) p.accent else p.surface).border(1.dp, p.accent, shape).padding(horizontal = 8.dp, vertical = 3.dp),
+        fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (left) p.surface else p.accent, maxLines = 1,
+    )
 }
 
 @Composable

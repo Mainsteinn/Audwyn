@@ -8,6 +8,7 @@ import dev.mainstein.audwyn.audio.EqOutput
 import dev.mainstein.audwyn.bt.Headset
 import dev.mainstein.audwyn.bt.HeadsetMonitor
 import dev.mainstein.audwyn.audio.EqFilter
+import dev.mainstein.audwyn.audio.FilterChannel
 import dev.mainstein.audwyn.data.AppState
 import dev.mainstein.audwyn.data.AutoEqDb
 import dev.mainstein.audwyn.data.BuiltinPresets
@@ -44,6 +45,7 @@ class Core private constructor(val context: Context) {
     val engine = EqEngine()
     val wired = dev.mainstein.audwyn.audio.WiredWatch(context)
     val volume = dev.mainstein.audwyn.audio.VolumeWatch(context)
+    val sleepTimer: dev.mainstein.audwyn.audio.SleepTimer by lazy { dev.mainstein.audwyn.audio.SleepTimer(scope, dev.mainstein.audwyn.audio.SleepTimer.Phone(context)) }
     val batteryHistory = dev.mainstein.audwyn.data.BatteryHistory.get(context)
     val listening = dev.mainstein.audwyn.data.ListeningLog.get(context)
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, e -> Log.w("Core", "Background task failed", e) })
@@ -105,6 +107,9 @@ class Core private constructor(val context: Context) {
     /** True while a sound check tone plays. The EQ stays on, unlike in the hearing test; only listening time stops. */
     val soundCheck = kotlinx.coroutines.flow.MutableStateFlow(false)
 
+    /** The hour of the day, 0..23. Replaced in tests. */
+    internal var hour: () -> Int = { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
+
     /** Called whenever what the widget or tiles show may have changed. */
     var onSurfacesChanged: (() -> Unit)? = null
 
@@ -125,7 +130,7 @@ class Core private constructor(val context: Context) {
         }
         scope.launch {
             // The tiles and widget show the headset and the EQ of whatever plays now, wired included, in the app's theme.
-            combine(monitor.headset, target, store.state) { h, t, s -> listOf(h, t, t?.let { s.devices[it.key]?.eqEnabled }, s.theme, s.dynamicColor) }
+            combine(monitor.headset, target, store.state) { h, t, s -> listOf(h, t, t?.let { k -> s.devices[k.key]?.let { listOf(it.eqEnabled, it.nightMode, it.nickname) } }, s.theme, s.dynamicColor) }
                 .distinctUntilChanged()
                 .debounce(400)
                 .collect { runCatching { onSurfacesChanged?.invoke() } }
@@ -144,6 +149,14 @@ class Core private constructor(val context: Context) {
                 val pct = store.state.value.devices[key]?.connectVolume ?: return@collectLatest
                 kotlinx.coroutines.delay(1500)
                 if (target.value?.key == key) volume.set(pct)
+            }
+        }
+        scope.launch {
+            // Night mode on connect: follows the clock once per connection. No alarm waits for the hour to come.
+            kotlinx.coroutines.flow.merge(monitor.arrivals, wired.arrivals).collect { key ->
+                val p = store.state.value.devices[key]?.takeIf { it.nightAtNight } ?: return@collect
+                val night = dev.mainstein.audwyn.data.NightWindow.contains(hour(), p.nightStart, p.nightEnd)
+                if (p.nightMode != night) store.updateDevice(key) { it.copy(nightMode = night) }
             }
         }
         scope.launch {
@@ -246,9 +259,10 @@ class Core private constructor(val context: Context) {
         val toned = dev.mainstein.audwyn.audio.Tone.apply(base, p.bass, p.treble, p.tilt)
         val curve = if (p.loudness) dev.mainstein.audwyn.audio.Loudness.apply(toned, volume.level.value) else toned
         val hearing = (p.hearing ?: state.hearing).takeIf { p.hearingCorrection && it.isValid }
-        val response = Bands.response(curve)
-        val left = Bands.gains(response, hearing?.correction(hearing.left))
-        val right = Bands.gains(response, hearing?.correction(hearing.right))
+        val leftResponse = Bands.response(curve, FilterChannel.LEFT)
+        val rightResponse = if (curve.split) Bands.response(curve, FilterChannel.RIGHT) else leftResponse
+        val left = Bands.gains(leftResponse, hearing?.correction(hearing.left))
+        val right = Bands.gains(rightResponse, hearing?.correction(hearing.right))
         val boost = maxOf(left.max(), right.max(), 0f)
         // Balance only turns one side down, so it never needs headroom.
         val bal = p.balance.takeIf { it.isFinite() }?.coerceIn(-AppState.BALANCE, AppState.BALANCE) ?: 0f

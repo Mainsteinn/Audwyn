@@ -1,6 +1,7 @@
 package dev.mainstein.audwyn.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -45,11 +47,12 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 fun StartNotices(core: Core) {
     // Only what decides the notice, so moving a slider doesn't recompose this.
     val first = remember { core.store.state.value }
-    val state by remember { core.store.state.distinctUntilChanged { a, b -> a.disclaimerAccepted == b.disclaimerAccepted && a.seenVersion == b.seenVersion && a.onboarded == b.onboarded } }
+    val state by remember { core.store.state.distinctUntilChanged { a, b -> a.disclaimerAccepted == b.disclaimerAccepted && a.seenVersion == b.seenVersion && a.onboarded == b.onboarded && a.askView == b.askView } }
         .collectAsState(first)
     val current = BuildConfig.VERSION_CODE
     when (WhatsNew.pending(state, current)) {
         WhatsNew.Notice.DISCLAIMER -> DisclaimerDialog(dismissable = false) { core.store.update { WhatsNew.accept(it, current) } }
+        WhatsNew.Notice.VIEW -> ViewDialog { basic -> core.store.update { it.copy(basic = basic, askView = false) } }
         WhatsNew.Notice.FEATURES -> {
             val releases = WhatsNew.since(state.seenVersion, current)
             FeatureDialog(releases.flatMap { it.features }, title = S(R.string.new_in, releases.first().name)) {
@@ -82,6 +85,35 @@ fun DisclaimerDialog(dismissable: Boolean = true, onAccept: () -> Unit) {
         }
         Spacer(Modifier.height(18.dp))
         PrimaryButton(if (dismissable) S(R.string.close) else S(R.string.i_understand), Modifier.fillMaxWidth(), onClick = onAccept)
+    }
+}
+
+/** Asked once on a new install: how much of Audwyn to show. */
+@Composable
+fun ViewDialog(onChoose: (Boolean) -> Unit) {
+    val p = LocalPalette.current
+    var basic by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
+    NoticeFrame(false, {}) {
+        Text(S(R.string.view_question), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = p.text)
+        Spacer(Modifier.height(6.dp))
+        Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+            listOf(Triple(true, R.string.view_basic, R.string.view_basic_text), Triple(false, R.string.advanced, R.string.view_advanced_text)).forEach { (value, title, text) ->
+                val on = basic == value
+                val shape = RoundedCornerShape(18.dp)
+                Column(
+                    Modifier.padding(top = 10.dp).fillMaxWidth().clip(shape).border(if (on) 2.dp else 1.dp, if (on) p.primary else p.line, shape)
+                        .selectable(on, role = androidx.compose.ui.semantics.Role.RadioButton) { basic = value }.padding(horizontal = 16.dp, vertical = 14.dp),
+                ) {
+                    Title(S(title))
+                    Spacer(Modifier.height(3.dp))
+                    Text(S(text), fontSize = 13.sp, color = p.muted, lineHeight = 18.sp)
+                }
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        PrimaryButton(S(R.string.view_continue), Modifier.fillMaxWidth()) { onChoose(basic) }
+        Spacer(Modifier.height(10.dp))
+        Sub(S(R.string.view_later), maxLines = 2)
     }
 }
 

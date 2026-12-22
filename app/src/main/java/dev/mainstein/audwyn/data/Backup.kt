@@ -30,6 +30,7 @@ object Backup {
         val s = sanitize(f.state.upgraded())
         return s.copy(
             onboarded = true,
+            askView = false,
             disclaimerAccepted = s.disclaimerAccepted || current?.disclaimerAccepted == true,
             seenVersion = maxOf(s.seenVersion, current?.seenVersion ?: 0),
             // Counting listening time is a privacy choice made on this phone: a backup never turns it on by itself.
@@ -55,6 +56,9 @@ object Backup {
                 connectVolume = p.connectVolume?.coerceIn(0, 100),
                 limiterThreshold = (if (p.limiterThreshold.isFinite()) p.limiterThreshold else -0.5f).coerceIn(AppState.LIMITER, 0f),
                 tilt = dev.mainstein.audwyn.audio.Tilt.clean(p.tilt),
+                nightStart = night(p).first,
+                nightEnd = night(p).second,
+                nickname = DeviceProfile.cleanNickname(p.nickname),
                 hearing = p.hearing?.let(::hearing)?.takeIf { it.isValid },
             )
         },
@@ -66,6 +70,12 @@ object Backup {
     private fun hearing(h: HearingProfile): HearingProfile? = h.takeIf {
         h.freqs.size <= 32 && h.left.size <= 32 && h.right.size <= 32 && (h.freqs + h.left + h.right).all { it.isFinite() } && h.freqs.all { it in 20f..20000f }
     }?.let { h.copy(left = h.left.map { it.coerceIn(-20f, 100f) }, right = h.right.map { it.coerceIn(-20f, 100f) }) }
+
+    /** Hours of the day; a window without length becomes the default one. */
+    private fun night(p: DeviceProfile): Pair<Int, Int> {
+        val start = p.nightStart.coerceIn(0, 23); val end = p.nightEnd.coerceIn(0, 23)
+        return if (start == end) NightWindow.START to NightWindow.END else start to end
+    }
 
     private fun finite(v: Float) = if (v.isFinite()) v else 0f
     private const val MAX_DEVICES = 64

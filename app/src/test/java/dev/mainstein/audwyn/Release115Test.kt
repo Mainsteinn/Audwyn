@@ -15,10 +15,10 @@ class Release115Test {
     /** Releases with new features since [seen] open with their tour; otherwise the list of changes. */
     private fun expected(seen: Int) = if (WhatsNew.since(seen, now).any { it.features.isNotEmpty() }) Notice.FEATURES else Notice.LOG
 
-    @Test fun freshInstallShowsOnlyTheDisclaimer() {
+    @Test fun freshInstallShowsTheDisclaimerAndThenTheView() {
         val fresh = AppState()
         assertEquals(Notice.DISCLAIMER, WhatsNew.pending(fresh, now))
-        assertNull(WhatsNew.pending(WhatsNew.accept(fresh, now), now))
+        assertEquals(Notice.VIEW, WhatsNew.pending(WhatsNew.accept(fresh, now), now))
     }
 
     @Test fun earlierUsersSeeWhatChangedAfterTheDisclaimer() {

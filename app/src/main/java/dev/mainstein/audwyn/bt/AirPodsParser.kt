@@ -1,7 +1,7 @@
 package dev.mainstein.audwyn.bt
 
 /**
- * Reads the status AirPods broadcast over Bluetooth LE: Apple's "proximity pairing" message inside the manufacturer
+ * Reads the status AirPods, and Beats with Apple's chip, broadcast over Bluetooth LE: Apple's "proximity pairing" message inside the manufacturer
  * data. Anyone nearby can send such a message, so every field is checked and nothing here is trusted to control music.
  */
 object AirPodsParser {
@@ -9,7 +9,7 @@ object AirPodsParser {
     const val TYPE = 0x07
     const val LENGTH = 0x19
     /** Shown in the headset report as the source of the levels. */
-    const val PROTOCOL = "AirPods broadcast"
+    const val PROTOCOL = "AirPods and Beats broadcast"
 
     /** Battery levels in percent, null when AirPods don't report them. */
     data class Status(
@@ -27,7 +27,7 @@ object AirPodsParser {
         )
     }
 
-    fun matches(name: String): Boolean = name.contains("airpods", ignoreCase = true)
+    fun matches(name: String): Boolean = name.contains("airpods", ignoreCase = true) || name.contains("beats", ignoreCase = true)
 
     /** [data] is the manufacturer data after Apple's company number. Null for anything but a whole, known message. */
     fun parse(data: ByteArray?): Status? {
@@ -65,9 +65,13 @@ object AirPodsParser {
     private fun level(nibble: Int): Int? = (nibble * 10).takeIf { nibble in 0..10 }
 
     // AirPods 1, 2, 3, 4 and 4 with ANC; Pro, Pro 2 with Lightning and USB-C, Pro 3.
-    private val EARBUDS = setOf(0x0220, 0x0F20, 0x1320, 0x1920, 0x1B20, 0x0E20, 0x1420, 0x2420, 0x2720)
+    private val EARBUDS = setOf(0x0220, 0x0F20, 0x1320, 0x1920, 0x1B20, 0x0E20, 0x1420, 0x2420, 0x2720) +
+        // Powerbeats Pro, Powerbeats Pro 2, Beats Studio Buds, Studio Buds+, Fit Pro, Solo Buds.
+        setOf(0x0B20, 0x1D20, 0x1120, 0x1620, 0x1220, 0x2620)
     // AirPods Max with Lightning and USB-C, Max 2.
-    private val HEADPHONES = setOf(0x0A20, 0x1F20, 0x2D20)
+    private val HEADPHONES = setOf(0x0A20, 0x1F20, 0x2D20) +
+        // Powerbeats 3, Powerbeats 4, BeatsX, Beats Flex, Solo 3, Solo Pro, Solo 4, Studio 3, Studio Pro.
+        setOf(0x0320, 0x0D20, 0x0520, 0x1020, 0x0620, 0x0C20, 0x2520, 0x0920, 0x1720)
 }
 
 /**

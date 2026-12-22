@@ -1,5 +1,8 @@
 package dev.mainstein.audwyn
 
+import dev.mainstein.audwyn.audio.EqCurve
+import dev.mainstein.audwyn.audio.EqText
+import dev.mainstein.audwyn.audio.FilterChannel
 import dev.mainstein.audwyn.bt.AirPodsParser
 import dev.mainstein.audwyn.bt.BaseusBuds
 import dev.mainstein.audwyn.bt.BoseBmap
@@ -34,8 +37,23 @@ object FuzzTargets {
         { JblProtocol4() }, { QualcommGaia(ble = true) },
     )
 
-    /** One more than the protocols: the last target is the AirPods broadcast parser, which anyone nearby can feed. */
-    val count = factories.size + 1
+    /** Two more than the protocols: the AirPods broadcast parser, which anyone nearby can feed, and EQ text from files. */
+    val count = factories.size + 2
+
+    fun eqText(text: String) {
+        val c = EqText.parse(text) ?: return
+        check(c.filters.size in 1..EqCurve.MAX_FILTERS) { "${c.filters.size} filters" }
+        check(c == c.sanitized() && c.preamp.isFinite()) { "values out of range" }
+        for (f in listOf(20.0, 1000.0, 20000.0)) for (e in FilterChannel.entries) check(c.responseDb(f, e).isFinite()) { "response at $f" }
+        check(EqText.parse(EqText.toParametric(c)) != null) { "own export unreadable" }
+    }
+
+    private fun eqText(chunks: List<ByteArray>) {
+        val text = chunks.joinToString("\n") { it.decodeToString() }
+        eqText(text)
+        eqText("Channel: $text\nFilter 1: ON PK Fc 100 Hz Gain 1 dB Q 1")
+        eqText("{\"bands\":[{\"type\":3,\"frequency\":100,\"gain\":1},$text")
+    }
 
     private fun airPods(chunks: List<ByteArray>) {
         var state: dev.mainstein.audwyn.bt.BrandState? = null
@@ -50,6 +68,7 @@ object FuzzTargets {
     /** Feeds [chunks] to protocol [index] and throws on anything a headset must not be able to cause. */
     fun run(index: Int, chunks: List<ByteArray>, noise: Int) {
         if (index == factories.size) return airPods(chunks)
+        if (index == factories.size + 1) return eqText(chunks)
         val p = factories[index]()
         var s = p.initialState
         p.hello()

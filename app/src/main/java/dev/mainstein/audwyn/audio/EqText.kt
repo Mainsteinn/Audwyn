@@ -1,12 +1,17 @@
 package dev.mainstein.audwyn.audio
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import java.util.Locale
 import kotlin.math.pow
 
 /**
  * Text formats other EQ apps use. Export: Equalizer APO / AutoEq "ParametricEQ" (also read by Peace, Poweramp,
  * Wavelet's parametric import and many others) and AutoEq "GraphicEQ" (Wavelet, Equalizer APO's graphic EQ).
- * Import: the parametric format. Input is untrusted text, so its size, line count and every value are bounded.
+ * Import: both of them and Poweramp Equalizer's JSON presets. Input is untrusted text, so its size, line count and every value are bounded.
  */
 object EqText {
     const val MAX_CHARS = 64 * 1024
@@ -31,7 +36,13 @@ object EqText {
     fun toParametric(curve: EqCurve): String = buildString {
         val (shelves, offset) = Tilt.filters(curve.tilt)
         append("Preamp: ").append(num(curve.preamp + offset)).append(" dB\n")
+        // Equalizer APO applies a "Channel:" line to everything below it. A curve for both ears needs none.
+        var channel = FilterChannel.BOTH
         (curve.filters + shelves).forEachIndexed { i, f ->
+            if (f.channel != channel) {
+                channel = f.channel
+                append("Channel: ").append(when (channel) { FilterChannel.BOTH -> "all"; FilterChannel.LEFT -> "L"; FilterChannel.RIGHT -> "R" }).append('\n')
+            }
             val type = when (f.type) { FilterType.PEAK -> "PK"; FilterType.LOW_SHELF -> "LSC"; FilterType.HIGH_SHELF -> "HSC" }
             append("Filter ").append(i + 1).append(if (f.on) ": ON " else ": OFF ").append(type)
                 .append(" Fc ").append(f.freq.toInt()).append(" Hz Gain ").append(num(f.gain)).append(" dB Q ")
@@ -39,25 +50,35 @@ object EqText {
         }
     }
 
-    /** The curve (with its preamp) sampled at 127 log-spaced points, like AutoEq's GraphicEQ.txt. */
+    /** The curve (with its preamp) sampled at 127 log-spaced points, like AutoEq's GraphicEQ.txt. One curve only: ears that differ are averaged. */
     fun toGraphic(curve: EqCurve): String {
         val n = 127
         return "GraphicEQ: " + (0 until n).joinToString("; ") { i ->
             val f = 20.0 * 1000.0.pow(i / (n - 1.0))
-            "${f.toInt()} ${num((curve.responseDb(f) + curve.preamp).toFloat())}"
+            "${f.toInt()} ${num((curve.averageDb(f) + curve.preamp).toFloat())}"
         }
     }
 
-    /** Reads a parametric EQ; null when the text has no usable filter. Filters beyond the app's limit are dropped. */
+    /** Reads any of the formats above; null when the text has no usable filter. Filters beyond the app's limit are dropped. */
     fun parse(text: String): EqCurve? {
         if (text.length > MAX_CHARS) return null
+        val json = text.trimStart('\uFEFF', ' ', '\t', '\r', '\n')
+        if (json.startsWith('{') || json.startsWith('[')) return parsePoweramp(json)
         parseGraphic(text)?.let { return it }
         var preamp = 0f
+        // A preamp for one ear: the lower one goes to both, which is always safe from clipping.
+        var earPreamp = 0f
+        // Null while the lines are for speakers headphones don't have.
+        var channel: FilterChannel? = FilterChannel.BOTH
         val filters = ArrayList<EqFilter>()
         for (raw in text.lineSequence().take(500)) {
             val line = raw.trim()
+            if (line.startsWith("Channel:", ignoreCase = true)) { channel = channelOf(line.substringAfter(':')); continue }
+            val ear = channel ?: continue
             if (line.startsWith("Preamp:", ignoreCase = true)) {
-                NUMBER.find(line.substringAfter(':'))?.value?.toFloatOrNull()?.let { if (it.isFinite()) preamp = it }
+                NUMBER.find(line.substringAfter(':'))?.value?.toFloatOrNull()?.let {
+                    if (it.isFinite()) { if (ear == FilterChannel.BOTH) preamp = it else earPreamp = minOf(earPreamp, it) }
+                }
                 continue
             }
             val m = FILTER.find(line) ?: continue
@@ -72,12 +93,56 @@ object EqText {
             val gain = m.groupValues[4].toFloatOrNull() ?: continue
             val q = m.groupValues[5].takeIf { it.isNotEmpty() }?.toFloatOrNull() ?: if (type == FilterType.PEAK) 1f else 0.71f
             if (!fc.isFinite() || !gain.isFinite() || !q.isFinite() || q <= 0f) continue
-            filters += EqFilter(type, fc, gain, q, on).sanitized()
+            filters += EqFilter(type, fc, gain, q, on, ear).sanitized()
             if (filters.size == EqCurve.MAX_FILTERS) break
         }
         if (filters.isEmpty()) return null
-        return EqCurve(preamp, filters).sanitized()
+        return EqCurve(preamp + earPreamp, filters).sanitized()
     }
+
+    /** Equalizer APO's channel list: names or positions, of which only left and right mean something here. */
+    private fun channelOf(names: String): FilterChannel? {
+        val all = names.trim().take(100).uppercase(Locale.ROOT).split(' ', ',', '\t').filter { it.isNotEmpty() }
+        val left = all.any { it == "L" || it == "1" || it == "ALL" }
+        val right = all.any { it == "R" || it == "2" || it == "ALL" }
+        return when { left && right -> FilterChannel.BOTH; left -> FilterChannel.LEFT; right -> FilterChannel.RIGHT; else -> null }
+    }
+
+    /**
+     * A preset exported by Poweramp Equalizer: one object, or a list of which the first usable one is taken. The format
+     * isn't documented; these meanings come from exported files and other apps that read them.
+     */
+    private fun parsePoweramp(text: String): EqCurve? = runCatching {
+        val root = Json.parseToJsonElement(text)
+        val presets = if (root is JsonArray) root.asSequence().take(MAX_PRESETS) else sequenceOf(root)
+        presets.firstNotNullOfOrNull { (it as? JsonObject)?.let(::powerampPreset) }
+    }.getOrNull()
+
+    private fun powerampPreset(preset: JsonObject): EqCurve? {
+        fun JsonObject.text(key: String) = (get(key) as? JsonPrimitive)?.contentOrNull
+        val filters = (preset["bands"] as? JsonArray ?: return null).asSequence().take(500).mapNotNull { item ->
+            val band = item as? JsonObject ?: return@mapNotNull null
+            val gain = band.text("gain")?.toFloatOrNull() ?: return@mapNotNull null
+            val type = when (band.text("type")?.uppercase(Locale.ROOT)?.filter { it.isLetterOrDigit() }) {
+                "3", "PEAK", "PEAKING", "PK", "BELL" -> FilterType.PEAK
+                "4", "LOWSHELF", "LS", "LSC" -> FilterType.LOW_SHELF
+                "5", "HIGHSHELF", "HS", "HSC" -> FilterType.HIGH_SHELF
+                // Every export starts with the Bass and Treble knobs, 0 and 1, which stay at 0 dB unless turned.
+                "0" -> if (gain == 0f) return@mapNotNull null else FilterType.LOW_SHELF
+                "1" -> if (gain == 0f) return@mapNotNull null else FilterType.HIGH_SHELF
+                else -> return@mapNotNull null
+            }
+            val freq = band.text("frequency")?.toFloatOrNull() ?: return@mapNotNull null
+            val q = if ("q" in band) band.text("q")?.toFloatOrNull() ?: return@mapNotNull null else if (type == FilterType.PEAK) 1f else 0.71f
+            if (!freq.isFinite() || freq <= 0f || !gain.isFinite() || !q.isFinite() || q <= 0f) return@mapNotNull null
+            val channel = when (band.text("channels")) { "1" -> FilterChannel.LEFT; "2" -> FilterChannel.RIGHT; else -> FilterChannel.BOTH }
+            EqFilter(type, freq, gain, q, band.text("enabled") != "false", channel).sanitized()
+        }.take(EqCurve.MAX_FILTERS).toList()
+        if (filters.isEmpty()) return null
+        return EqCurve(preset.text("preamp")?.toFloatOrNull()?.takeIf { it.isFinite() } ?: 0f, filters).sanitized()
+    }
+
+    private const val MAX_PRESETS = 200
 
     /**
      * A "GraphicEQ: f g; f g; ..." line (Wavelet, AutoEq) turned into a parametric curve: 20 peak filters half an

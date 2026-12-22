@@ -12,15 +12,20 @@ import kotlin.math.sqrt
 @Serializable
 enum class FilterType { PEAK, LOW_SHELF, HIGH_SHELF }
 
+/** The ear a filter plays in. */
+@Serializable
+enum class FilterChannel { BOTH, LEFT, RIGHT }
+
 /** One parametric filter. Values are clamped on creation so stored or imported data can't produce NaNs. */
 @Serializable
-data class EqFilter(val type: FilterType, val freq: Float, val gain: Float, val q: Float, val on: Boolean = true) {
+data class EqFilter(val type: FilterType, val freq: Float, val gain: Float, val q: Float, val on: Boolean = true, val channel: FilterChannel = FilterChannel.BOTH) {
     fun sanitized() = EqFilter(
         type,
         if (freq.isNaN()) 1000f else freq.coerceIn(MIN_FREQ, MAX_FREQ),
         if (gain.isNaN()) 0f else gain.coerceIn(-MAX_GAIN, MAX_GAIN),
         if (q.isNaN()) 1f else q.coerceIn(MIN_Q, MAX_Q),
         on,
+        channel,
     )
 
     /** b0..b2, a0..a2: the same for every frequency, so a graph works them out once. Volatile publishes the array safely. */
@@ -91,7 +96,15 @@ data class EqCurve(
 
     fun sanitized() = EqCurve((if (preamp.isNaN()) 0f else preamp).coerceIn(-EqFilter.MAX_GAIN, EqFilter.MAX_GAIN), filters.take(MAX_FILTERS).map { it.sanitized() }, Tilt.clean(tilt))
 
-    fun responseDb(f: Double): Double = filters.sumOf { it.responseDb(f) } + Tilt.db(tilt, f)
+    /** Gain in dB at [f] Hz in one ear. BOTH is what the two share, without the filters made for one ear. */
+    fun responseDb(f: Double, channel: FilterChannel = FilterChannel.BOTH): Double =
+        filters.sumOf { if (it.channel == FilterChannel.BOTH || it.channel == channel) it.responseDb(f) else 0.0 } + Tilt.db(tilt, f)
+
+    /** The middle between the two ears, for formats and editors that know only one curve. */
+    fun averageDb(f: Double): Double = if (split) (responseDb(f, FilterChannel.LEFT) + responseDb(f, FilterChannel.RIGHT)) / 2 else responseDb(f)
+
+    /** Whether any filter is for one ear only. */
+    val split: Boolean get() = filters.any { it.channel != FilterChannel.BOTH }
 
     companion object {
         const val MAX_FILTERS = 20
@@ -140,7 +153,7 @@ object Bands {
     val centers: DoubleArray = DoubleArray(COUNT) { i -> 20.0 * 1000.0.pow((i + 0.5) / COUNT) }
 
     /** [curve] at the band centres, before any limit. */
-    fun response(curve: EqCurve): FloatArray = FloatArray(COUNT) { i -> curve.responseDb(centers[i]).toFloat() }
+    fun response(curve: EqCurve, channel: FilterChannel = FilterChannel.BOTH): FloatArray = FloatArray(COUNT) { i -> curve.responseDb(centers[i], channel).toFloat() }
 
     /** Band gains from a [response] plus an optional per-band [extra] correction, kept within range. */
     fun gains(response: FloatArray, extra: FloatArray? = null): FloatArray = FloatArray(COUNT) { i ->

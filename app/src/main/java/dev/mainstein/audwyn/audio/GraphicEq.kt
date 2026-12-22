@@ -19,7 +19,7 @@ object GraphicEq {
 
     /** The band gains when [c] is already a 10-band curve, else null. */
     fun exact(c: EqCurve): FloatArray? {
-        if (c.filters.size != FREQS.size) return null
+        if (c.filters.size != FREQS.size || c.split) return null
         c.filters.forEachIndexed { i, f ->
             if (f.type != FilterType.PEAK || !f.on || abs(f.freq - FREQS[i]) > 0.5f || abs(f.q - Q) > 0.01f) return null
         }
@@ -29,7 +29,7 @@ object GraphicEq {
     /** Band gains for any curve: exact when possible, otherwise fitted to its response. */
     fun gainsOf(c: EqCurve): FloatArray {
         exact(c)?.let { return it }
-        val target = DoubleArray(FREQS.size) { c.responseDb(FREQS[it].toDouble()) }
+        val target = DoubleArray(FREQS.size) { c.averageDb(FREQS[it].toDouble()) }
         val g = FloatArray(FREQS.size) { target[it].toFloat().coerceIn(-RANGE, RANGE) }
         // Neighbouring bands overlap, so correct the guess a few times against the response it produces.
         repeat(6) {

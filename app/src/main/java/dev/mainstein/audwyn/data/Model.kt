@@ -53,7 +53,54 @@ data class DeviceProfile(
     val tilt: Float = 0f,
     /** Noise mode to set once when this headset connects; null leaves it alone. Bluetooth only. */
     val connectNoise: dev.mainstein.audwyn.bt.NoiseMode? = null,
-)
+    /** When this headset connects, turns night mode on between [nightStart] and [nightEnd] and off at any other hour. */
+    val nightAtNight: Boolean = false,
+    /** Hours of the day, 0..23. The night may run past midnight (see NightWindow). */
+    val nightStart: Int = NightWindow.START,
+    val nightEnd: Int = NightWindow.END,
+    /** The user's own name for this headset, only shown in Audwyn. [name] stays what Bluetooth says, for matching models. */
+    val nickname: String = "",
+) {
+    fun displayName(fallback: String = ""): String = nickname.ifBlank { name.ifBlank { fallback } }
+
+    /**
+     * This headset with the sound of [other]. Names, the hearing test and connection settings stay. A measured
+     * correction only fits the model it was made for, so between different models each headset keeps its own.
+     */
+    fun withSoundOf(other: DeviceProfile): DeviceProfile {
+        val same = model == other.model
+        fun corrects(ref: PresetRef) = !same && ref.kind == PresetKind.AUTOEQ
+        val mine = model?.let { PresetRef(PresetKind.AUTOEQ, it) }
+        val keep = corrects(other.preset)
+        return copy(
+            eqEnabled = other.eqEnabled,
+            preset = if (keep) mine ?: preset else other.preset,
+            custom = if (keep) custom else other.custom,
+            measurement = if (same) other.measurement else measurement,
+            strength = other.strength,
+            bass = other.bass, treble = other.treble, tilt = other.tilt, balance = other.balance,
+            loudness = other.loudness, nightMode = other.nightMode, limiter = other.limiter, limiterThreshold = other.limiterThreshold,
+            appPresets = other.appPresets.mapNotNull { (app, ref) -> (if (corrects(ref)) mine else ref)?.let { app to it } }.toMap(),
+        )
+    }
+
+    companion object {
+        /** A nickname as it is stored: one line, trimmed and short. */
+        fun cleanNickname(text: String): String = text.replace(BREAKS, " ").trim().take(AppState.MAX_NAME).trim()
+
+        private val BREAKS = Regex("[\\p{Cntrl}\u2028\u2029]+")
+    }
+}
+
+/** The hours in which night mode turns itself on when a headset connects. */
+object NightWindow {
+    const val START = 22
+    const val END = 7
+
+    /** Whether [hour] is from [start] up to, but not including, [end], also across midnight. */
+    fun contains(hour: Int, start: Int, end: Int): Boolean =
+        if (start <= end) hour in start until end else hour >= start || hour < end
+}
 
 /**
  * Hearing thresholds from the in-app test, in dB relative to the quietest tone the user heard at 1 kHz.
@@ -119,6 +166,10 @@ data class AppState(
     val listeningTime: Boolean = false,
     /** versionCode whose "What's new" the user has seen; 0 before the first one. */
     val seenVersion: Int = 0,
+    /** Shows only the everyday controls. What is hidden keeps working. */
+    val basic: Boolean = false,
+    /** A new install that has not picked between basic and advanced yet. */
+    val askView: Boolean = false,
     /** Layout version of this file, for upgrades of older settings and backups. Files from before 1.10 have none. */
     val schema: Int = 1,
 ) {

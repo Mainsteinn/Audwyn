@@ -82,7 +82,7 @@ fun HearingTestPage(core: Core, onBack: () -> Unit) {
             target?.let { h ->
                 val on = state.devices[h.key]?.hearingCorrection == true
                 Card(padding = 0.dp) {
-                    ListRow(S(R.string.apply_to, Labels.of(h.name)), S(R.string.each_headset_can_turn_it_on)) {
+                    ListRow(S(R.string.apply_to, state.devices[h.key]?.let { Labels.of(it, h.name) } ?: Labels.of(h.name)), S(R.string.each_headset_can_turn_it_on)) {
                         Toggle(on, { v -> core.store.updateDevice(h.key) { it.copy(hearingCorrection = v) } })
                     }
                 }
@@ -360,7 +360,7 @@ internal fun SoundCheckCard(core: Core) {
                     core.store.updateDevice(t.key) {
                         it.copy(custom = base.copy(filters = base.filters + cut).sanitized(), preset = dev.mainstein.audwyn.data.PresetRef(dev.mainstein.audwyn.data.PresetKind.CUSTOM), eqEnabled = true)
                     }
-                    added = S(R.string.added_a_db_cut_at_to, hz(f), Labels.of(t.name))
+                    added = S(R.string.added_a_db_cut_at_to, hz(f), Labels.of(prof, t.name))
                 } else added = S(R.string.the_custom_eq_already_has_the)
             }
             added?.let { Sub(it, Modifier.padding(top = 6.dp), maxLines = 2) }

@@ -33,7 +33,7 @@ Audwyn recognises your headphones when they connect, loads a measured EQ for tha
 
 ### Headset
 
-- **Battery** of each earbud and the case on [supported brands](#supported-headphones), with a graph, time left and low battery alerts.
+- **Battery** of each earbud and the case on [supported brands](#supported-headphones), AirPods and many Beats, with a graph, time left and low battery alerts.
 - **Off, Transparency and ANC** from the app, a home screen widget or a Quick Settings tile.
 - **Codec** in use, with sample rate and bit rate.
 - **Extras** where the headset offers them: find my earbuds, touch lock, adaptive and wind ANC, pause when taken out.
@@ -41,6 +41,8 @@ Audwyn recognises your headphones when they connect, loads a measured EQ for tha
 ### Every day
 
 - **Listening time** per day, app and headset. Optional, and no special permission needed.
+- **Sleep timer** that fades the music out, pauses it and puts your volume back.
+- **Basic view** with only the everyday controls, or everything at once.
 - **Sound check and microphone test**, to hear what your headphones and your callers hear.
 - **Light, dark and pure black OLED themes**, or your wallpaper's colours.
 - **English, German, Turkish and French.**
@@ -54,22 +56,24 @@ Audwyn recognises your headphones when they connect, loads a measured EQ for tha
 |---|---|
 | **Knows your model** | When headphones connect, Audwyn reads their name, finds the model among 6,032 measured headphones and loads its EQ. You can search and pick another one at any time, and switch between other measurements of the same model (2,817 extra from other sources and rigs). |
 | **Measured EQ** | Presets come from the [AutoEq](https://github.com/jaakkopasanen/AutoEq) project, built from measurements by oratory1990, crinacle, Rtings and others, so the sound moves toward a neutral, research-based target. A Strength slider plays anywhere from none to all of the correction. |
-| **Easy custom EQ** | Simple mode gives you ten band sliders and ready templates (Bass boost, V-shape, Vocal, Bright, Warm, Podcast, Low volume, Less harsh, Gaming). Save your own curves by name (Home, Bus, Gym) and switch between them. Advanced mode lets you drag points or type each filter's frequency, gain and Q, and shows the 40 bands the processor really plays. Hold A/B to hear the music without EQ. Bass, treble, tilt and left/right balance sit on top of any curve, dynamic loudness adds bass back as you turn the volume down, and night mode evens out loud and quiet parts. The limiter's level is yours to set. A small graph stays pinned at the top while you edit. |
-| **Import and export** | Share your EQ as Equalizer APO parametric text or GraphicEQ, or a headset's whole sound profile as readable text, and import any of them from a file or the clipboard. |
+| **Easy custom EQ** | Simple mode gives you ten band sliders and ready templates (Bass boost, V-shape, Vocal, Bright, Warm, Podcast, Low volume, Less harsh, Gaming). Save your own curves by name (Home, Bus, Gym) and switch between them. Advanced mode lets you drag points or type each filter's frequency, gain and Q, works on both ears or just one, and shows the 40 bands the processor really plays. Hold A/B to hear the music without EQ. Bass, treble, tilt and left/right balance sit on top of any curve, dynamic loudness adds bass back as you turn the volume down, and night mode evens out loud and quiet parts, by hand, from its Quick Settings tile or by the clock when the headset connects. The limiter's level is yours to set. A small graph stays pinned at the top while you edit. |
+| **Import and export** | Share your EQ as Equalizer APO parametric text or GraphicEQ, or a headset's whole sound profile as readable text, and import any of them from a file or the clipboard. Curves for one ear use Equalizer APO's `Channel:` lines, and Poweramp Equalizer presets (JSON) can be read too. |
 | **Listening time** | Optional and off until you turn it on: minutes per day over the last 7 or 30 days, which apps you listen with most and on which headset. Only durations are stored, never song names, for 30 days on the phone. It needs no permission: Android tells apps whether media is playing, and players that announce themselves are listed by name; the rest count as other apps. |
 | **Hearing test** | A three-minute test plays tones (steady or beeping) in each ear and adds a gentle correction for what you hear less well, compared with normal hearing. Each headset keeps its own result; you can step back a tone and preview the corrected EQ before saving. A sound check plays left, right, in-phase and out-of-phase tones and a 20 Hz–20 kHz sweep that can drop a cut on a harsh peak. |
-| **Battery** | Headset battery on every model that reports it, and each earbud plus the case on supported brands, each in its own ring that also shows whether the earbud is in your ear, on headsets that report it reliably. AirPods show their battery on Android 12 and newer, once you allow the optional Nearby devices permission. A 24-hour graph, an estimate of the time left, low battery alerts (for the case too, if you like), colour-coded levels and, if you like, the battery on the lock screen. |
+| **Battery** | Headset battery on every model that reports it, and each earbud plus the case on supported brands, each in its own ring that also shows whether the earbud is in your ear, on headsets that report it reliably. AirPods and Beats with Apple's chip show their battery on Android 12 and newer, once you allow the optional Nearby devices permission. A 24-hour graph, an estimate of the time left, low battery alerts (for the case too, if you like), colour-coded levels and, if you like, the battery on the lock screen. |
 | **Noise control** | Off, Transparency and ANC with one tap, with the familiar Android icons, from the app, the widget or a Quick Settings tile, over classic Bluetooth or Bluetooth LE. |
 | **Codec** | Shows the Bluetooth codec, sample rate and bit rate in use: SBC, AAC, aptX, aptX HD, LDAC, LC3. Headsets on Bluetooth LE Audio are recognised on Android 13 and newer. |
-| **A profile per headset** | Every headset keeps its own EQ and switches automatically when it connects. With two headsets connected, pick which one to control. Wired headphones and USB-C DACs get profiles too, and saved headsets can be edited while they're away. With a Bluetooth device and wired headphones both connected, the EQ follows the one that plays (Android 13 and newer). Each can set the media volume and, on Bluetooth headsets that allow it, noise control when it connects. |
+| **A profile per headset** | Every headset keeps its own EQ and switches automatically when it connects. Give each a name of your own, or copy the sound of one to another. With two headsets connected, pick which one to control. Wired headphones and USB-C DACs get profiles too, and saved headsets can be edited while they're away. With a Bluetooth device and wired headphones both connected, the EQ follows the one that plays (Android 13 and newer). Each can set the media volume and, on Bluetooth headsets that allow it, noise control when it connects. |
 | **Per app** | Different presets and noise control for your music player, podcasts and video; the noise mode goes back when the app stops. |
 | **Headset controls** | Extra settings where the headset offers them: find my earbuds, the earbuds' own EQ and touch lock on Galaxy Buds, standard, adaptive or wind ANC on Qualcomm based earbuds. Firmware version and Android's spatial audio state are shown too. |
 | **Pause when taken out** | Music pauses when both earbuds come out and resumes when one goes back in, on headsets that report it (Galaxy Buds). |
 | **Four tabs** | Device shows everything at a glance. Sound holds the EQ in Adjust, Tone, Presets and Apps. Tools gathers listening time, the hearing test, sound check, microphone test, battery history, headset report and backup. Settings is grouped into short pages, with a light, dark or pure black OLED theme, or the phone's own. The curve glides between presets, and clearing filters, resetting bands or deleting a preset can be undone for a few seconds. |
 | **Backup** | Save every setting to a file and restore it after a reinstall or on a new phone. |
+| **Sleep timer** | Pick 15 to 90 minutes. At the end the music fades over five seconds, pauses, and the volume returns to where it was. |
+| **Basic or advanced** | New installs choose once, and Settings switches at any time. Basic hides filters, limiter, app rules and other detailed settings; what you set there keeps working. |
 | **Microphone test** | Records five seconds through the headset microphone and plays them back, as often as you like, so you hear what callers hear. Nothing is saved. |
 | **Your language** | English, German, Turkish and French. Audwyn follows the phone's language, and on Android 13 and newer you can pick its language separately in Settings › Appearance › Language. |
-| **Widget and tiles** | Battery, charging, noise control and an EQ switch on the home screen in light, dark, OLED black or your wallpaper colours; the larger size adds one-tap presets, and there is a one-row size too. EQ and noise control in Quick Settings. |
+| **Widget and tiles** | Battery, charging, noise control and an EQ switch on the home screen in light, dark, OLED black or your wallpaper colours; the larger size adds one-tap presets, and there is a one-row size too. EQ, night mode and noise control in Quick Settings. |
 | **Works with the maker's app** | Only one app can use the earbud controls at a time. Turn on *Share with the headset's own app* and Audwyn uses them only while it is open, so Galaxy Wearable and other makers' apps can connect the rest of the time. |
 
 </details>
@@ -160,7 +164,7 @@ Found a security problem? Please report it privately as described in [SECURITY.m
 
 ## Privacy
 
-Audwyn has no internet permission at all. `BLUETOOTH_SCAN` is optional, used only on Android 12 and newer and only asked of people with AirPods, whose battery is broadcast over Bluetooth LE; it is declared as never used for location, and Audwyn has no location permission. The microphone is only used by the microphone test, and the recording never leaves memory. Listening time is off unless you turn it on; it keeps only minutes per app and headset, on the phone, and can be deleted at any time. The preset database ships inside the app, settings stay on the phone and are excluded from cloud backups, and there are no ads, accounts or analytics.
+Audwyn has no internet permission at all. `BLUETOOTH_SCAN` is optional, used only on Android 12 and newer and only asked of people with AirPods or Beats, whose battery is broadcast over Bluetooth LE; it is declared as never used for location, and Audwyn has no location permission. The microphone is only used by the microphone test, and the recording never leaves memory. Listening time is off unless you turn it on; it keeps only minutes per app and headset, on the phone, and can be deleted at any time. The preset database ships inside the app, settings stay on the phone and are excluded from cloud backups, and there are no ads, accounts or analytics.
 
 <details>
 <summary>Technical details</summary>

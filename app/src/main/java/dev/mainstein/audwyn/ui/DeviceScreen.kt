@@ -142,14 +142,16 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit, 
             val w = target?.takeIf { it.wired }
             if (w != null) {
                 // Wired headphones have no battery or controls, but get their own EQ like any headset.
-                Header(S(R.string.wired), Labels.of(w.name))
-                EqCard(core, w.key, state.devices[w.key] ?: DeviceProfile(name = w.name), onOpen)
+                val wiredProfile = state.devices[w.key] ?: DeviceProfile(name = w.name)
+                Header(S(R.string.wired), Labels.of(wiredProfile, w.name))
+                EqCard(core, w.key, wiredProfile, onOpen)
+                NicknameCard(core, w.key, w.name, wiredProfile)
                 return@Screen
             }
             Header(S(R.string.not_connected), S(R.string.no_headset_2))
             if (state.devices.isNotEmpty()) Card(onClick = { onOpen(Tab.SOUND) }) {
                 Title(S(R.string.saved_headsets))
-                Sub(state.devices.values.joinToString(" · ") { Labels.of(it.name).ifEmpty { S(R.string.headset) } }, maxLines = 2)
+                Sub(state.devices.values.joinToString(" · ") { Labels.of(it, S(R.string.headset)) }, maxLines = 2)
                 Sub(S(R.string.tap_to_look_at_or_change), maxLines = 2)
             }
             Card(padding = 20.dp) {
@@ -171,7 +173,7 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit, 
         val profile = state.devices[h.address] ?: DeviceProfile(name = h.name)
         if (!state.onboarded) WelcomeCard(core)
         var codecInfo by remember { mutableStateOf(false) }
-        Header(S(R.string.connected), h.name) {
+        Header(S(R.string.connected), Labels.of(profile, h.name)) {
             h.codec?.let { c ->
                 Column(
                     Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = S(R.string.about_this_codec)) { codecInfo = true },
@@ -190,7 +192,7 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit, 
         val others by core.monitor.connected.collectAsState()
         if (others.size > 1) {
             Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                others.forEach { (address, name) -> Chip(name, address == h.address) { core.monitor.choose(address) } }
+                others.forEach { (address, name) -> Chip(state.devices[address]?.let { Labels.of(it, name) } ?: name, address == h.address) { core.monitor.choose(address) } }
             }
         }
         BatteryCard(core, h)
@@ -198,11 +200,12 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit, 
         NoiseCard(core, h)
         h.brand?.extras?.takeIf { it.isNotEmpty() }?.let { ControlsCard(core, it) }
         if (android.os.Build.VERSION.SDK_INT >= 33) SpatialCard(h.address)
+        NicknameCard(core, h.address, h.name, profile)
         ShareCard(core, h, profile)
         // The sound cards follow what really plays, like the EQ itself: wired headphones can take over from the headset above.
         val eqKey = target?.key ?: h.address
         val eqProfile = state.devices[eqKey] ?: DeviceProfile(name = target?.name ?: h.name)
-        EqCard(core, eqKey, eqProfile, onOpen, output = target?.takeIf { it.wired }?.let { Labels.of(it.name) })
+        EqCard(core, eqKey, eqProfile, onOpen, output = target?.takeIf { it.wired }?.let { Labels.of(eqProfile, it.name) })
         Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Card(Modifier.weight(1f).fillMaxHeight(), padding = 16.dp, onClick = { onOpen(Tab.SOUND) }) {
                 IconBadge(R.drawable.ic_search, ToolColors.blue, 36.dp)
@@ -314,7 +317,48 @@ internal fun RetryRow(core: Core, h: Headset) {
     }
 }
 
-/** Only for AirPods: offers the optional permission their battery levels need. Nobody else is ever asked for it. */
+/** The user's own name for a headset, with the Bluetooth name kept in sight. */
+@Composable
+private fun NicknameCard(core: Core, address: String, hardware: String, profile: DeviceProfile) {
+    var editing by androidx.compose.runtime.saveable.rememberSaveable(address) { mutableStateOf(false) }
+    Card(padding = 0.dp) {
+        ListRow(S(R.string.nickname), if (profile.nickname.isBlank()) S(R.string.nickname_none) else S(R.string.nickname_original, Labels.of(hardware))) {
+            Chip(S(R.string.edit), false) { editing = true }
+        }
+    }
+    if (editing) NicknameDialog(core, address, profile.nickname, Labels.of(hardware)) { editing = false }
+}
+
+@Composable
+internal fun NicknameDialog(core: Core, address: String, current: String, hardware: String, onDone: () -> Unit) {
+    var text by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(current) }
+    fun save(name: String) { core.store.updateDevice(address) { it.copy(nickname = DeviceProfile.cleanNickname(name)) }; onDone() }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text(S(R.string.nickname)) },
+        text = {
+            NicknameForm(text, { text = it }, hardware) { save(text) }
+        },
+        confirmButton = { androidx.compose.material3.TextButton({ save(text) }) { Text(S(R.string.save)) } },
+        dismissButton = {
+            if (current.isNotBlank()) androidx.compose.material3.TextButton({ save("") }) { Text(S(R.string.clear)) }
+            else androidx.compose.material3.TextButton(onDone) { Text(S(R.string.cancel)) }
+        },
+    )
+}
+
+@Composable
+internal fun NicknameForm(text: String, onText: (String) -> Unit, hardware: String, onSave: () -> Unit) = Column {
+    androidx.compose.material3.OutlinedTextField(
+        text, { onText(it.take(dev.mainstein.audwyn.data.AppState.MAX_NAME)) }, Modifier.fillMaxWidth(), singleLine = true,
+        placeholder = { Text(hardware) },
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { onSave() }),
+    )
+    Sub(S(R.string.nickname_text), Modifier.padding(top = 8.dp), maxLines = 3)
+}
+
+/** Only for AirPods and Beats: offers the optional permission their battery levels need. Nobody else is ever asked for it. */
 @androidx.annotation.RequiresApi(31)
 @Composable
 private fun AirPodsCard(core: Core, h: Headset) {

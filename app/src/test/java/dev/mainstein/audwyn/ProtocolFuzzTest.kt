@@ -87,6 +87,31 @@ class ProtocolFuzzTest {
         repeat(100_000) { FuzzTargets.run(FuzzTargets.factories.size, listOf(chunk(r)), 0) }
     }
 
+    /** Files and the clipboard are untrusted too: real presets with characters changed, cut, doubled and moved around. */
+    @Test fun eqTextIsSafe() {
+        val r = Random(9100)
+        val real = listOf(
+            """[{"name":"A","preamp":-3.5,"parametric":true,"bands":[{"type":0,"channels":0,"frequency":90,"q":0.8,"gain":1,"color":0},{"type":3,"channels":1,"frequency":2500,"q":1.8,"gain":-3.1},{"type":5,"channels":2,"frequency":9000,"gain":2}]}]""",
+            "Preamp: -3.0 dB\nChannel: L\nFilter 1: ON PK Fc 100 Hz Gain 3.0 dB Q 1.00\nChannel: R\nFilter 2: OFF LSC Fc 90 Hz Gain -2 dB\nChannel: all\nFilter 3: ON HSC Fc 9000 Hz Gain 2 dB Q 0.7",
+            "GraphicEQ: 20 -3; 100 2.5; 1000 0; 9000 -4",
+        )
+        val bits = listOf("{", "}", "[", "]", ",", ":", "\"", "-", "9", "e99", "NaN", "null", "true", "\\u", "\n", "Channel:", "L", "R", "all", "\uFEFF", "Q", ";", "0", ".")
+        repeat(20_000) {
+            val t = StringBuilder(real[r.nextInt(real.size)])
+            repeat(r.nextInt(1, 6)) {
+                val i = r.nextInt(t.length + 1)
+                when (r.nextInt(4)) {
+                    0 -> t.insert(i, bits[r.nextInt(bits.size)])
+                    1 -> t.delete(i, minOf(t.length, i + r.nextInt(1, 12)))
+                    2 -> if (i < t.length) t.setCharAt(i, r.nextInt(32, 127).toChar())
+                    else -> t.insert(i, t.substring(i, minOf(t.length, i + r.nextInt(1, 60))))
+                }
+            }
+            FuzzTargets.eqText(t.toString())
+        }
+        repeat(20_000) { FuzzTargets.run(FuzzTargets.factories.size + 1, listOf(chunk(r)), 0) }
+    }
+
     @Test fun oversizedReadsAreSafe() {
         for (f in factories) {
             val p = f()

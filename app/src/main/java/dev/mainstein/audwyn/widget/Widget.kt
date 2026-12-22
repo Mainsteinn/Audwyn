@@ -82,19 +82,20 @@ class AudwynWidget : GlanceAppWidget() {
                     Pal(c.primary, c.widgetBackground, c.onPrimary, c.onSurfaceVariant, c.secondaryContainer)
                 } else NavyPal
                 val height = androidx.glance.LocalSize.current.height
-                if (height < 100.dp) Compact(h, pal) else Content(h, pal, eq, if (height >= 200.dp) profile else null, state.saved.keys.take(2))
+                val name = h?.let { headset -> state.devices[headset.address]?.let { dev.mainstein.audwyn.ui.Labels.of(it, headset.name) } ?: headset.name }
+                if (height < 100.dp) Compact(h, name, pal) else Content(h, name, pal, eq, if (height >= 200.dp) profile else null, state.saved.keys.take(2))
             }
         }
     }
 
     @Composable
-    private fun Content(h: Headset?, pal: Pal, eq: Boolean?, profile: dev.mainstein.audwyn.data.DeviceProfile?, saved: List<String>) {
+    private fun Content(h: Headset?, name: String?, pal: Pal, eq: Boolean?, profile: dev.mainstein.audwyn.data.DeviceProfile?, saved: List<String>) {
         Column(
             GlanceModifier.fillMaxSize().background(pal.surface).cornerRadius(24.dp).padding(14.dp)
                 .clickable(actionStartActivity<MainActivity>()),
         ) {
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(h?.name ?: S(R.string.no_headset_2), GlanceModifier.defaultWeight(), style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 15.sp, color = pal.accent), maxLines = 1)
+                Text(name ?: S(R.string.no_headset_2), GlanceModifier.defaultWeight(), style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 15.sp, color = pal.accent), maxLines = 1)
                 // EQ on/off for whatever is playing now (Bluetooth or wired).
                 if (eq != null) Box(
                     GlanceModifier.cornerRadius(12.dp).background(if (eq) pal.accent else pal.soft).padding(horizontal = 10.dp, vertical = 5.dp)
@@ -175,7 +176,7 @@ class AudwynWidget : GlanceAppWidget() {
 
     /** A single row: name, battery and the noise mode, for a one-cell-high widget. */
     @Composable
-    private fun Compact(h: Headset?, pal: Pal) {
+    private fun Compact(h: Headset?, name: String?, pal: Pal) {
         val b = h?.brand
         val level = listOfNotNull(b?.left, b?.right).minOrNull() ?: b?.single ?: h?.battery
         Row(
@@ -183,7 +184,7 @@ class AudwynWidget : GlanceAppWidget() {
                 .clickable(actionStartActivity<MainActivity>()),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(h?.name ?: S(R.string.no_headset_2), GlanceModifier.defaultWeight(), style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 14.sp, color = pal.accent), maxLines = 1)
+            Text(name ?: S(R.string.no_headset_2), GlanceModifier.defaultWeight(), style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 14.sp, color = pal.accent), maxLines = 1)
             if (h != null) Text(
                 listOfNotNull(level?.let { "$it%" }, b?.noise?.let { when (it) { NoiseMode.OFF -> S(R.string.off); NoiseMode.TRANSPARENCY -> S(R.string.transparency); NoiseMode.ANC -> "ANC" } }).joinToString(" · "),
                 style = TextStyle(fontSize = 13.sp, color = pal.muted),

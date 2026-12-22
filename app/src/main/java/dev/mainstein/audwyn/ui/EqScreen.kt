@@ -116,6 +116,8 @@ fun EqScreen(core: Core) {
     // Picking the Custom chip sets the key itself, so that switch glides like any other preset.
     if (view != null && profile != null && (profile.preset.kind != PresetKind.CUSTOM || view.lastPreset == null)) view.lastPreset = profile.preset
     val glide = Triple(view?.lastPreset, profile?.measurement, view?.comparing)
+    // The filter handles belong to the advanced view.
+    androidx.compose.runtime.LaunchedEffect(state.basic, view) { if (state.basic) view?.advanced = false }
     val pinned by remember { derivedStateOf { scroll.value > graphEnd } }
     Screen(scroll, overlay = {
         androidx.compose.animation.AnimatedVisibility(
@@ -141,7 +143,7 @@ fun EqScreen(core: Core) {
                     Sub(S(R.string.or_edit_a_saved_one_now))
                     Spacer(Modifier.height(6.dp))
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        state.devices.forEach { (k, d) -> Chip(Labels.of(d.name).ifEmpty { S(R.string.headset) }, false) { picked = k } }
+                        state.devices.forEach { (k, d) -> Chip(Labels.of(d, S(R.string.headset)), false) { picked = k } }
                     }
                 }
             }
@@ -149,7 +151,9 @@ fun EqScreen(core: Core) {
         }
         val address = editing
         val offline = target == null
-        val hName = Labels.of(profile.name.ifEmpty { target?.name ?: S(R.string.headset) })
+        val hName = Labels.of(profile, target?.name ?: S(R.string.headset))
+        // Shared texts carry the headset's own name, never the user's private one.
+        val shareName = Labels.of(profile.name.ifEmpty { target?.name ?: S(R.string.headset) })
         fun update(t: (DeviceProfile) -> DeviceProfile) = core.store.updateDevice(address, t)
         val model = profile.model?.let { db?.find(it, profile.measurement) }
         val shown = core.curveOf(profile.preset, profile)
@@ -188,7 +192,7 @@ fun EqScreen(core: Core) {
             val variants by androidx.compose.runtime.produceState(emptyList<AutoEqEntry>(), name, db) {
                 value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { name?.let { db?.variants(it) }.orEmpty() }
             }
-            if (variants.size > 1) {
+            if (!state.basic && variants.size > 1) {
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     variants.forEachIndexed { i, v ->
@@ -224,7 +228,7 @@ fun EqScreen(core: Core) {
                 selected = if (view.advanced) selected else -1,
                 editable = view.advanced,
                 // The dots are what the 40-band processor plays, so strength, bass, treble and loudness move them too.
-                applied = if (view.advanced) remember(played) { dev.mainstein.audwyn.audio.Bands.gains(played) } else null,
+                applied = if (view.advanced) remember(played) { dev.mainstein.audwyn.audio.Bands.let { it.gains(it.response(played, dev.mainstein.audwyn.audio.FilterChannel.LEFT)) } } else null,
                 glideKey = glide,
                 onSelect = { selected = it },
                 onEdit = ::edit,
@@ -232,14 +236,15 @@ fun EqScreen(core: Core) {
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 listOf("20", "100", "1k", "10k", "20k").forEach { Sub(it) }
             }
+            if (graphShown.split || (!view.advanced && played.split)) Text(S(R.string.graph_ears), Modifier.padding(top = 6.dp), fontSize = 11.sp, color = LocalPalette.current.accent)
             if (view.advanced) Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(S(R.string.curve), fontSize = 11.sp, color = LocalPalette.current.primary)
                 Text(S(R.string.what_the_band_processor_plays), fontSize = 11.sp, color = LocalPalette.current.muted)
-                if (profile.preset.kind == PresetKind.CUSTOM && model != null) Text(S(R.string.model), fontSize = 11.sp, color = LocalPalette.current.accent)
+                if (profile.preset.kind == PresetKind.CUSTOM && model != null && !graphShown.split) Text(S(R.string.model), fontSize = 11.sp, color = LocalPalette.current.accent)
             }
             Spacer(Modifier.height(10.dp))
             PresetChips(profile, compact = true, saved = remember(state.saved) { state.saved.keys.toList() }) { ref -> view.lastPreset = ref; update { it.copy(preset = ref, eqEnabled = true) } }
-            if (profile.preset.kind != PresetKind.FLAT) {
+            if (!state.basic && profile.preset.kind != PresetKind.FLAT) {
                 val pct = Math.round(profile.strength * 100)
                 LabeledSlider(S(R.string.strength), "$pct%", profile.strength) { f ->
                     val v = (Math.round(f * 20) / 20f).coerceIn(0f, 1f)
@@ -248,6 +253,20 @@ fun EqScreen(core: Core) {
             }
             Spacer(Modifier.height(10.dp))
             CompareRow(core, profile.eqEnabled && !offline) { view.comparing = it }
+        }
+
+        if (state.basic) {
+            // Sound that comes from a hidden setting must not be a riddle.
+            val hidden = profile.tilt != 0f || profile.balance != 0f || profile.loudness || profile.strength < 1f || (state.perAppEq && profile.appPresets.isNotEmpty()) || shown.split
+            if (hidden) Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Sub(S(R.string.view_hidden_active), Modifier.weight(1f).padding(end = 8.dp), maxLines = 3)
+                Chip(S(R.string.view_show), false) { core.store.update { it.copy(basic = false) } }
+            }
+            ToneCard(profile, basic = true, onLoudness = {}, onBalance = {}, onTilt = {}) { bass, treble -> update { it.copy(bass = bass, treble = treble) } }
+            DynamicsCard(profile, basic = true) { change -> update(change) }
+            TemplatesCard(model) { c -> edit(c) }
+            SavedCard(core, address, profile, shown) { ref -> view.lastPreset = ref; update { it.copy(preset = ref, eqEnabled = true) } }
+            return@Screen
         }
 
         // Below the graph, one section at a time keeps the screen short.
@@ -310,8 +329,9 @@ fun EqScreen(core: Core) {
             else -> {
                 TemplatesCard(model) { c -> edit(c) }
                 SavedCard(core, address, profile, shown) { ref -> view.lastPreset = ref; update { it.copy(preset = ref, eqEnabled = true) } }
-                ShareCard(hName, core.effectiveCurve(profile), profileText = {
-                    EqText.profileText(hName, model?.name, presetLabel(profile.preset, profile), profile.bass, profile.treble, profile.balance, core.effectiveCurve(profile))
+                CopyCard(core, address, profile)
+                ShareCard(shareName, core.effectiveCurve(profile), profileText = {
+                    EqText.profileText(shareName, model?.name, presetLabel(profile.preset, profile), profile.bass, profile.treble, profile.balance, core.effectiveCurve(profile))
                 }) { imported -> update { it.copy(custom = imported, preset = PresetRef(PresetKind.CUSTOM), eqEnabled = true) } }
             }
         }
@@ -330,15 +350,16 @@ fun EqScreen(core: Core) {
 private val TONES = listOf("Neutral" to (0f to 0f), "Warm" to (3f to -2f), "Bright" to (0f to 3f), "Less bass" to (-4f to 0f), "More bass" to (4f to 0f))
 
 @Composable
-private fun ToneCard(profile: DeviceProfile, onLoudness: (Boolean) -> Unit, onBalance: (Float) -> Unit, onTilt: (Float) -> Unit, onChange: (Float, Float) -> Unit) {
+private fun ToneCard(profile: DeviceProfile, basic: Boolean = false, onLoudness: (Boolean) -> Unit, onBalance: (Float) -> Unit, onTilt: (Float) -> Unit, onChange: (Float, Float) -> Unit) {
     Card {
-        Title(S(R.string.bass_treble_and_balance))
+        Title(S(if (basic) R.string.bass_and_treble else R.string.bass_treble_and_balance))
         Sub(S(R.string.added_on_top_of_the_preset))
         Spacer(Modifier.height(6.dp))
         fun frac(v: Float) = (v + Tone.RANGE) / (2 * Tone.RANGE)
         fun value(f: Float) = (Math.round((f * 2 * Tone.RANGE - Tone.RANGE) * 2) / 2f).coerceIn(-Tone.RANGE, Tone.RANGE)
         LabeledSlider(S(R.string.bass), "${fmt(profile.bass)} dB", frac(profile.bass)) { onChange(value(it), profile.treble) }
         LabeledSlider(S(R.string.treble), "${fmt(profile.treble)} dB", frac(profile.treble)) { onChange(profile.bass, value(it)) }
+        if (!basic) {
         TickAtZero(profile.tilt)
         LabeledSlider(
             S(R.string.tilt), "${fmt(profile.tilt)} dB/oct", (profile.tilt + Tilt.RANGE) / (2 * Tilt.RANGE),
@@ -350,10 +371,12 @@ private fun ToneCard(profile: DeviceProfile, onLoudness: (Boolean) -> Unit, onBa
             when { profile.balance > 0f -> S(R.string.right_1, fmt(profile.balance)); profile.balance < 0f -> S(R.string.left_1, fmt(-profile.balance)); else -> S(R.string.centre) },
             (profile.balance + bal) / (2 * bal),
         ) { f -> onBalance((Math.round((f * 2 * bal - bal) * 2) / 2f).coerceIn(-bal, bal)) }
+        }
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             TONES.forEach { (name, v) -> Chip(Labels.of(name), profile.bass == v.first && profile.treble == v.second) { onChange(v.first, v.second) } }
         }
+        if (basic) return@Card
         Spacer(Modifier.height(4.dp))
         ListRow(S(R.string.dynamic_loudness), S(R.string.more_bass_as_you_turn_the), padding = 0.dp) {
             Toggle(profile.loudness, onLoudness)
@@ -363,11 +386,20 @@ private fun ToneCard(profile: DeviceProfile, onLoudness: (Boolean) -> Unit, onBa
 
 /** Night mode and the limiter: what happens to loud and quiet parts after the EQ. */
 @Composable
-private fun DynamicsCard(profile: DeviceProfile, update: ((DeviceProfile) -> DeviceProfile) -> Unit) {
+private fun DynamicsCard(profile: DeviceProfile, basic: Boolean = false, update: ((DeviceProfile) -> DeviceProfile) -> Unit) {
     Card(padding = 0.dp) {
         ListRow(S(R.string.night_mode), S(R.string.night_mode_text)) {
             Toggle(profile.nightMode, { on -> update { it.copy(nightMode = on) } })
         }
+        androidx.compose.material3.HorizontalDivider(color = LocalPalette.current.line)
+        ListRow(S(R.string.night_auto), S(R.string.night_auto_text, clock(profile.nightStart), clock(profile.nightEnd))) {
+            Toggle(profile.nightAtNight, { on -> update { it.copy(nightAtNight = on) } })
+        }
+        if (profile.nightAtNight) Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HourBox(S(R.string.night_start), profile.nightStart, taken = profile.nightEnd, Modifier.weight(1f)) { h -> update { it.copy(nightStart = h) } }
+            HourBox(S(R.string.night_end), profile.nightEnd, taken = profile.nightStart, Modifier.weight(1f)) { h -> update { it.copy(nightEnd = h) } }
+        }
+        if (basic) return@Card
         androidx.compose.material3.HorizontalDivider(color = LocalPalette.current.line)
         // Night mode raises quiet parts, so it never runs without the limiter.
         ListRow(S(R.string.limiter), S(if (profile.nightMode) R.string.limiter_night else R.string.limiter_text)) {
@@ -379,6 +411,42 @@ private fun DynamicsCard(profile: DeviceProfile, update: ((DeviceProfile) -> Dev
             }
         }
     }
+}
+
+private fun clock(hour: Int) = "%02d:00".format(Locale.ROOT, hour)
+
+/** One end of the night; a tap opens the 24 hours to pick from. [taken] is the other end, which can't be the same. */
+@Composable
+private fun HourBox(label: String, hour: Int, taken: Int, modifier: Modifier, onPick: (Int) -> Unit) {
+    val p = LocalPalette.current
+    var open by rememberSaveable { mutableStateOf(false) }
+    Column(modifier.clip(RoundedCornerShape(14.dp)).background(p.soft).clickable(role = Role.Button) { open = true }.padding(horizontal = 14.dp, vertical = 10.dp)) {
+        Sub(label)
+        Text(clock(hour), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = p.text)
+    }
+    if (open) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text(label) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                (0..23).chunked(4).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        row.forEach { h ->
+                            val on = h == hour
+                            Text(
+                                clock(h),
+                                Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (on) p.primary else p.soft)
+                                    .clickable(enabled = h != taken, role = Role.RadioButton) { open = false; onPick(h) }.padding(vertical = 11.dp),
+                                fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                color = if (on) p.onPrimary else if (h == taken) p.track else p.text,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton({ open = false }) { Text(S(R.string.cancel)) } },
+    )
 }
 
 private val LIMITS = listOf(-0.5f, -1f, -2f, -3f, -6f)
@@ -439,7 +507,7 @@ private fun CompareRow(core: Core, enabled: Boolean, onHeld: (Boolean) -> Unit) 
         ) { Text(if (held) S(R.string.eq_off) else S(R.string.hold_a_b), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (held) p.onPrimary else p.primary) }
         Sub(
             S(R.string.the_eq_turns_the_volume_down),
-            Modifier.padding(start = 10.dp).weight(1f), maxLines = 3,
+            Modifier.padding(start = 10.dp).weight(1f), maxLines = 4,
         )
     }
 }

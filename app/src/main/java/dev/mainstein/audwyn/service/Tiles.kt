@@ -24,8 +24,29 @@ class EqTileService : TileService() {
         val tile = qsTile ?: return
         val p = Core.get(this).profile()
         tile.label = getString(R.string.tile_eq)
-        if (android.os.Build.VERSION.SDK_INT >= 29) tile.subtitle = p?.second?.name?.let { dev.mainstein.audwyn.ui.Labels.of(it) } ?: getString(R.string.no_headset)
+        if (android.os.Build.VERSION.SDK_INT >= 29) tile.subtitle = p?.second?.let { dev.mainstein.audwyn.ui.Labels.of(it) } ?: getString(R.string.no_headset)
         tile.state = when { p == null -> Tile.STATE_UNAVAILABLE; p.second.eqEnabled -> Tile.STATE_ACTIVE; else -> Tile.STATE_INACTIVE }
+        tile.updateTile()
+    }
+}
+
+/** Quick Settings tile for night mode on the connected headset. It needs the EQ, so turning it on turns both on. */
+class NightModeTileService : TileService() {
+    override fun onStartListening() = render()
+
+    override fun onClick() {
+        val core = Core.get(this)
+        val (address, _) = core.profile() ?: return
+        core.store.updateDevice(address) { if (it.nightMode && it.eqEnabled) it.copy(nightMode = false) else it.copy(nightMode = true, eqEnabled = true) }
+        render()
+    }
+
+    private fun render() {
+        val tile = qsTile ?: return
+        val p = Core.get(this).profile()?.second
+        tile.label = getString(R.string.night_mode)
+        if (android.os.Build.VERSION.SDK_INT >= 29) tile.subtitle = p?.let { dev.mainstein.audwyn.ui.Labels.of(it) } ?: getString(R.string.no_headset)
+        tile.state = when { p == null -> Tile.STATE_UNAVAILABLE; p.nightMode && p.eqEnabled -> Tile.STATE_ACTIVE; else -> Tile.STATE_INACTIVE }
         tile.updateTile()
     }
 }
@@ -60,5 +81,6 @@ object Tiles {
     fun refresh(context: Context) {
         TileService.requestListeningState(context, ComponentName(context, EqTileService::class.java))
         TileService.requestListeningState(context, ComponentName(context, NoiseTileService::class.java))
+        TileService.requestListeningState(context, ComponentName(context, NightModeTileService::class.java))
     }
 }

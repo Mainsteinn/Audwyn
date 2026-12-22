@@ -76,7 +76,7 @@ class AudwynService : Service() {
                     core.monitor.headset,
                     core.store.state.map { it.lockScreenBattery }.distinctUntilChanged(),
                     core.batteryHistory.all,
-                    core.target,
+                    combine(core.target, core.store.state.map { s -> s.devices.mapValues { it.value.nickname } }.distinctUntilChanged()) { t, names -> t to names },
                 ) { h, lock, history, t ->
                     // The history counts too: the time-left estimate appears once enough samples exist.
                     listOf(t, h?.let { Triple(it.name, it.brand?.let { b -> listOf(b.left, b.right, b.case, b.single) }, it.battery) }, lock, h?.let { history[it.address]?.size })
@@ -90,7 +90,7 @@ class AudwynService : Service() {
                     // Off: forget what was seen, so turning alerts on with a low battery warns at once.
                     if (!on) { lowBattery.reset(); return@collect }
                     val warn = lowBattery.check(h, level.coerceIn(5, 50), case)
-                    if (h != null) BatteryAlerts.show(this@AudwynService, h.name, warn)
+                    if (h != null) BatteryAlerts.show(this@AudwynService, nameOf(h.address, h.name), warn)
                 }
             }
             launch {
@@ -132,10 +132,13 @@ class AudwynService : Service() {
         BatteryAlerts.createChannel(this)
     }
 
+    private fun nameOf(key: String, name: String) =
+        core.store.state.value.devices[key]?.let { dev.mainstein.audwyn.ui.Labels.of(it, name) } ?: dev.mainstein.audwyn.ui.Labels.of(name)
+
     private fun notification(h: Headset?, t: dev.mainstein.audwyn.audio.Target?): Notification {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val text = when {
-            h == null && t != null -> dev.mainstein.audwyn.ui.Labels.of(t.name)
+            h == null && t != null -> nameOf(t.key, t.name)
             h == null -> getString(R.string.no_headset)
             else -> {
                 val b = h.brand
@@ -145,7 +148,8 @@ class AudwynService : Service() {
                 )
                 val left = core.batteryHistory.all.value[h.address]?.let { dev.mainstein.audwyn.data.BatteryMath.minutesLeft(it, System.currentTimeMillis() / 1000) }
                 val all = parts + listOfNotNull(left?.let { S(R.string.about_left_2, dev.mainstein.audwyn.ui.formatDuration(it)) })
-                if (all.isEmpty()) h.name else "${h.name} · ${all.joinToString(" · ")}"
+                val name = nameOf(h.address, h.name)
+                if (all.isEmpty()) name else "$name · ${all.joinToString(" · ")}"
             }
         }
         val visible = core.store.state.value.lockScreenBattery

@@ -56,6 +56,33 @@ import dev.mainstein.audwyn.data.PresetRef
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/** Takes over the sound of another saved headset. */
+@Composable
+internal fun CopyCard(core: Core, address: String, profile: DeviceProfile) {
+    val p = LocalPalette.current
+    val state by core.store.state.collectAsState()
+    val others = state.devices.filterKeys { it != address }
+    if (others.isEmpty()) return
+    val undoBar = LocalUndo.current
+    Card(padding = 0.dp) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp)) {
+            Title(S(R.string.copy_from_another))
+            Sub(S(R.string.copy_from_another_text), maxLines = 3)
+        }
+        others.entries.forEachIndexed { i, (_, other) ->
+            if (i > 0) androidx.compose.material3.HorizontalDivider(color = p.line)
+            val name = Labels.of(other, S(R.string.headset))
+            // A correction measured for another model would only sound wrong here, see withSoundOf.
+            val keeps = other.preset.kind == PresetKind.AUTOEQ && other.model != profile.model
+            ListRow(name, presetLabel(other.preset, other) + if (keeps) " · " + S(R.string.copy_keeps_model) else "", onClick = {
+                val before = core.store.state.value.devices[address]
+                core.store.updateDevice(address) { it.withSoundOf(other) }
+                undoBar.show(S(R.string.copied_from, name)) { if (before != null) core.store.updateDevice(address) { before } }
+            }) { Icon(R.drawable.ic_chevron, p.muted, 18.dp) }
+        }
+    }
+}
+
 @Composable
 internal fun ShareCard(name: String, curve: EqCurve, profileText: () -> String, onImport: (EqCurve) -> Unit) {
     val context = LocalContext.current
@@ -94,7 +121,7 @@ internal fun ShareCard(name: String, curve: EqCurve, profileText: () -> String, 
         }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PrimaryButton(S(R.string.import_file)) { runCatching { open.launch(arrayOf("text/*", "application/octet-stream")) } }
+            PrimaryButton(S(R.string.import_file)) { runCatching { open.launch(arrayOf("text/*", "application/json", "application/octet-stream")) } }
             SecondaryButton(S(R.string.paste)) {
                 val clip = context.getSystemService(android.content.ClipboardManager::class.java)?.primaryClip
                 import(clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()?.take(EqText.MAX_CHARS + 1))
