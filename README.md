@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/Mainsteinn/Audwyn/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Mainsteinn/Audwyn?color=1F3A5F&label=release"></a>
   <img alt="Android 9+" src="https://img.shields.io/badge/Android-9%2B-1F3A5F">
-  <img alt="No internet permission" src="https://img.shields.io/badge/internet%20permission-none-4F86C6">
+  <img alt="6,032 headphone models" src="https://img.shields.io/badge/headphone%20models-6%2C032-4F86C6">
   <img alt="License GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-6B7686">
 </p>
 
