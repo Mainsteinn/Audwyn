@@ -44,6 +44,15 @@ data class DeviceProfile(
     val connectVolume: Int? = null,
     /** Opens the control link only while Audwyn is on screen, so the headset maker's app can connect the rest of the time. */
     val shareLink: Boolean = false,
+    /** Evens out loud and quiet parts (see EqEngine's compressor). */
+    val nightMode: Boolean = false,
+    /** Catches peaks above [limiterThreshold] dB. */
+    val limiter: Boolean = true,
+    val limiterThreshold: Float = -0.5f,
+    /** Tilts the whole sound around 1 kHz, in dB per octave: positive is brighter, negative warmer (see Tilt). */
+    val tilt: Float = 0f,
+    /** Noise mode to set once when this headset connects; null leaves it alone. Bluetooth only. */
+    val connectNoise: dev.mainstein.audwyn.bt.NoiseMode? = null,
 )
 
 /**
@@ -126,6 +135,8 @@ data class AppState(
         const val MAX_SAVED = 30
         const val MAX_NAME = 24
         const val BALANCE = 6f
+        /** Lowest limiter threshold, in dB. */
+        const val LIMITER = -6f
     }
 }
 

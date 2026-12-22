@@ -88,6 +88,31 @@ fun InfoButton(title: String, text: String) {
     )
 }
 
+/** Audwyn's own page in Android's settings: battery use, permissions. */
+fun openAppSettings(context: android.content.Context) {
+    runCatching {
+        context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", context.packageName, null)))
+    }
+}
+
+/** Whether Android may close Audwyn in the background, read again whenever the user comes back from the settings. */
+@Composable
+fun BackgroundRow() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val p = LocalPalette.current
+    var free by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        free = context.getSystemService(android.os.PowerManager::class.java)?.isIgnoringBatteryOptimizations(context.packageName) == true
+        onPauseOrDispose { }
+    }
+    Card(padding = 0.dp) {
+        ListRow(
+            S(R.string.background_battery), if (free) S(R.string.background_free) else S(R.string.background_limited),
+            onClick = { openAppSettings(context) },
+        ) { Icon(if (free) R.drawable.ic_check else R.drawable.ic_chevron, if (free) p.primary else p.muted, 18.dp) }
+    }
+}
+
 /** Android's own mono audio switch (in Accessibility): its state, and a tap to open it. Apps can't change it. */
 @Composable
 fun MonoAudioRow() {

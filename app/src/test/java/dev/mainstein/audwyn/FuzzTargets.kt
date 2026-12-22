@@ -1,5 +1,6 @@
 package dev.mainstein.audwyn
 
+import dev.mainstein.audwyn.bt.AirPodsParser
 import dev.mainstein.audwyn.bt.BaseusBuds
 import dev.mainstein.audwyn.bt.BoseBmap
 import dev.mainstein.audwyn.bt.BrandProtocol
@@ -33,8 +34,22 @@ object FuzzTargets {
         { JblProtocol4() }, { QualcommGaia(ble = true) },
     )
 
+    /** One more than the protocols: the last target is the AirPods broadcast parser, which anyone nearby can feed. */
+    val count = factories.size + 1
+
+    private fun airPods(chunks: List<ByteArray>) {
+        var state: dev.mainstein.audwyn.bt.BrandState? = null
+        for (c in chunks) for (data in listOf(c, byteArrayOf(7, 0x19, 1, 0x0E, 0x20) + c.copyOf(22))) {
+            val s = AirPodsParser.parse(data) ?: continue
+            for (v in listOfNotNull(s.left, s.right, s.case, s.single)) check(v in 0..100) { "AirPods level $v" }
+            state = s.toState(state)
+            check(!state.wearTrusted && state.noiseModes.isEmpty()) { "AirPods claimed too much" }
+        }
+    }
+
     /** Feeds [chunks] to protocol [index] and throws on anything a headset must not be able to cause. */
     fun run(index: Int, chunks: List<ByteArray>, noise: Int) {
+        if (index == factories.size) return airPods(chunks)
         val p = factories[index]()
         var s = p.initialState
         p.hello()

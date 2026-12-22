@@ -82,6 +82,11 @@ class ProtocolFuzzTest {
         }
     }
 
+    @Test fun airPodsBroadcastsAreSafe() {
+        val r = Random(9000)
+        repeat(100_000) { FuzzTargets.run(FuzzTargets.factories.size, listOf(chunk(r)), 0) }
+    }
+
     @Test fun oversizedReadsAreSafe() {
         for (f in factories) {
             val p = f()

@@ -4,6 +4,8 @@
     <!-- No INTERNET permission: everything, including the preset database, stays on the device. -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
+    <!-- Optional, asked only of people with AirPods: their battery is broadcast over Bluetooth LE. Never used for location. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation"/>
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
     <!-- Only for the microphone test: a few seconds kept in memory and played back, never saved or sent. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>

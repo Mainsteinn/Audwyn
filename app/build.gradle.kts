@@ -22,8 +22,8 @@ android {
         minSdk = 28
         targetSdk = 36
         // versionCode = major * 10000 + minor * 100 + patch; CI checks that the two agree.
-        versionCode = 11802
-        versionName = "1.18.2"
+        versionCode = 11900
+        versionName = "1.19.0"
     }
 
     signingConfigs {

@@ -329,8 +329,8 @@ internal fun SoundCheckCard(core: Core) {
     }
     DisposableEffect(check != null) {
         // Tuned before it starts, or a restart would begin on the ear chosen last time.
-        check?.let { tune(it); synth.start() }
-        onDispose { synth.stop() }
+        check?.let { tune(it); core.soundCheck.value = true; synth.start() }
+        onDispose { synth.stop(); core.soundCheck.value = false }
     }
     LaunchedEffect(check, sweep) { check?.let(::tune) }
     Card {

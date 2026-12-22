@@ -1,20 +1,9 @@
-Audwyn no longer asks for notification access, the permission that made Play Protect block the install in some countries.
+Night mode, a tilt slider, noise control that sets itself on connect, and battery levels for AirPods.
 
-- New OLED theme in Settings › Appearance: pure black with neutral greys instead of navy, in the app and its widget. Light, dark and OLED share one slider, and following the phone is a switch below it.
-- Listening time works without any special permission. Players that don't announce themselves are counted together as other apps, so the split per app is approximate. The widget no longer shows the song that is playing.
-- With a Bluetooth device and wired headphones both connected, the EQ follows the one that really plays (Android 13 and newer), and the Device screen shows which one that is.
-- When the headset's controls drop or don't answer, Try again starts them over. If Android lists no services for a headset, Audwyn asks for them once.
-- The headset in use can be reset to defaults in Settings › Headsets. Others can still be forgotten.
-- The hearing test warns before it starts when the media volume is at 75% or more.
-- Left and right are marked with L and R under the battery rings, and the case has a new icon.
-- Less work at start-up: histories load in the background, and other measurements are read only when needed.
-
-Also new since 1.18.0, from two code reviews:
-
-- Noise control and headset settings are sent in the background, so a congested Bluetooth link can't freeze the screen.
-- The microphone test always hands the audio route back, and no longer records the phone's own microphone when the headset's doesn't open.
-- The hearing test survives quick double taps and turning the phone, and its tone stops with the last answer.
-- Time left works again after a break, and low battery alerts fire when turned on late.
-- JBL: partial battery and noise updates are read correctly. Sony: charging shows on single-battery headphones. LDAC no longer shows a bit rate the phone didn't report.
-- Graphs and model search do less work.
-- The headset report hides Bluetooth addresses in every form.
+- Night mode (Sound › Tone) raises quiet parts and holds back loud ones. The limiter can be turned off or set between -0.5 and -6 dB; with night mode it always stays on.
+- Tilt turns the whole sound warmer or brighter around 1 kHz, up to 1.5 dB per octave. Exported curves carry it as ordinary filters, so other apps can read them.
+- Each Bluetooth headset can set its noise control once when it connects. What you change afterwards stays.
+- AirPods show the battery of each earbud and the case on Android 12 and newer. It needs the optional Nearby devices permission, which Audwyn only asks people with AirPods for, and it never uses your location. Newer AirPods models may not be recognised yet.
+- Headsets connected over Bluetooth LE Audio are recognised on Android 13 and newer.
+- "EQ not working?" on the Sound screen lists what usually helps, and Settings › Playback shows whether Android may close Audwyn in the background.
+- Sound check tones no longer count as listening time.

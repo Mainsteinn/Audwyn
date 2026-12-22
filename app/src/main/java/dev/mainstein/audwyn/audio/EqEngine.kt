@@ -5,19 +5,31 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.util.Log
 
-/** The gains to apply for one audio session: per-band dB for each ear, plus the preamp. */
-class EqOutput(val enabled: Boolean, val preamp: Float, val left: FloatArray, val right: FloatArray) {
+/** What to apply for one audio session: per-band dB for each ear, the preamp, and how peaks and quiet parts are handled. */
+class EqOutput(
+    val enabled: Boolean, val preamp: Float, val left: FloatArray, val right: FloatArray,
+    val nightMode: Boolean = false, val limiter: Boolean = true, val limiterThreshold: Float = -0.5f,
+) {
+    /** The limiter that really runs. Night mode always needs one: its make-up gain lets the start of a loud sound overshoot. */
+    val limiting: Boolean get() = limiter || nightMode
+    /** The limiter's threshold in its safe range. */
+    val threshold: Float get() = if (limiterThreshold.isFinite()) limiterThreshold.coerceIn(-6f, 0f) else -0.5f
+
+
     companion object { val OFF = EqOutput(false, 0f, FloatArray(Bands.COUNT), FloatArray(Bands.COUNT)) }
 }
 
 /**
- * Applies the EQ to audio sessions with DynamicsProcessing: a 40-band pre-EQ per channel followed by a limiter that
- * catches any clipping the boosts would cause. Music players announce their sessions with the standard audio
+ * Applies the EQ to audio sessions with DynamicsProcessing: a 40-band pre-EQ per channel, a compressor for night mode
+ * and a limiter that catches any clipping the boosts would cause. Music players announce their sessions with the standard audio
  * effect broadcasts; "global" mode additionally attaches to the output mix (session 0), which most devices still
  * honour. All effect calls run on one background thread.
  */
 class EqEngine {
-    private class Attached(val pkg: String?, val dp: DynamicsProcessing)
+    private class Attached(val pkg: String?, val dp: DynamicsProcessing) {
+        /** Night mode, limiter and threshold as last sent, so moving an EQ slider doesn't restart them. */
+        var dynamics: Triple<Boolean, Boolean, Float>? = null
+    }
 
     private val thread = HandlerThread("eq-engine").apply { start() }
     private val handler = Handler(thread.looper)
@@ -36,8 +48,9 @@ class EqEngine {
         if (sessions.size >= MAX_SESSIONS) sessions.keys.firstOrNull { it != 0 }?.let(::release)
         try {
             val dp = DynamicsProcessing(PRIORITY, session, config())
-            sessions[session] = Attached(pkg, dp)
-            apply(dp, resolver(pkg))
+            val a = Attached(pkg, dp)
+            sessions[session] = a
+            apply(a, resolver(pkg))
             publish()
         } catch (e: Exception) {
             // Thrown when the session is already gone or the device doesn't allow effects on it.
@@ -49,7 +62,7 @@ class EqEngine {
 
     private val refreshTask = Runnable {
         val dead = ArrayList<Int>()
-        for ((id, a) in sessions) if (!apply(a.dp, resolver(a.pkg))) dead += id
+        for ((id, a) in sessions) if (!apply(a, resolver(a.pkg))) dead += id
         dead.forEach(::release)
     }
 
@@ -69,11 +82,18 @@ class EqEngine {
         publish()
     }
 
-    private fun apply(dp: DynamicsProcessing, out: EqOutput): Boolean = try {
+    private fun apply(a: Attached, out: EqOutput): Boolean = try {
+        val dp = a.dp
         if (out.enabled) {
             dp.setInputGainAllChannelsTo(out.preamp.coerceIn(-24f, 0f))
             dp.setPreEqByChannelIndex(0, eq(out.left))
             dp.setPreEqByChannelIndex(1, eq(out.right))
+            val dynamics = Triple(out.nightMode, out.limiting, out.threshold)
+            if (a.dynamics != dynamics) {
+                dp.setMbcAllChannelsTo(compressor(out.nightMode))
+                dp.setLimiterAllChannelsTo(limiter(out.limiting, out.threshold))
+                a.dynamics = dynamics
+            }
         }
         if (dp.enabled != out.enabled) dp.enabled = out.enabled
         true
@@ -86,11 +106,19 @@ class EqEngine {
         for (i in 0 until Bands.COUNT) setBand(i, DynamicsProcessing.EqBand(true, Bands.cutoffs[i], gains[i]))
     }
 
+    /** One gentle compressor over the whole range: quiet parts come up, loud ones down. Off, it leaves the sound alone. */
+    private fun compressor(on: Boolean) = DynamicsProcessing.Mbc(true, on, 1).apply {
+        setBand(0, DynamicsProcessing.MbcBand(on, 20_000f, 15f, 200f, 3f, -24f, 6f, -70f, 1f, 0f, if (on) 4f else 0f))
+    }
+
+    private fun limiter(on: Boolean, threshold: Float) = DynamicsProcessing.Limiter(true, on, 0, 1f, 60f, 10f, threshold, 0f)
+
     private fun config() = DynamicsProcessing.Config.Builder(
         DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 2,
-        true, Bands.COUNT, false, 0, false, 0, true,
+        true, Bands.COUNT, true, 1, false, 0, true,
     ).setPreferredFrameDuration(10f)
-        .setLimiterAllChannelsTo(DynamicsProcessing.Limiter(true, true, 0, 1f, 60f, 10f, -0.5f, 0f))
+        .setMbcAllChannelsTo(compressor(false))
+        .setLimiterAllChannelsTo(limiter(true, -0.5f))
         .build()
 
     private companion object {

@@ -89,6 +89,6 @@ object Loudness {
             EqFilter(FilterType.LOW_SHELF, 90f, b, 0.71f).takeIf { b != 0f },
             EqFilter(FilterType.HIGH_SHELF, 10000f, t, 0.71f).takeIf { t != 0f },
         )
-        return EqCurve(curve.preamp, curve.filters + extra)
+        return curve.copy(filters = curve.filters + extra)
     }
 }

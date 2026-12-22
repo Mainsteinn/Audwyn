@@ -15,7 +15,7 @@ object EqText {
      * One headset's sound as readable text: '#' lines describe it, the rest is the parametric curve (bass and treble
      * included), so the text imports anywhere Equalizer APO text does, Audwyn too.
      */
-    fun profileText(name: String, model: String?, preset: String, bass: Float, treble: Float, balance: Float, curve: EqCurve): String = buildString {
+    fun profileText(name: String, model: String?, preset: String, bass: Float, treble: Float, balance: Float, curve: EqCurve, tilt: Float = curve.tilt): String = buildString {
         append("# Audwyn sound profile\n")
         append("# Headset: ").append(name.replace('\n', ' ')).append('\n')
         model?.let { append("# Model: ").append(it.replace('\n', ' ')).append('\n') }
@@ -23,12 +23,15 @@ object EqText {
         append("# Bass ").append(num(bass)).append(" dB, treble ").append(num(treble)).append(" dB")
         if (balance != 0f) append(", balance ").append(if (balance > 0) "right " else "left ").append(num(kotlin.math.abs(balance))).append(" dB")
         append('\n')
+        if (tilt != 0f) append("# Tilt ").append(String.format(Locale.ROOT, "%.2f", tilt)).append(" dB/octave\n")
         append(toParametric(curve))
     }
 
+    /** The format has no tilt, so that goes in as a few wide shelves. */
     fun toParametric(curve: EqCurve): String = buildString {
-        append("Preamp: ").append(num(curve.preamp)).append(" dB\n")
-        curve.filters.forEachIndexed { i, f ->
+        val (shelves, offset) = Tilt.filters(curve.tilt)
+        append("Preamp: ").append(num(curve.preamp + offset)).append(" dB\n")
+        (curve.filters + shelves).forEachIndexed { i, f ->
             val type = when (f.type) { FilterType.PEAK -> "PK"; FilterType.LOW_SHELF -> "LSC"; FilterType.HIGH_SHELF -> "HSC" }
             append("Filter ").append(i + 1).append(if (f.on) ": ON " else ": OFF ").append(type)
                 .append(" Fc ").append(f.freq.toInt()).append(" Hz Gain ").append(num(f.gain)).append(" dB Q ")
@@ -126,19 +129,20 @@ object EqText {
     private fun num(v: Float) = String.format(Locale.ROOT, "%.1f", v)
 }
 
-/** Quick bass and treble on top of any preset: a low shelf at 105 Hz and a high shelf at 8 kHz. */
+/** Quick bass, treble and tilt on top of any preset: a low shelf at 105 Hz, a high shelf at 8 kHz and a slope. */
 object Tone {
     const val RANGE = 6f
 
-    fun apply(curve: EqCurve, bass: Float, treble: Float): EqCurve {
+    fun apply(curve: EqCurve, bass: Float, treble: Float, tilt: Float = 0f): EqCurve {
         val b = if (bass.isNaN()) 0f else bass.coerceIn(-RANGE, RANGE)
         val t = if (treble.isNaN()) 0f else treble.coerceIn(-RANGE, RANGE)
-        if (b == 0f && t == 0f) return curve
+        val slope = Tilt.clean(tilt)
+        if (b == 0f && t == 0f && slope == 0f) return curve
         val extra = listOfNotNull(
             EqFilter(FilterType.LOW_SHELF, 105f, b, 0.71f).takeIf { b != 0f },
             EqFilter(FilterType.HIGH_SHELF, 8000f, t, 0.71f).takeIf { t != 0f },
         )
         // Extra boost lowers the preamp to keep headroom.
-        return EqCurve(curve.preamp - maxOf(b, t, 0f), curve.filters + extra)
+        return EqCurve(curve.preamp - maxOf(b, t, 0f) - Tilt.boost(slope), curve.filters + extra, Tilt.clean(curve.tilt + slope))
     }
 }

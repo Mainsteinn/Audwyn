@@ -1,0 +1,7 @@
+- Gece modu yüksek ve kısık bölümleri dengeler; ayarlanabilir limiter
+- Eğim kaydırıcısı: sıcaktan parlağa tek hareket
+- Kulaklık bağlanınca gürültü kontrolü kendiliğinden ayarlanabilir
+- Android 12+ için isteğe bağlı izinle AirPods pili
+- Bluetooth LE Audio kulaklıklar tanınır
+- "EQ çalışmıyor mu?" yardımı ve arka plan ayarı
+- Ses kontrolü tonları dinleme süresine sayılmaz

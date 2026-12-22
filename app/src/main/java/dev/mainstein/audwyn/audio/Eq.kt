@@ -4,6 +4,7 @@ import kotlinx.serialization.Serializable
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.log10
+import kotlin.math.log2
 import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -78,22 +79,54 @@ data class EqFilter(val type: FilterType, val freq: Float, val gain: Float, val 
 data class EqCurve(
     val preamp: Float = 0f,
     val filters: List<EqFilter> = emptyList(),
+    /** Slope around 1 kHz in dB per octave, on top of the filters (see [Tilt]). */
+    val tilt: Float = 0f,
 ) {
     /** Every gain (and the preamp) times [k] in 0..1: a gentler version of the same curve. */
     fun scaled(k: Float): EqCurve {
         val f = if (k.isFinite()) k.coerceIn(0f, 1f) else 1f
         if (f == 1f) return this
-        return EqCurve(preamp * f, filters.map { it.copy(gain = it.gain * f) })
+        return EqCurve(preamp * f, filters.map { it.copy(gain = it.gain * f) }, tilt * f)
     }
 
-    fun sanitized() = EqCurve((if (preamp.isNaN()) 0f else preamp).coerceIn(-EqFilter.MAX_GAIN, EqFilter.MAX_GAIN), filters.take(MAX_FILTERS).map { it.sanitized() })
+    fun sanitized() = EqCurve((if (preamp.isNaN()) 0f else preamp).coerceIn(-EqFilter.MAX_GAIN, EqFilter.MAX_GAIN), filters.take(MAX_FILTERS).map { it.sanitized() }, Tilt.clean(tilt))
 
-    fun responseDb(f: Double): Double = filters.sumOf { it.responseDb(f) }
+    fun responseDb(f: Double): Double = filters.sumOf { it.responseDb(f) } + Tilt.db(tilt, f)
 
     companion object {
         const val MAX_FILTERS = 20
         val FLAT = EqCurve()
     }
+}
+
+/** One slope over the whole range, pivoting at 1 kHz: brighter above and leaner below, or the other way round. */
+object Tilt {
+    /** Steepest slope, in dB per octave. */
+    const val RANGE = 1.5f
+
+    fun clean(tilt: Float): Float = if (tilt.isFinite()) tilt.coerceIn(-RANGE, RANGE) else 0f
+
+    fun db(tilt: Float, f: Double): Double {
+        val t = clean(tilt)
+        return if (t == 0f || !(f > 0.0) || f.isInfinite()) 0.0 else t * log2(f / 1000.0)
+    }
+
+    /** The largest boost it causes between 20 Hz and 20 kHz. */
+    fun boost(tilt: Float): Float = maxOf(db(tilt, 20.0), db(tilt, 20_000.0)).toFloat()
+
+    /**
+     * Nearly the same slope from ordinary filters, for text formats that have no tilt: a staircase of wide high
+     * shelves two octaves apart, and the offset in dB that puts 1 kHz back at zero.
+     */
+    fun filters(tilt: Float): Pair<List<EqFilter>, Float> {
+        val t = clean(tilt)
+        if (t == 0f) return emptyList<EqFilter>() to 0f
+        val shelves = STEPS.map { EqFilter(FilterType.HIGH_SHELF, it, 2 * t, SHELF_Q) }
+        return shelves to -shelves.sumOf { it.responseDb(1000.0) }.toFloat()
+    }
+
+    private val STEPS = listOf(31.25f, 125f, 500f, 2000f, 8000f)
+    private const val SHELF_Q = 0.5f
 }
 
 /** Log-spaced band edges shared by the audio engine and the graphs. */

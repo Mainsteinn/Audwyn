@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothA2dp
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothLeAudio
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.content.BroadcastReceiver
@@ -44,7 +45,7 @@ data class Headset(
 }
 
 /**
- * Tracks the connected A2DP headset: its name, the battery level Android reads over HFP, the codec, and (for
+ * Tracks the headset connected over A2DP or LE Audio: its name, the battery level Android reads over HFP, the codec, and (for
  * brands with a known protocol) the per-earbud and case battery plus noise control.
  * Must be created and used on the main thread.
  */
@@ -59,7 +60,11 @@ class HeadsetMonitor(private val context: Context) {
 
     private val main = Handler(Looper.getMainLooper())
     private val adapter: BluetoothAdapter? = context.getSystemService(BluetoothManager::class.java)?.adapter
-    private var a2dp: BluetoothA2dp? = null
+    private var a2dp: BluetoothProfile? = null
+    /** Bluetooth LE Audio, Android 13 and newer. */
+    private var leAudio: BluetoothProfile? = null
+    /** The profiles each headset plays over now: one that joins on both A2DP and LE Audio arrives only once. */
+    private val live = HashMap<String, MutableSet<Int>>()
     @Volatile private var link: ControlLink? = null
     /** Recent traffic with the headset, for the shareable report in Settings. */
     val log = LinkLog()
@@ -82,18 +87,47 @@ class HeadsetMonitor(private val context: Context) {
         closeLink()
         if (on) _headset.update { h -> h?.copy(brand = null, link = HELD, linking = false) }
         if (started) refresh()
+        updateScan()
+    }
+
+    private val airPods by lazy { if (Build.VERSION.SDK_INT >= 31) AirPodsScanner(adapter, ::onAirPods) else null }
+    private val _scanPermitted = MutableStateFlow(mayScan(context))
+    /** Whether the optional scan permission for AirPods battery is granted, as last checked. */
+    val scanPermitted: StateFlow<Boolean> = _scanPermitted.asStateFlow()
+
+    /** Reads AirPods' broadcasts while they are the headset shown, nothing holds the link and the user allowed scanning. */
+    fun updateScan() {
+        val allowed = mayScan(context).also { _scanPermitted.value = it }
+        if (Build.VERSION.SDK_INT < 31) return
+        val h = _headset.value
+        if (started && allowed && !holdLink && h != null && h.headphones && AirPodsParser.matches(h.name)) airPods?.start()
+        else if (allowed || airPods?.running == true) airPods?.stop()
+    }
+
+    private fun onAirPods(status: AirPodsParser.Status) = _headset.update { h ->
+        val before = h?.brand
+        if (h == null || !AirPodsParser.matches(h.name) || (before != null && before.protocol != AirPodsParser.PROTOCOL)) h
+        else h.copy(brand = status.toState(before))
     }
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, intent: Intent) {
             val device = runCatching { intent.device() }.getOrNull() ?: return
             when (intent.action) {
-                BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED -> {
+                BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED, LE_CONNECTION -> {
+                    val profile = if (intent.action == LE_CONNECTION) BluetoothProfile.LE_AUDIO else BluetoothProfile.A2DP
                     val st = intent.getIntExtra(BluetoothProfile.EXTRA_STATE, -1)
                     // refresh() also rebuilds the list of connected headsets, for whichever one came or went.
                     // A headset that just connected becomes the one shown, and stays so: refresh() won't switch back.
-                    if (st == BluetoothProfile.STATE_CONNECTED) { arrived = device.address to SystemClock.elapsedRealtime(); preferred = device.address; select(device); updateList(device); _arrivals.tryEmit(device.address) }
-                    else if (st == BluetoothProfile.STATE_DISCONNECTED) refresh()
+                    if (st == BluetoothProfile.STATE_CONNECTED) {
+                        val first = live[device.address].isNullOrEmpty()
+                        live.getOrPut(device.address) { HashSet() } += profile
+                        if (first) { arrived = device.address to SystemClock.elapsedRealtime(); preferred = device.address }
+                        if (first || _headset.value?.address == device.address) select(device)
+                        updateList(device)
+                        updateScan()
+                        if (first) _arrivals.tryEmit(device.address)
+                    } else if (st == BluetoothProfile.STATE_DISCONNECTED) { gone(device.address, profile); refresh() }
                 }
                 ACTION_BATTERY_LEVEL_CHANGED -> {
                     val level = intent.getIntExtra(EXTRA_BATTERY_LEVEL, -1)
@@ -131,27 +165,50 @@ class HeadsetMonitor(private val context: Context) {
             addAction(BluetoothDevice.ACTION_NAME_CHANGED)
             addAction(BluetoothDevice.ACTION_UUID)
             if (Build.VERSION.SDK_INT >= 30) addAction(BluetoothDevice.ACTION_ALIAS_CHANGED)
+            if (Build.VERSION.SDK_INT >= 33) addAction(LE_CONNECTION)
         }
         // These come from the Bluetooth stack, which runs under its own uid, so the receiver has to be exported.
         // All of these are protected broadcasts that ordinary apps can't send, and every value is range-checked.
         ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
-        runCatching { adapter?.getProfileProxy(context, object : BluetoothProfile.ServiceListener {
-            override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
-                // The answer can arrive after stop(): give the proxy straight back.
-                if (!started) { adapter?.closeProfileProxy(profile, proxy); return }
-                a2dp = proxy as? BluetoothA2dp ?: return
-                refresh()
-            }
-            override fun onServiceDisconnected(profile: Int) { a2dp = null }
-        }, BluetoothProfile.A2DP) }
+        runCatching { adapter?.getProfileProxy(context, proxies, BluetoothProfile.A2DP) }
+        // Phones without LE Audio just answer false.
+        if (Build.VERSION.SDK_INT >= 33) runCatching { adapter?.getProfileProxy(context, proxies, BluetoothProfile.LE_AUDIO) }
     }
+
+    private val proxies = object : BluetoothProfile.ServiceListener {
+        override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
+            // The answer can arrive after stop(): give the proxy straight back.
+            if (!started) { adapter?.closeProfileProxy(profile, proxy); return }
+            if (profile == BluetoothProfile.LE_AUDIO) leAudio = proxy else a2dp = proxy
+            devicesOf(proxy).forEach { live.getOrPut(it.address) { HashSet() } += profile }
+            refresh()
+        }
+        override fun onServiceDisconnected(profile: Int) {
+            if (profile == BluetoothProfile.LE_AUDIO) leAudio = null else a2dp = null
+            live.keys.toList().forEach { gone(it, profile) }
+        }
+    }
+
+    private fun gone(address: String, profile: Int) {
+        val on = live[address] ?: return
+        on -= profile
+        if (on.isEmpty()) live -= address
+    }
+
+    private fun devicesOf(proxy: BluetoothProfile?): List<BluetoothDevice> = runCatching { proxy?.connectedDevices }.getOrNull().orEmpty()
+
+    /** Every connected headset once, whichever profile it plays over. */
+    internal fun connectedDevices(): List<BluetoothDevice> = (devicesOf(a2dp) + devicesOf(leAudio)).distinctBy { it.address }
 
     fun stop() {
         if (!started) return
         started = false
         runCatching { context.unregisterReceiver(receiver) }
-        a2dp?.let { adapter?.closeProfileProxy(BluetoothProfile.A2DP, it) }
+        a2dp?.let { runCatching { adapter?.closeProfileProxy(BluetoothProfile.A2DP, it) } }
         a2dp = null
+        leAudio?.let { runCatching { adapter?.closeProfileProxy(BluetoothProfile.LE_AUDIO, it) } }
+        leAudio = null
+        live.clear()
         closeLink()
         _headset.value = null
     }
@@ -163,7 +220,7 @@ class HeadsetMonitor(private val context: Context) {
     /** Starts the control link of the current headset over, after it was lost or nothing answered. Sound isn't touched. */
     fun reconnect() {
         val address = _headset.value?.takeIf { it.canRetry }?.address ?: return
-        val device = runCatching { a2dp?.connectedDevices }.getOrNull()?.firstOrNull { it.address == address } ?: return
+        val device = connectedDevices().firstOrNull { it.address == address } ?: return
         restart(device)
     }
 
@@ -171,6 +228,7 @@ class HeadsetMonitor(private val context: Context) {
         closeLink()
         _headset.update { h -> if (h != null && h.address == device.address) h.copy(brand = null, link = null, linking = false) else h }
         select(device)
+        updateScan()
     }
 
     /** The services Android didn't know at first have arrived: unless a protocol already answered, try again with them. */
@@ -196,18 +254,19 @@ class HeadsetMonitor(private val context: Context) {
 
     /** Rebuilds the list of connected headsets; [joining] is counted even if the profile doesn't list it yet. */
     private fun updateList(joining: BluetoothDevice? = null) {
-        val connected = runCatching { a2dp?.connectedDevices }.getOrNull().orEmpty().let { l ->
+        val connected = connectedDevices().let { l ->
             if (joining != null && l.none { it.address == joining.address }) l + joining else l
         }
         _connected.value = if (hasPermission()) connected.map { it.address to runCatching { nameOf(it) }.getOrDefault(it.address) } else emptyList()
     }
 
     fun refresh() {
-        val connected = runCatching { a2dp?.connectedDevices }.getOrNull().orEmpty()
+        val connected = connectedDevices()
         updateList()
         val current = _headset.value?.address
         val pick = connected.firstOrNull { it.address == preferred } ?: connected.firstOrNull { it.address == current } ?: connected.firstOrNull()
         if (pick == null) { closeLink(); _headset.value = null } else select(pick)
+        updateScan()
     }
 
     private fun select(device: BluetoothDevice) {
@@ -221,7 +280,7 @@ class HeadsetMonitor(private val context: Context) {
         val name = nameOf(device)
         val headphones = Brands.isHeadphones(runCatching { device.bluetoothClass?.deviceClass }.getOrNull())
         val prev = _headset.value
-        _headset.value = if (prev != null && prev.address == device.address) prev.copy(name = name)
+        _headset.value = if (prev != null && prev.address == device.address) prev.copy(name = name, codec = codecOf(device) ?: prev.codec)
         else Headset(device.address, name, battery = batteryOf(device), codec = codecOf(device), headphones = headphones)
         if (linkAddress != device.address) {
             closeLink()
@@ -292,6 +351,7 @@ class HeadsetMonitor(private val context: Context) {
         link?.close()
         link = null
         linkAddress = null
+        if (Build.VERSION.SDK_INT >= 31) airPods?.stop()
     }
 
     private fun nameOf(d: BluetoothDevice): String = runCatching {
@@ -304,6 +364,8 @@ class HeadsetMonitor(private val context: Context) {
     }.getOrNull()
 
     private fun codecOf(d: BluetoothDevice): CodecInfo? = runCatching {
+        // LE Audio has one codec, and A2DP would answer with whatever it used last.
+        if (devicesOf(leAudio).any { it.address == d.address } && devicesOf(a2dp).none { it.address == d.address }) return LC3
         val proxy = a2dp ?: return null
         CodecInfo.from(proxy.javaClass.getMethod("getCodecStatus", BluetoothDevice::class.java).invoke(proxy, d))
     }.getOrNull()
@@ -313,6 +375,9 @@ class HeadsetMonitor(private val context: Context) {
         else @Suppress("DEPRECATION") getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
 
     companion object {
+        /** BluetoothLeAudio.ACTION_LE_AUDIO_CONNECTION_STATE_CHANGED, a compile-time constant, so older phones never load the class. */
+        private const val LE_CONNECTION = BluetoothLeAudio.ACTION_LE_AUDIO_CONNECTION_STATE_CHANGED
+        private val LC3 = CodecInfo(5, 0, 0, 0)
         private const val RFCOMM = 0
         private const val GATT = 1
         private const val SETTLE_MS = 4_000L

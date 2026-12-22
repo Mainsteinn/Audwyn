@@ -96,10 +96,10 @@ fun AudwynTheme(dynamic: Boolean = false, mode: Int = AppTheme.SYSTEM, content: 
     }
     val scheme = if (dark) darkColorScheme(
         primary = p.primary, onPrimary = p.onPrimary, secondary = p.accent, background = p.bg, surface = p.surface,
-        onBackground = p.text, onSurface = p.text, surfaceVariant = p.soft, outline = p.line,
+        onBackground = p.text, onSurface = p.text, surfaceVariant = p.soft, outline = p.line, surfaceContainerHigh = p.surface,
     ) else lightColorScheme(
         primary = p.primary, onPrimary = p.onPrimary, secondary = p.accent, background = p.bg, surface = p.surface,
-        onBackground = p.text, onSurface = p.text, surfaceVariant = p.soft, outline = p.line,
+        onBackground = p.text, onSurface = p.text, surfaceVariant = p.soft, outline = p.line, surfaceContainerHigh = p.surface,
     )
     CompositionLocalProvider(LocalPalette provides p) {
         MaterialTheme(colorScheme = scheme, content = content)

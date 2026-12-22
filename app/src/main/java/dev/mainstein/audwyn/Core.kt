@@ -102,6 +102,9 @@ class Core private constructor(val context: Context) {
     /** True while the hearing test plays: the system-wide EQ steps aside so it doesn't colour the test tones. */
     val hearingTest = kotlinx.coroutines.flow.MutableStateFlow(false)
 
+    /** True while a sound check tone plays. The EQ stays on, unlike in the hearing test; only listening time stops. */
+    val soundCheck = kotlinx.coroutines.flow.MutableStateFlow(false)
+
     /** Called whenever what the widget or tiles show may have changed. */
     var onSurfacesChanged: (() -> Unit)? = null
 
@@ -140,6 +143,13 @@ class Core private constructor(val context: Context) {
                 val pct = store.state.value.devices[key]?.connectVolume ?: return@collectLatest
                 kotlinx.coroutines.delay(1500)
                 if (target.value?.key == key) volume.set(pct)
+            }
+        }
+        scope.launch {
+            // Noise control on connect: once per connection, so a later change on the headset or in the app stays.
+            monitor.arrivals.collectLatest { key ->
+                val mode = store.state.value.devices[key]?.connectNoise ?: return@collectLatest
+                dev.mainstein.audwyn.bt.ConnectNoise.apply(key, mode, monitor.headset) { monitor.setNoise(it) }
             }
         }
         scope.launch {
@@ -210,9 +220,9 @@ class Core private constructor(val context: Context) {
         PresetKind.SAVED -> store.state.value.saved[ref.name] ?: p.custom
     }
 
-    /** The curve a device actually plays: its preset plus the quick bass and treble. */
+    /** The curve a device actually plays: its preset plus the quick bass, treble and tilt. */
     fun effectiveCurve(p: DeviceProfile, ref: PresetRef = p.preset): EqCurve =
-        dev.mainstein.audwyn.audio.Tone.apply(curveOf(ref, p).scaled(p.strength), p.bass, p.treble)
+        dev.mainstein.audwyn.audio.Tone.apply(curveOf(ref, p).scaled(p.strength), p.bass, p.treble, p.tilt)
 
     /** What the headset plays without per-app rules: the curve with tone and, when on, dynamic loudness at [volume]. */
     fun playedCurve(p: DeviceProfile, volume: Float = this.volume.level.value): EqCurve {
@@ -232,7 +242,7 @@ class Core private constructor(val context: Context) {
     /** The bands and preamp [p] plays with [ref], loudness, hearing correction and balance included. */
     fun output(p: DeviceProfile, ref: PresetRef = p.preset, state: AppState = store.state.value): EqOutput {
         val base = curveOf(ref, p).scaled(p.strength)
-        val toned = dev.mainstein.audwyn.audio.Tone.apply(base, p.bass, p.treble)
+        val toned = dev.mainstein.audwyn.audio.Tone.apply(base, p.bass, p.treble, p.tilt)
         val curve = if (p.loudness) dev.mainstein.audwyn.audio.Loudness.apply(toned, volume.level.value) else toned
         val hearing = (p.hearing ?: state.hearing).takeIf { p.hearingCorrection && it.isValid }
         val response = Bands.response(curve)
@@ -246,7 +256,7 @@ class Core private constructor(val context: Context) {
         // Keep headroom for the largest boost; the limiter only has to catch what's left. The tone controls' own
         // preamp cut (meant for exported curves) is left out: the real boost already covers them.
         val preamp = minOf(base.preamp, -boost).coerceAtLeast(-24f)
-        return EqOutput(true, preamp, left, right)
+        return EqOutput(true, preamp, left, right, p.nightMode, p.limiter, p.limiterThreshold)
     }
 
     companion object {

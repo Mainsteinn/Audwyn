@@ -53,6 +53,8 @@ object Backup {
                 measurement = p.measurement?.take(100),
                 strength = (if (p.strength.isFinite()) p.strength else 1f).coerceIn(0f, 1f),
                 connectVolume = p.connectVolume?.coerceIn(0, 100),
+                limiterThreshold = (if (p.limiterThreshold.isFinite()) p.limiterThreshold else -0.5f).coerceIn(AppState.LIMITER, 0f),
+                tilt = dev.mainstein.audwyn.audio.Tilt.clean(p.tilt),
                 hearing = p.hearing?.let(::hearing)?.takeIf { it.isValid },
             )
         },

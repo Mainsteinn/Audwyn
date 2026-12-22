@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -118,6 +119,52 @@ class ScreenshotTest {
 
     @Config(qualifiers = "+tr")
     @Test fun deviceTurkish() = shot(Tab.DEVICE, "device-tr")
+
+    @Config(qualifiers = "+tr")
+    @Test fun equalizerTurkish() = shot(Tab.SOUND, "equalizer-tr")
+
+    @Config(qualifiers = "+tr")
+    @Test fun hearingTurkish() = shot(Tab.TOOLS, "hearing-tr", tool = dev.mainstein.audwyn.ui.Tool.HEARING)
+
+    @Config(qualifiers = "+tr")
+    @Test fun toolsTurkish() = shot(Tab.TOOLS, "tools-tr")
+
+    @Config(qualifiers = "+tr")
+    @Test fun oledTurkish() = shot(Tab.DEVICE, "device-oled-tr", mode = oled)
+
+    @Test fun playback() = shot(Tab.SETTINGS, "settings-playback", page = dev.mainstein.audwyn.ui.SettingsPage.PLAYBACK)
+
+    /** The Tone section, with the night mode, limiter, tilt and connect settings. */
+    @Test fun tone() {
+        core.store.updateDevice("00:11:22:33:44:55") { it.copy(nightMode = true, tilt = 0.5f, connectNoise = NoiseMode.ANC) }
+        compose.setContent { AudwynTheme { App(core, {}, Tab.SOUND) } }
+        compose.onNodeWithText("Tone").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.waitForIdle()
+        compose.onNodeWithText("Night mode").performScrollTo()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/tone.png")
+        compose.onNodeWithText("Noise control when it connects").performScrollTo()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/tone-connect.png")
+        core.store.updateDevice("00:11:22:33:44:55") { it.copy(nightMode = false, tilt = 0f, connectNoise = null) }
+    }
+
+    @Test fun eqHelp() {
+        compose.setContent { AudwynTheme { App(core, {}, Tab.SOUND) } }
+        compose.onNodeWithText("EQ not working?").performScrollTo().performClick()
+        compose.waitForIdle()
+        com.github.takahirom.roborazzi.captureScreenRoboImage("build/outputs/roborazzi/eq-help.png")
+    }
+
+    /** AirPods without the scan permission get the offer; other headsets never do. */
+    @Test fun airPodsOffer() {
+        val sony = core.monitor.headset.value
+        core.monitor.showForTest(Headset("00:11:22:33:44:56", "AirPods Pro", battery = 70))
+        shot(Tab.DEVICE, "device-airpods")
+        compose.onNodeWithText("AirPods battery").assertExists()
+        core.monitor.showForTest(sony)
+        compose.waitForIdle()
+        compose.onNodeWithText("AirPods battery").assertDoesNotExist()
+        core.reset("00:11:22:33:44:56")
+    }
 
     @Config(qualifiers = "+de")
     @Test fun equalizerGerman() = shot(Tab.SOUND, "equalizer-de")

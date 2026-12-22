@@ -194,6 +194,7 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit, 
             }
         }
         BatteryCard(core, h)
+        if (android.os.Build.VERSION.SDK_INT >= 31) AirPodsCard(core, h)
         NoiseCard(core, h)
         h.brand?.extras?.takeIf { it.isNotEmpty() }?.let { ControlsCard(core, it) }
         if (android.os.Build.VERSION.SDK_INT >= 33) SpatialCard(h.address)
@@ -313,6 +314,29 @@ internal fun RetryRow(core: Core, h: Headset) {
     }
 }
 
+/** Only for AirPods: offers the optional permission their battery levels need. Nobody else is ever asked for it. */
+@androidx.annotation.RequiresApi(31)
+@Composable
+private fun AirPodsCard(core: Core, h: Headset) {
+    val allowed by core.monitor.scanPermitted.collectAsState()
+    var asked by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {
+        asked = true
+        core.monitor.updateScan()
+    }
+    if (allowed || !h.headphones || h.link == dev.mainstein.audwyn.bt.HeadsetMonitor.HELD || !dev.mainstein.audwyn.bt.AirPodsParser.matches(h.name)) return
+    Card {
+        Title(S(R.string.airpods_battery))
+        Spacer(Modifier.height(4.dp))
+        Sub(S(R.string.airpods_battery_text), maxLines = 5)
+        Spacer(Modifier.height(12.dp))
+        // After a refusal Android may not ask again: the app's settings page always works.
+        if (asked) SecondaryButton(S(R.string.app_settings)) { openAppSettings(context) }
+        else SecondaryButton(S(R.string.allow)) { ask.launch(android.Manifest.permission.BLUETOOTH_SCAN) }
+    }
+}
+
 @Composable
 private fun NoiseCard(core: Core, h: Headset) {
     val modes = h.brand?.noiseModes.orEmpty()
@@ -323,7 +347,7 @@ private fun NoiseCard(core: Core, h: Headset) {
         if (modes.isEmpty()) {
             Sub(
                 when {
-                    b != null -> S(R.string.the_headset_hasn_t_reported_noise)
+                    b != null && b.protocol != dev.mainstein.audwyn.bt.AirPodsParser.PROTOCOL -> S(R.string.the_headset_hasn_t_reported_noise)
                     h.linking -> S(R.string.connecting_controls)
                     else -> S(R.string.not_available_for_this_model_yet)
                 },
@@ -512,9 +536,7 @@ private fun WelcomeCard(core: Core) {
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!free) SecondaryButton(S(R.string.app_battery_settings)) {
-                runCatching {
-                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", context.packageName, null)))
-                }
+                openAppSettings(context)
             }
             PrimaryButton(S(R.string.got_it)) { core.store.update { it.copy(onboarded = true) } }
         }

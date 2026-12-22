@@ -69,7 +69,7 @@ class PlaybackWatch(context: Context, private val core: Core) {
             }
         }
         // Audwyn's own test tones aren't listening.
-        combine(playing, core.hearingTest, app, core.target.map { it?.key }) { on, testing, pkg, t -> Triple(on && !testing, pkg, t) }
+        combine(playing, core.hearingTest, core.soundCheck, app, core.target.map { it?.key }) { on, testing, checking, pkg, t -> Triple(on && !testing && !checking, pkg, t) }
             .distinctUntilChanged().collectLatest { (on, pkg, t) ->
                 step(on, pkg, t)
                 // Saved once a minute while something plays, so a killed process loses at most that.

@@ -1,0 +1,7 @@
+- Night mode evens out loud and quiet parts; adjustable limiter
+- Tilt slider: from warm to bright in one move
+- Noise control can set itself when a headset connects
+- AirPods battery on Android 12+, with an optional permission
+- Bluetooth LE Audio headsets are recognised
+- "EQ not working?" help and a background use setting
+- Sound check tones no longer count as listening time

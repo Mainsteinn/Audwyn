@@ -10,7 +10,7 @@ import com.code_intelligence.jazzer.api.FuzzedDataProvider
 object ProtocolFuzzer {
     @JvmStatic
     fun fuzzerTestOneInput(data: FuzzedDataProvider) {
-        val target = data.consumeInt(0, FuzzTargets.factories.size - 1)
+        val target = data.consumeInt(0, FuzzTargets.count - 1)
         val noise = data.consumeInt(0, 2)
         val chunks = ArrayList<ByteArray>()
         while (data.remainingBytes() > 0 && chunks.size < 32) chunks.add(data.consumeBytes(data.consumeInt(1, 256)))
