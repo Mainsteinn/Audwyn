@@ -1,27 +1,54 @@
-<p align="center"><img src="docs/banner.webp" alt="Audwyn: one offline companion app for all your wireless headphones"></p>
-
-<p align="center">Measured EQ for thousands of models, battery, noise control and a hearing test.<br>No internet permission, no accounts, no ads.</p>
+<p align="center"><img src="docs/banner.webp" alt="Audwyn: one app for all your wireless headphones"></p>
 
 <p align="center">
   <b><a href="https://github.com/Mainsteinn/Audwyn/releases/latest">Download the APK</a></b> ·
   <a href="#features">Features</a> ·
   <a href="#supported-headphones">Supported headphones</a> ·
   <a href="#getting-started">Getting started</a> ·
+  <a href="#security-checks">Security</a> ·
   <a href="#privacy">Privacy</a>
 </p>
 
 <p align="center">
   <a href="https://github.com/Mainsteinn/Audwyn/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Mainsteinn/Audwyn?color=1F3A5F&label=release"></a>
   <img alt="Android 9+" src="https://img.shields.io/badge/Android-9%2B-1F3A5F">
-  <img alt="AutoEq models" src="https://img.shields.io/badge/EQ%20presets-6%2C032%20models-4F86C6">
   <img alt="No internet permission" src="https://img.shields.io/badge/internet%20permission-none-4F86C6">
   <img alt="License GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-6B7686">
-  <a href="https://scorecard.dev/viewer/?uri=github.com/Mainsteinn/Audwyn"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/Mainsteinn/Audwyn/badge"></a>
-  <a href="https://www.bestpractices.dev/projects/18461"><img alt="OpenSSF Best Practices" src="https://www.bestpractices.dev/projects/18461/badge"></a>
-  <a href="https://github.com/Mainsteinn/Audwyn/actions/workflows/lint.yml"><img alt="Lint" src="https://github.com/Mainsteinn/Audwyn/actions/workflows/lint.yml/badge.svg"></a>
 </p>
 
+Audwyn recognises your headphones when they connect, loads a measured EQ for that model, and brings battery and noise control of many brands into one place. It has no internet permission, so everything stays on your phone.
+
+<p align="center"><img src="docs/screenshots/themes.webp" alt="The Device screen in the light, dark and OLED themes: battery of each earbud and the case, noise control and the equalizer"></p>
+
 ## Features
+
+### Sound
+
+- **Measured EQ for 6,032 models** from the [AutoEq](https://github.com/jaakkopasanen/AutoEq) project, matched by name when your headphones connect.
+- **Your own curve**, with ten simple sliders or full parametric control. Save it by name, compare with a held A/B button, import and export.
+- **Hearing test**: three minutes, then a gentle correction for each ear.
+- **Presets per app**, and a separate profile for every headset, wired ones and USB-C DACs included.
+
+<p align="center"><img src="docs/screenshots/sound.webp" alt="Measured EQ, the ten-band editor and the hearing test"></p>
+
+### Headset
+
+- **Battery** of each earbud and the case on [supported brands](#supported-headphones), with a graph, time left and low battery alerts.
+- **Off, Transparency and ANC** from the app, a home screen widget or a Quick Settings tile.
+- **Codec** in use, with sample rate and bit rate.
+- **Extras** where the headset offers them: find my earbuds, touch lock, adaptive and wind ANC, pause when taken out.
+
+### Every day
+
+- **Listening time** per day, app and headset. Optional, and no special permission needed.
+- **Sound check and microphone test**, to hear what your headphones and your callers hear.
+- **Light, dark and pure black OLED themes**, or your wallpaper's colours.
+- **English, German, Turkish and French.**
+
+<p align="center"><img src="docs/screenshots/tools.webp" alt="Tools, listening time and settings"></p>
+
+<details>
+<summary><b>Every feature in detail</b></summary>
 
 | | |
 |---|---|
@@ -31,7 +58,7 @@
 | **Import and export** | Share your EQ as Equalizer APO parametric text or GraphicEQ, or a headset's whole sound profile as readable text, and import any of them from a file or the clipboard. |
 | **Listening time** | Optional and off until you turn it on: minutes per day over the last 7 or 30 days, which apps you listen with most and on which headset. Only durations are stored, never song names, for 30 days on the phone. It needs no permission: Android tells apps whether media is playing, and players that announce themselves are listed by name; the rest count as other apps. |
 | **Hearing test** | A three-minute test plays tones (steady or beeping) in each ear and adds a gentle correction for what you hear less well, compared with normal hearing. Each headset keeps its own result; you can step back a tone and preview the corrected EQ before saving. A sound check plays left, right, in-phase and out-of-phase tones and a 20 Hz–20 kHz sweep that can drop a cut on a harsh peak. |
-| **Battery** | Headset battery on every model that reports it, and each earbud plus the case on supported brands, each in its own ring with a small icon that shows whether the earbud is in your ear. A 24-hour graph, an estimate of the time left, low battery alerts (for the case too, if you like), colour-coded levels and, if you like, the battery on the lock screen. |
+| **Battery** | Headset battery on every model that reports it, and each earbud plus the case on supported brands, each in its own ring that also shows whether the earbud is in your ear, on headsets that report it reliably. A 24-hour graph, an estimate of the time left, low battery alerts (for the case too, if you like), colour-coded levels and, if you like, the battery on the lock screen. |
 | **Noise control** | Off, Transparency and ANC with one tap, with the familiar Android icons, from the app, the widget or a Quick Settings tile, over classic Bluetooth or Bluetooth LE. |
 | **Codec** | Shows the Bluetooth codec, sample rate and bit rate in use: SBC, AAC, aptX, aptX HD, LDAC, LC3. |
 | **A profile per headset** | Every headset keeps its own EQ and switches automatically when it connects. With two headsets connected, pick which one to control. Wired headphones and USB-C DACs get profiles too, and saved headsets can be edited while they're away. With a Bluetooth device and wired headphones both connected, the EQ follows the one that plays (Android 13 and newer). Each can set the media volume when it connects. |
@@ -45,18 +72,7 @@
 | **Widget and tiles** | Battery, charging, noise control and an EQ switch on the home screen in light, dark, OLED black or your wallpaper colours; the larger size adds one-tap presets, and there is a one-row size too. EQ and noise control in Quick Settings. |
 | **Works with the maker's app** | Only one app can use the earbud controls at a time. Turn on *Share with the headset's own app* and Audwyn uses them only while it is open, so Galaxy Wearable and other makers' apps can connect the rest of the time. |
 
-## Screenshots
-
-<p align="center">
-  <img src="docs/screenshots/device.webp" width="220" alt="Device dashboard">
-  <img src="docs/screenshots/device-dark.webp" width="220" alt="Device dashboard in dark mode">
-  <img src="docs/screenshots/equalizer.webp" width="220" alt="Equalizer">
-  <img src="docs/screenshots/equalizer-bands.webp" width="220" alt="Equalizer bands and templates">
-  <img src="docs/screenshots/tools.webp" width="220" alt="Tools">
-  <img src="docs/screenshots/listening.webp" width="220" alt="Listening time">
-  <img src="docs/screenshots/hearing.webp" width="220" alt="Hearing test">
-  <img src="docs/screenshots/settings.webp" width="220" alt="Settings">
-</p>
+</details>
 
 ## Supported headphones
 
@@ -78,7 +94,7 @@ Brand protocols come from open documentation and open-source projects, and more 
 
 1. Download `Audwyn-X.Y.Z.apk` from the [latest release](https://github.com/Mainsteinn/Audwyn/releases/latest) and open it. Android asks once to allow installs from your browser or file manager.
 2. Open Audwyn and allow **Nearby devices** so it can see your headphones. Notifications are optional: they show the status and battery alerts.
-3. Connect your headphones. Audwyn finds the model and turns on its measured EQ; switch it off or pick another preset on the Equalizer tab.
+3. Connect your headphones. Audwyn finds the model and turns on its measured EQ; switch it off or pick another preset on the Sound tab.
 
 To hear about new versions, open the repository on GitHub, choose **Watch › Custom › Releases**, and GitHub tells you when one comes out. In the app, Settings › Check for updates opens the latest release (Audwyn itself never goes online).
 
@@ -125,13 +141,19 @@ Audwyn isn't in either catalogue yet, but the repository is laid out for them: G
 
 ## Security checks
 
+<p>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/Mainsteinn/Audwyn"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/Mainsteinn/Audwyn/badge"></a>
+  <a href="https://www.bestpractices.dev/projects/18461"><img alt="OpenSSF Best Practices" src="https://www.bestpractices.dev/projects/18461/badge"></a>
+  <a href="https://github.com/Mainsteinn/Audwyn/actions/workflows/lint.yml"><img alt="Lint" src="https://github.com/Mainsteinn/Audwyn/actions/workflows/lint.yml/badge.svg"></a>
+</p>
+
 You don't have to take the APK on trust:
 
 - **Built in the open.** Every release APK is built from this repository by [GitHub Actions](https://github.com/Mainsteinn/Audwyn/actions/workflows/android.yml), not on a personal computer, and carries a signed build provenance attestation, also attached to the release as `Audwyn-X.Y.Z.intoto.jsonl`. `gh attestation verify Audwyn-X.Y.Z.apk -R Mainsteinn/Audwyn` proves which commit and workflow produced your file.
 - **VirusTotal.** Each release APK is scanned by VirusTotal's antivirus engines after it is published and again every Monday. The result and a link to the full report are at the end of the [release notes](https://github.com/Mainsteinn/Audwyn/releases/latest).
 - **Static analysis.** Android lint, with its security checks, runs on every change and once a week; findings go to GitHub code scanning. The unit tests run before every build, and every headset protocol parser is fuzzed with [Jazzer](https://github.com/CodeIntelligenceTesting/jazzer) each week and whenever a parser changes.
 - **OpenSSF Best Practices.** The project meets the [passing criteria](https://www.bestpractices.dev/projects/18461) of the OpenSSF Best Practices Badge.
-- **OpenSSF Scorecard.** The repository's security practices (pinned dependencies, token permissions, signed releases and more) are scored every week; the badge above links to the full report.
+- **OpenSSF Scorecard.** The repository's security practices (pinned dependencies, token permissions, signed releases and more) are scored every week; the badge here links to the full report.
 - **Same key every time.** The signing certificate fingerprint is listed under [Getting started](#getting-started).
 
 Found a security problem? Please report it privately as described in [SECURITY.md](SECURITY.md).
