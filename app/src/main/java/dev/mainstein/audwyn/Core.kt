@@ -111,6 +111,7 @@ class Core private constructor(val context: Context) {
     init {
         engine.resolver = ::resolve
         playback.start()
+        scope.launch { foreground.collect { monitor.setForeground(it) } }
         scope.launch { combine(target, foreground) { t, v -> t != null || v }.first { it }; loadDb() }
         scope.launch {
             // Battery and noise updates arrive every few seconds; only the settings, the headset and the presets change the EQ.

@@ -83,18 +83,23 @@ class AirPodsPicker {
     fun accept(from: String, model: Int, rssi: Int, now: Long): Boolean {
         if (rssi < MIN_RSSI || rssi > 20) return false
         val same = from == address
-        // The first model stays: a different one can only be someone else's.
-        if (address != null && !same && (model != this.model || (now - seen < SILENT_MS && rssi < this.rssi + MARGIN))) return false
+        // While the first one still talks, a different model can only be someone else's. After a silence the choice is
+        // open again, in case the first one was the stranger.
+        val silent = now - seen >= SILENT_MS
+        if (address != null && !same && !silent && (model != this.model || rssi < this.rssi + MARGIN)) return false
         if (address != null && same && model != this.model) return false
         address = from; this.model = model; this.rssi = rssi; seen = now
         return true
     }
+
+    /** Leaves out [ms] in which nobody listened. */
+    fun skip(ms: Long) { seen += ms }
 
     fun reset() { address = null }
 
     companion object {
         const val MIN_RSSI = -70
         private const val MARGIN = 15
-        private const val SILENT_MS = 30_000L
+        const val SILENT_MS = 30_000L
     }
 }

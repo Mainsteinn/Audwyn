@@ -10,44 +10,104 @@ import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 
-/** Listens for the battery status AirPods broadcast, in low power mode and only while asked to. Main thread. */
+/**
+ * Listens for the battery status AirPods broadcast, in low power mode and only while asked to. With Audwyn on screen it
+ * listens all the time; in the background only [WINDOW_MS] out of every minute, which still keeps the notification and
+ * widget fresh. Main thread.
+ */
 @SuppressLint("MissingPermission")
 @RequiresApi(31)
 internal class AirPodsScanner(private val adapter: BluetoothAdapter?, private val onStatus: (AirPodsParser.Status) -> Unit) {
+    private val main = Handler(Looper.getMainLooper())
+    private val picker = AirPodsPicker()
+    /** Wanted, also during the pauses in between, when [callback] is null. */
+    private var active = false
+    private var foreground = false
     private var callback: ScanCallback? = null
+    private var pausedAt = 0L
 
-    val running: Boolean get() = callback != null
+    private val pause = Runnable { endScan(); rest() }
+    private val wake = Runnable { listen() }
+
+    val running: Boolean get() = active
 
     fun start() {
-        if (callback != null) return
-        val scanner = runCatching { adapter?.bluetoothLeScanner }.getOrNull() ?: return
-        val picker = AirPodsPicker()
+        if (active) return
+        active = true
+        pausedAt = 0L
+        listen()
+    }
+
+    fun stop() {
+        active = false
+        main.removeCallbacks(pause)
+        main.removeCallbacks(wake)
+        endScan()
+        picker.reset()
+    }
+
+    fun setForeground(on: Boolean) {
+        if (foreground == on) return
+        foreground = on
+        if (!active) return
+        if (on) {
+            main.removeCallbacks(pause)
+            if (callback == null) listen()
+        } else if (callback != null) main.postDelayed(pause, WINDOW_MS) // Not at once: a short switch of apps restarts nothing.
+    }
+
+    private fun listen() {
+        main.removeCallbacks(wake)
+        if (!active || callback != null) return
+        // Silence during our own pause says nothing about the AirPods.
+        if (pausedAt != 0L) { picker.skip(SystemClock.elapsedRealtime() - pausedAt); pausedAt = 0L }
         val cb = object : ScanCallback() {
             override fun onScanResult(type: Int, result: ScanResult) {
-                // One last result can still arrive after stop().
+                // One last result can still arrive after the scan ended.
                 if (callback !== this) return
                 val status = AirPodsParser.parse(result.scanRecord?.getManufacturerSpecificData(AirPodsParser.APPLE)) ?: return
                 if (picker.accept(result.device.address, status.model, result.rssi, SystemClock.elapsedRealtime())) onStatus(status)
             }
-            override fun onScanFailed(code: Int) { if (callback === this) callback = null }
+            override fun onScanFailed(code: Int) {
+                if (callback !== this) return
+                callback = null
+                main.removeCallbacks(pause)
+                rest()
+            }
         }
         val filter = ScanFilter.Builder().setManufacturerData(
             AirPodsParser.APPLE, byteArrayOf(AirPodsParser.TYPE.toByte(), AirPodsParser.LENGTH.toByte()), byteArrayOf(-1, -1),
         ).build()
         val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_POWER).build()
         callback = cb
-        // Throws when Bluetooth is off or the permission was just taken back.
-        runCatching { scanner.startScan(listOf(filter), settings, cb) }.onFailure { callback = null }
+        // Throws when Bluetooth is off or the permission was just taken back; the scanner is null when it is off.
+        val ok = runCatching { adapter?.bluetoothLeScanner?.startScan(listOf(filter), settings, cb) }.getOrNull() != null
+        if (!ok) { callback = null; rest() } else if (!foreground) main.postDelayed(pause, WINDOW_MS)
     }
 
-    fun stop() {
+    /** Nothing until the next try: the pause in the background, and the wait after a scan that couldn't start. */
+    private fun rest() {
+        if (!active) return
+        pausedAt = SystemClock.elapsedRealtime()
+        main.postDelayed(wake, PAUSE_MS)
+    }
+
+    private fun endScan() {
         val cb = callback ?: return
         callback = null
         runCatching { adapter?.bluetoothLeScanner?.stopScan(cb) }
+    }
+
+    companion object {
+        /** One start a minute stays far below Android's limit of five in 30 seconds. */
+        const val WINDOW_MS = 10_000L
+        const val PAUSE_MS = 50_000L
     }
 }
 

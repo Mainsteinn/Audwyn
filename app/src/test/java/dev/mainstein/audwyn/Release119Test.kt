@@ -16,6 +16,7 @@ import dev.mainstein.audwyn.audio.Tilt
 import dev.mainstein.audwyn.audio.Tone
 import dev.mainstein.audwyn.bt.AirPodsParser
 import dev.mainstein.audwyn.bt.AirPodsPicker
+import dev.mainstein.audwyn.bt.AirPodsScanner
 import dev.mainstein.audwyn.bt.BrandState
 import dev.mainstein.audwyn.bt.ConnectNoise
 import dev.mainstein.audwyn.bt.Headset
@@ -171,6 +172,101 @@ class Release119Test {
         assertTrue(p.accept("mine, new address", 0x0E20, -62, 40_000))
     }
 
+    @Test fun aSilentStrangerGivesTheLockBack() {
+        val p = AirPodsPicker()
+        assertTrue(p.accept("stranger", 0x1420, -60, 0))
+        assertFalse(p.accept("mine", 0x0E20, -40, AirPodsPicker.SILENT_MS - 1))
+        assertTrue(p.accept("mine", 0x0E20, -65, AirPodsPicker.SILENT_MS))
+        assertFalse(p.accept("stranger", 0x1420, -40, AirPodsPicker.SILENT_MS + 1_000))
+        // A pause of our own isn't a silence of theirs.
+        p.skip(50_000)
+        assertFalse(p.accept("stranger", 0x1420, -40, AirPodsPicker.SILENT_MS + 51_000))
+        assertTrue(p.accept("mine", 0x0E20, -65, AirPodsPicker.SILENT_MS + 52_000))
+    }
+
+    @Test fun airPodsAreHeardOnceAMinuteInTheBackground() {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
+        val adapter = BluetoothAdapter.getDefaultAdapter()
+        shadowOf(adapter).setState(BluetoothAdapter.STATE_ON)
+        val radio = shadowOf(adapter.bluetoothLeScanner)
+        val looper = shadowOf(android.os.Looper.getMainLooper())
+        fun wait(s: Long) = looper.idleFor(java.time.Duration.ofSeconds(s))
+        fun on() = radio.scanCallbacks.size
+        val got = ArrayList<AirPodsParser.Status>()
+        val scanner = AirPodsScanner(adapter) { got += it }
+        assertFalse(scanner.running)
+        scanner.start(); scanner.start()
+        repeat(3) {
+            assertEquals(1, on()); wait(9); assertEquals(1, on())
+            wait(2); assertEquals(0, on()); assertTrue(scanner.running)
+            wait(48); assertEquals(0, on()); wait(1)
+        }
+        // On screen: at once, and without pauses.
+        wait(15); assertEquals(0, on())
+        scanner.setForeground(true); assertEquals(1, on())
+        wait(300); assertEquals(1, on())
+        // A short switch away changes nothing; a longer one ends the window and pauses.
+        val scan = radio.scanCallbacks.single()
+        scanner.setForeground(false); wait(5); scanner.setForeground(true); wait(60)
+        assertTrue(radio.scanCallbacks.single() === scan)
+        scanner.setForeground(false); assertEquals(1, on()); wait(11); assertEquals(0, on())
+        // Stopped during a pause and during a scan: nothing wakes it again.
+        scanner.stop(); assertFalse(scanner.running); wait(300); assertEquals(0, on())
+        scanner.start(); wait(2); val last = radio.scanCallbacks.single()
+        scanner.stop(); assertEquals(0, on()); wait(300); assertEquals(0, on())
+        last.onScanFailed(1); wait(300); assertEquals(0, on())
+        scanner.setForeground(true); assertEquals(0, on())
+        // A scan that fails is tried again after the pause, not at once.
+        scanner.start(); radio.scanCallbacks.single().let { cb -> adapter.bluetoothLeScanner!!.stopScan(cb); cb.onScanFailed(2) }
+        wait(49); assertEquals(0, on()); wait(2); assertEquals(1, on())
+        scanner.stop(); assertEquals(0, on())
+        assertTrue(got.isEmpty())
+    }
+
+    @Test fun scanningFollowsTheName() {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
+        val adapter = BluetoothAdapter.getDefaultAdapter()
+        shadowOf(adapter).setState(BluetoothAdapter.STATE_ON)
+        val radio = shadowOf(adapter.bluetoothLeScanner)
+        val monitor = HeadsetMonitor(app)
+        val d = device("AA:BB:CC:DD:EE:15")
+        monitor.start(); shadowOf(android.os.Looper.getMainLooper()).idle()
+        monitor.put("a2dp", proxy { listOf(d) }); monitor.refresh()
+        fun rename(name: String) {
+            shadowOf(d).setName(name)
+            app.sendBroadcast(Intent(BluetoothDevice.ACTION_NAME_CHANGED).putExtra(BluetoothDevice.EXTRA_DEVICE, d))
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+        }
+        assertEquals(0, radio.scanCallbacks.size)
+        rename("Alex's AirPods Pro")
+        assertEquals("Alex's AirPods Pro", monitor.headset.value!!.name)
+        assertEquals(1, radio.scanCallbacks.size)
+        rename("Buds"); assertEquals(0, radio.scanCallbacks.size)
+        rename("AirPods"); monitor.hold(true); assertEquals(0, radio.scanCallbacks.size)
+        monitor.hold(false); assertEquals(1, radio.scanCallbacks.size)
+        monitor.stop(); assertEquals(0, radio.scanCallbacks.size)
+    }
+
+    @Test fun leAudioShowsLc3BeforeTheProfileListsIt() {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_CONNECT)
+        val monitor = HeadsetMonitor(app)
+        monitor.start(); shadowOf(android.os.Looper.getMainLooper()).idle()
+        monitor.put("a2dp", proxy { emptyList() }); monitor.put("leAudio", proxy { emptyList() })
+        fun connect(address: String, action: String) {
+            app.sendBroadcast(Intent(action).putExtra(BluetoothDevice.EXTRA_DEVICE, device(address)).putExtra(BluetoothProfile.EXTRA_STATE, BluetoothProfile.STATE_CONNECTED))
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+        }
+        connect("AA:BB:CC:DD:EE:16", LE)
+        assertEquals("LC3", monitor.headset.value!!.codec!!.name)
+        connect("AA:BB:CC:DD:EE:17", A2DP); connect("AA:BB:CC:DD:EE:17", LE)
+        assertEquals("AA:BB:CC:DD:EE:17", monitor.headset.value!!.address)
+        assertNull(monitor.headset.value!!.codec)
+        monitor.stop()
+    }
+
     @Test fun theAppNeverAsksForLocation() {
         val c = RuntimeEnvironment.getApplication()
         val info = c.packageManager.getPackageInfo(c.packageName, android.content.pm.PackageManager.GET_PERMISSIONS)
@@ -210,7 +306,7 @@ class Release119Test {
         val app = RuntimeEnvironment.getApplication()
         shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_CONNECT)
         val monitor = HeadsetMonitor(app)
-        monitor.start()
+        monitor.start(); shadowOf(android.os.Looper.getMainLooper()).idle()
         val got = ArrayList<String>()
         val job = launch(Dispatchers.Unconfined) { monitor.arrivals.collect { got += it } }
         val d = device("AA:BB:CC:DD:EE:13")

@@ -341,7 +341,7 @@ private fun ToneCard(profile: DeviceProfile, onLoudness: (Boolean) -> Unit, onBa
         LabeledSlider(S(R.string.treble), "${fmt(profile.treble)} dB", frac(profile.treble)) { onChange(profile.bass, value(it)) }
         TickAtZero(profile.tilt)
         LabeledSlider(
-            S(R.string.tilt), "${fmt(profile.tilt)} dB", (profile.tilt + Tilt.RANGE) / (2 * Tilt.RANGE),
+            S(R.string.tilt), "${fmt(profile.tilt)} dB/oct", (profile.tilt + Tilt.RANGE) / (2 * Tilt.RANGE),
         ) { f -> onTilt((Math.round((f * 2 * Tilt.RANGE - Tilt.RANGE) * 10) / 10f).coerceIn(-Tilt.RANGE, Tilt.RANGE)) }
         val bal = AppState.BALANCE
         TickAtZero(profile.balance)
@@ -409,7 +409,7 @@ fun LabeledSlider(label: String, value: String, fraction: Float, onChange: (Floa
             fraction.coerceIn(0f, 1f), onChange, Modifier.weight(1f).height(32.dp),
             colors = SliderDefaults.colors(thumbColor = p.primary, activeTrackColor = p.primary, inactiveTrackColor = p.line),
         )
-        Text(value, Modifier.width(72.dp).padding(start = 8.dp), fontSize = 12.sp, color = p.text)
+        Text(value, Modifier.width(84.dp).padding(start = 8.dp), fontSize = 12.sp, color = p.text)
     }
 }
 

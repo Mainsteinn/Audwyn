@@ -104,6 +104,9 @@ class HeadsetMonitor(private val context: Context) {
         else if (allowed || airPods?.running == true) airPods?.stop()
     }
 
+    /** Whether Audwyn is on screen: AirPods are then listened to all the time instead of once a minute. */
+    fun setForeground(on: Boolean) { if (Build.VERSION.SDK_INT >= 31) airPods?.setForeground(on) }
+
     private fun onAirPods(status: AirPodsParser.Status) = _headset.update { h ->
         val before = h?.brand
         if (h == null || !AirPodsParser.matches(h.name) || (before != null && before.protocol != AirPodsParser.PROTOCOL)) h
@@ -140,8 +143,11 @@ class HeadsetMonitor(private val context: Context) {
                     if (info != null) _headset.update { h -> if (h != null && h.address == device.address) h.copy(codec = info) else h }
                 }
                 BluetoothDevice.ACTION_UUID -> servicesFound(device)
-                BluetoothDevice.ACTION_ALIAS_CHANGED, BluetoothDevice.ACTION_NAME_CHANGED ->
+                BluetoothDevice.ACTION_ALIAS_CHANGED, BluetoothDevice.ACTION_NAME_CHANGED -> {
                     _headset.update { h -> if (h != null && h.address == device.address) h.copy(name = nameOf(device)) else h }
+                    // The name can arrive after the connection, and only AirPods are listened to.
+                    updateScan()
+                }
             }
         }
     }
@@ -365,7 +371,11 @@ class HeadsetMonitor(private val context: Context) {
 
     private fun codecOf(d: BluetoothDevice): CodecInfo? = runCatching {
         // LE Audio has one codec, and A2DP would answer with whatever it used last.
-        if (devicesOf(leAudio).any { it.address == d.address } && devicesOf(a2dp).none { it.address == d.address }) return LC3
+        // The profile's own list can lag behind the connection broadcast, which [live] already has.
+        val on = live[d.address].orEmpty()
+        val le = BluetoothProfile.LE_AUDIO in on || devicesOf(leAudio).any { it.address == d.address }
+        val classic = BluetoothProfile.A2DP in on || devicesOf(a2dp).any { it.address == d.address }
+        if (le && !classic) return LC3
         val proxy = a2dp ?: return null
         CodecInfo.from(proxy.javaClass.getMethod("getCodecStatus", BluetoothDevice::class.java).invoke(proxy, d))
     }.getOrNull()
