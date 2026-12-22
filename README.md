@@ -68,8 +68,8 @@ Audwyn recognises your headphones when they connect, loads a measured EQ for tha
 | **Headset controls** | Extra settings where the headset offers them: find my earbuds, the earbuds' own EQ and touch lock on Galaxy Buds, standard, adaptive or wind ANC on Qualcomm based earbuds. Firmware version and Android's spatial audio state are shown too. |
 | **Pause when taken out** | Music pauses when both earbuds come out and resumes when one goes back in, on headsets that report it (Galaxy Buds). |
 | **Four tabs** | Device shows everything at a glance. Sound holds the EQ in Adjust, Tone, Presets and Apps. Tools gathers listening time, the hearing test, sound check, microphone test, battery history, headset report and backup. Settings is grouped into short pages, with a light, dark or pure black OLED theme, or the phone's own. The curve glides between presets, and clearing filters, resetting bands or deleting a preset can be undone for a few seconds. |
-| **Backup** | Save every setting to a file and restore it after a reinstall or on a new phone. |
-| **Sleep timer** | Pick 15 to 90 minutes. At the end the music fades over five seconds, pauses, and the volume returns to where it was. |
+| **Backup** | Save every setting to a file and restore it after a reinstall or on a new phone. You see what a backup holds before it replaces anything. |
+| **Sleep timer** | Roll the hours and minutes to any time up to 3:59, or tap a usual one. At the end the music fades over five seconds, pauses, and the volume returns to where it was. The notification shows the minutes left. |
 | **Basic or advanced** | New installs choose once, and Settings switches at any time. Basic hides filters, limiter, app rules and other detailed settings; what you set there keeps working. |
 | **Microphone test** | Records five seconds through the headset microphone and plays them back, as often as you like, so you hear what callers hear. Nothing is saved. |
 | **Your language** | English, German, Turkish and French. Audwyn follows the phone's language, and on Android 13 and newer you can pick its language separately in Settings › Appearance › Language. |
