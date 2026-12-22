@@ -70,8 +70,9 @@ fun SettingsScreen(core: Core, open: SettingsPage?, onOpen: (SettingsPage?) -> U
     var naming by remember { mutableStateOf<String?>(null) }
     val back = { onOpen(null) }
 
-    when (open) {
-        SettingsPage.HEADSETS -> SubPage(S(R.string.headsets), back) {
+    val kept = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    androidx.compose.animation.AnimatedContent(open, transitionSpec = { pageMotion(targetState != null) }, label = "settings") { page -> Page { when (page) {
+        SettingsPage.HEADSETS -> SubPage(S(R.string.headsets), back, R.drawable.ic_device, ToolColors.blue) {
             if (state.devices.isEmpty()) Card { Sub(S(R.string.no_saved_headsets_yet), maxLines = 3) }
             if (state.devices.isNotEmpty()) {
                 Card(padding = 0.dp) {
@@ -90,12 +91,12 @@ fun SettingsScreen(core: Core, open: SettingsPage?, onOpen: (SettingsPage?) -> U
             }
 
         }
-        SettingsPage.NOTIFICATIONS -> SubPage(S(R.string.notifications), back) {
+        SettingsPage.NOTIFICATIONS -> SubPage(S(R.string.notifications), back, R.drawable.ic_bell, ToolColors.indigo) {
             Card(padding = 0.dp) {
                 ListRow(S(R.string.low_battery_alert), S(R.string.notify_when_an_earbud_or_the, state.lowBatteryLevel)) {
                     Toggle(state.lowBatteryAlert, { on -> core.store.update { it.copy(lowBatteryAlert = on) } })
                 }
-                if (state.lowBatteryAlert) {
+                Expand(state.lowBatteryAlert) {
                     Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(10, 15, 20, 30).forEach { v ->
                             Chip("$v%", state.lowBatteryLevel == v) { core.store.update { it.copy(lowBatteryLevel = v) } }
@@ -112,7 +113,7 @@ fun SettingsScreen(core: Core, open: SettingsPage?, onOpen: (SettingsPage?) -> U
             }
 
         }
-        SettingsPage.PLAYBACK -> SubPage(S(R.string.playback), back) {
+        SettingsPage.PLAYBACK -> SubPage(S(R.string.playback), back, R.drawable.ic_play, ToolColors.sky) {
             Card(padding = 0.dp) {
                 ListRow(S(R.string.pause_when_taken_out), S(R.string.pause_music_when_both_earbuds_come)) {
                     Toggle(state.earPause, { on -> core.store.update { it.copy(earPause = on) } })
@@ -125,7 +126,7 @@ fun SettingsScreen(core: Core, open: SettingsPage?, onOpen: (SettingsPage?) -> U
                 ListRow(S(R.string.per_app_and_global_mode), S(R.string.now_in_the_sound_tab), padding = 16.dp)
             }
         }
-        SettingsPage.APPEARANCE -> SubPage(S(R.string.appearance), back) {
+        SettingsPage.APPEARANCE -> SubPage(S(R.string.appearance), back, R.drawable.ic_palette, ToolColors.steel) {
             Card {
                 Title(S(R.string.theme))
                 Spacer(Modifier.height(10.dp))
@@ -150,8 +151,8 @@ fun SettingsScreen(core: Core, open: SettingsPage?, onOpen: (SettingsPage?) -> U
 
             LanguageCard()
         }
-        SettingsPage.PRIVACY -> SubPage(S(R.string.privacy_and_data), back) { PrivacyPage(core) }
-        SettingsPage.ABOUT -> SubPage(S(R.string.about), back) {
+        SettingsPage.PRIVACY -> SubPage(S(R.string.privacy_and_data), back, R.drawable.ic_shield, ToolColors.sky) { PrivacyPage(core) }
+        SettingsPage.ABOUT -> SubPage(S(R.string.about), back, R.drawable.ic_info, ToolColors.blue) {
             var notice by remember { mutableIntStateOf(0) }
             when (notice) {
                 1 -> ChangesDialog(dev.mainstein.audwyn.data.WhatsNew.releases) { notice = 0 }
@@ -180,7 +181,7 @@ fun SettingsScreen(core: Core, open: SettingsPage?, onOpen: (SettingsPage?) -> U
                 )
             }
         }
-        null -> Screen {
+        null -> kept.SaveableStateProvider("settings") { Screen {
             Header(S(R.string.app_name), S(R.string.settings))
             Card {
                 Title(S(R.string.view_level))
@@ -207,8 +208,8 @@ fun SettingsScreen(core: Core, open: SettingsPage?, onOpen: (SettingsPage?) -> U
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES_URL))) }
                 }
             }
-        }
-    }
+        } }
+    } } }
 
     naming?.let { address ->
         state.devices[address]?.let { d -> NicknameDialog(core, address, d.nickname, Labels.of(d.name)) { naming = null } }
@@ -310,20 +311,35 @@ internal fun HeadsetReportCard(core: Core) {
             append("Services:")
             h.services.forEach { append('\n').append(it) }
         }
+        NoteCard(R.drawable.ic_info, ToolColors.sky, null, S(R.string.if_noise_control_or_the_case))
         Card {
             Title(S(R.string.headset_details))
-            Spacer(Modifier.height(6.dp))
-            Sub(S(R.string.if_noise_control_or_the_case), maxLines = 5)
-            Spacer(Modifier.height(10.dp))
-            Text(details, fontSize = 12.sp, color = p.muted, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+            Sub(Labels.of(h.name))
+            Spacer(Modifier.height(8.dp))
+            MetaRow(S(R.string.report_control), h.brand?.protocol ?: h.link ?: "—")
+            MetaRow(S(R.string.report_codec), h.codec?.label ?: "—")
+            MetaRow(S(R.string.report_firmware), h.brand?.firmware ?: "—")
+            MetaRow(S(R.string.report_wear), h.brand?.let { wearLine(it) } ?: "—")
+            if (h.services.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Sub(S(R.string.report_services))
+                Spacer(Modifier.height(5.dp))
+                Text(
+                    h.services.joinToString("\n"), Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.bg).horizontalScroll(rememberScrollState()).padding(12.dp),
+                    fontSize = 11.sp, lineHeight = 16.sp, color = p.muted, softWrap = false, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                )
+            }
             RetryRow(core, h)
-            Spacer(Modifier.height(10.dp))
+        }
+        Card {
+            Title(S(R.string.report_capture))
+            Spacer(Modifier.height(4.dp))
             Sub(S(R.string.do_something_on_the_headset_then), maxLines = 3)
             Spacer(Modifier.height(6.dp))
             var marked by remember { mutableStateOf<String?>(null) }
             Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(S(R.string.opened_the_case), S(R.string.closed_the_case), S(R.string.took_one_out), S(R.string.put_it_back), S(R.string.changed_noise_mode_on_the_headset), S(R.string.pressed_a_button))
-                    .forEach { m -> Chip(m, marked == m) { core.monitor.log.mark(m); marked = m } }
+                    .forEach { m -> Chip(m, marked == m, icon = if (marked == m) R.drawable.ic_check else null) { core.monitor.log.mark(m); marked = m } }
             }
             var full by remember { mutableStateOf(core.monitor.log.full) }
             ListRow(S(R.string.keep_whole_messages), S(R.string.up_to_kb_each_instead_of), padding = 0.dp) {
@@ -336,13 +352,13 @@ internal fun HeadsetReportCard(core: Core) {
                 core.monitor.log.snapshot().forEach { append(it).append('\n') }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PrimaryButton(S(R.string.share_report)) {
+                PrimaryButton(S(R.string.share_report), Modifier.weight(1f)) {
                     val send = Intent(Intent.ACTION_SEND).setType("text/plain")
                         .putExtra(Intent.EXTRA_SUBJECT, "Audwyn headset report: ${dev.mainstein.audwyn.bt.LinkLog.withoutAddresses(h.name)}")
                         .putExtra(Intent.EXTRA_TEXT, report())
                     runCatching { context.startActivity(Intent.createChooser(send, S(R.string.share_report))) }
                 }
-                SecondaryButton(S(R.string.copy)) {
+                SecondaryButton(S(R.string.copy), Modifier.weight(1f)) {
                     copyText(context, "Headset report", report())
                 }
             }
@@ -352,12 +368,24 @@ internal fun HeadsetReportCard(core: Core) {
 
 }
 
+@Composable
+private fun MetaRow(label: String, value: String) {
+    val p = LocalPalette.current
+    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+        Text(label, Modifier.weight(0.4f), fontSize = 13.sp, color = p.muted)
+        Text(value, Modifier.weight(0.6f), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = p.text)
+    }
+}
+
 /** Save all settings to a file of the user's choosing, or restore them from one. */
 @Composable
 internal fun BackupCard(core: Core) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var message by remember { mutableStateOf<String?>(null) }
+    val p = LocalPalette.current
+    val state by core.store.state.collectAsState()
+    // What happened, and whether it went well.
+    var message by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         val text = Backup.export(core.store.state.value)
@@ -365,7 +393,7 @@ internal fun BackupCard(core: Core) {
             val ok = withContext(Dispatchers.IO) {
                 runCatching { context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.encodeToByteArray()) } != null }.getOrDefault(false)
             }
-            message = if (ok) S(R.string.settings_saved) else S(R.string.couldn_t_save_the_file)
+            message = (if (ok) S(R.string.settings_saved) else S(R.string.couldn_t_save_the_file)) to ok
         }
     }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -382,18 +410,41 @@ internal fun BackupCard(core: Core) {
                 }.getOrNull()
             }
             if (restored != null) core.store.update { restored }
-            message = if (restored != null) S(R.string.settings_restored_for_headsets, restored.devices.size) else S(R.string.that_file_isn_t_an_audwyn)
+            message = (if (restored != null) S(R.string.settings_restored_for_headsets, restored.devices.size) else S(R.string.that_file_isn_t_an_audwyn)) to (restored != null)
+        }
+    }
+    Card {
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            IconBadge(R.drawable.ic_download, ToolColors.steel, 44.dp)
+            Column(Modifier.padding(start = 12.dp)) {
+                Title(S(R.string.backup_contents))
+                Spacer(Modifier.height(2.dp))
+                Sub(S(R.string.backup_contents_text), maxLines = 4)
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatPill(S(R.string.headsets), state.devices.size.toString(), Modifier.weight(1f))
+            StatPill(S(R.string.backup_presets), state.saved.size.toString(), Modifier.weight(1f))
         }
     }
     Card(padding = 0.dp) {
-        ListRow(S(R.string.back_up_settings), S(R.string.save_eq_curves_profiles_and_preferences), onClick = {
+        GroupRow(R.drawable.ic_download, ToolColors.blue, S(R.string.back_up_settings), S(R.string.save_eq_curves_profiles_and_preferences)) {
             // Some work profiles and stripped-down phones have no file picker.
-            runCatching { save.launch("audwyn-settings.json") }.onFailure { message = S(R.string.no_file_picker) }
-        })
-        HorizontalDivider(color = LocalPalette.current.line)
-        ListRow(S(R.string.restore_settings), message ?: S(R.string.load_a_backup_file_this_replaces), onClick = {
-            runCatching { open.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }.onFailure { message = S(R.string.no_file_picker) }
-        })
+            runCatching { save.launch("audwyn-settings.json") }.onFailure { message = S(R.string.no_file_picker) to false }
+        }
+        HorizontalDivider(color = p.line)
+        GroupRow(R.drawable.ic_refresh, ToolColors.indigo, S(R.string.restore_settings), S(R.string.load_a_backup_file_this_replaces)) {
+            runCatching { open.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }.onFailure { message = S(R.string.no_file_picker) to false }
+        }
+    }
+    Expand(message != null) {
+        val (text, ok) = lastOf(message, "" to true)
+        val tint = if (ok) p.primary else p.danger
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(tint.copy(alpha = 0.12f)).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Icon(if (ok) R.drawable.ic_check else R.drawable.ic_info, tint, 18.dp)
+            Text(text, Modifier.padding(start = 10.dp), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = p.text)
+        }
     }
 }
 

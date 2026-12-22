@@ -7,3 +7,4 @@ A sleep timer, filters for each ear, night mode that follows the clock, and a ba
 - Poweramp Equalizer presets (JSON) can be imported. The format has no public description, so tell us if a preset sounds different. Filter kinds Audwyn does not know are left out.
 - Beats with Apple's chip show their battery the way AirPods do, with the same optional permission.
 - Give a headset a name of your own, and copy the sound settings of another headset, with undo. A measured correction stays with its own model.
+- Pages, tabs and cards move smoothly instead of jumping, and every tool has a clearer page: a live picture of the sound check, a level meter for the microphone test, scales on the hearing graph, and battery and listening figures at a glance.

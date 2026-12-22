@@ -15,9 +15,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -130,13 +127,13 @@ fun App(core: Core, askPermissions: () -> Unit, initial: Tab = Tab.DEVICE, initi
     val undo = remember { UndoState() }
     androidx.compose.runtime.CompositionLocalProvider(LocalUndo provides undo) {
     Box(Modifier.fillMaxSize().background(p.bg)) {
-        AnimatedContent(tab, transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(150)) }, label = "tab") { t ->
-            when (t) {
+        AnimatedContent(tab, transitionSpec = { sideMotion(targetState.ordinal > initialState.ordinal, 4, 190) }, label = "tab") { t ->
+            Page { when (t) {
                 Tab.DEVICE -> DeviceScreen(core, askPermissions, onOpen = { tab = it }, onTool = { tool = it; tab = Tab.TOOLS })
                 Tab.SOUND -> EqScreen(core)
                 Tab.TOOLS -> ToolsScreen(core, tool) { tool = it }
                 Tab.SETTINGS -> SettingsScreen(core, settingsPage) { settingsPage = it }
-            }
+            } }
         }
         // Content fades out under the menu instead of showing hard edges through it.
         Box(

@@ -235,8 +235,6 @@
     <string name="sound_check">Sound check</string>
     <string name="your_result">Your result</string>
     <string name="taken_1">Taken %1$s</string>
-    <string name="left_2">━ Left</string>
-    <string name="right_2">━ Right</string>
     <string name="lower_on_the_graph_means_a">Lower on the graph means a tone had to be louder before you heard it. Half of each difference is added back, up to 10 dB.</string>
     <string name="apply_to">Apply to %1$s</string>
     <string name="each_headset_can_turn_it_on">Each headset can turn it on or off</string>
@@ -248,7 +246,7 @@
     <string name="short_beeps_are_easier_to_tell">Short beeps are easier to tell apart from ringing in the ears</string>
     <string name="start">Start</string>
     <string name="microphone_test">Microphone test</string>
-    <string name="records_five_seconds_through_the_headset">Records five seconds through the headset\'s microphone and plays them back, so you hear what callers hear. Nothing is saved.</string>
+    <string name="records_five_seconds_through_the_headset">Records five seconds through the headset\'s microphone and plays them back, so you hear what callers hear.</string>
     <string name="switching_to_the_headset_microphone">Switching to the headset microphone…</string>
     <string name="speak_now_s">Speak now · %1$s s</string>
     <string name="playing_back">Playing back…</string>
@@ -258,7 +256,6 @@
     <string name="play_again">Play again</string>
     <string name="test_again">Test again</string>
     <string name="your_eq_with_the_correction">Your EQ with the correction</string>
-    <string name="now">━ Now</string>
     <string name="discard">Discard</string>
     <string name="save_and_apply">Save and apply</string>
     <string name="ear_tone_of">%1$s ear · tone %2$s of %3$s</string>
@@ -392,7 +389,6 @@
     <string name="last_30_days">Last 30 days</string>
     <string name="most_played">%1$s the most</string>
     <string name="n_days">%1$d days</string>
-    <string name="per_day_on_average">%1$s a day on average</string>
     <string name="today_and_week">Today %1$s · this week %2$s</string>
     <string name="new_badge">NEW</string>
     <string name="see_how_long_you_listen">See how long you listen, per app and per headset.</string>
@@ -550,4 +546,21 @@
     <string name="bass_and_treble">Bass and treble</string>
     <string name="wn_basic">Basic view in Settings: fewer controls, same sound.</string>
     <string name="wn_feat_basic">Too many controls? Switch to Basic at the top of Settings. Everything you have set keeps working.</string>
+    <string name="stat_now">Now</string>
+    <string name="stat_range">48 h range</string>
+    <string name="stat_left">Time left</string>
+    <string name="stat_day_avg">Daily average</string>
+    <string name="stat_active_days">Active days</string>
+    <string name="stat_best_day">Longest day</string>
+    <string name="mic_private">The recording stays in memory and is gone when you leave this page. Nothing is saved.</string>
+    <string name="backup_contents">What goes into the file</string>
+    <string name="backup_contents_text">EQ, profiles, hearing tests and preferences. Listening time and battery history stay on this phone.</string>
+    <string name="backup_presets">Saved presets</string>
+    <string name="report_control">Control</string>
+    <string name="report_codec">Codec</string>
+    <string name="report_firmware">Firmware</string>
+    <string name="report_wear">Wear sensor</string>
+    <string name="report_services">Services</string>
+    <string name="report_capture">Capture and share</string>
+    <string name="wn_tools">Smoother transitions, and clearer pages for every tool.</string>
 </resources>

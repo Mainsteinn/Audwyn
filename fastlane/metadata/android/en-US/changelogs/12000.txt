@@ -5,3 +5,4 @@
 - Import Poweramp Equalizer presets
 - Battery of Beats with Apple's chip on Android 12+
 - Name your headsets and copy sound settings between them
+- Smoother transitions and clearer tool pages

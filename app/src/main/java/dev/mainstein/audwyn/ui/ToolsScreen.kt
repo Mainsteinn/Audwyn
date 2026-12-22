@@ -34,6 +34,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,21 +54,31 @@ enum class Tool { LISTENING, SLEEP, HEARING, SOUND_CHECK, MIC, BATTERY, FIND, RE
 @Composable
 fun ToolsScreen(core: Core, open: Tool?, onOpen: (Tool?) -> Unit) {
     val back = { onOpen(null) }
-    when (open) {
-        Tool.LISTENING -> return ListeningPage(core, back)
-        Tool.SLEEP -> return SleepPage(core, back)
-        Tool.HEARING -> return HearingTestPage(core, back)
-        Tool.SOUND_CHECK -> return SubPage(S(R.string.sound_check), back) { SoundCheckCard(core) }
-        Tool.MIC -> return SubPage(S(R.string.microphone_test), back) {
-            val headset by core.monitor.headset.collectAsState()
-            MicTestCard(headset != null)
+    // The tools keep their place in the list while one of them is open.
+    val kept = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    androidx.compose.animation.AnimatedContent(open, transitionSpec = { pageMotion(targetState != null) }, label = "tool") { t ->
+        Page {
+            when (t) {
+                Tool.LISTENING -> ListeningPage(core, back)
+                Tool.SLEEP -> SleepPage(core, back)
+                Tool.HEARING -> HearingTestPage(core, back)
+                Tool.SOUND_CHECK -> SubPage(S(R.string.sound_check), back, R.drawable.ic_speaker, ToolColors.sky, S(R.string.channels_phase_and_sweep)) { SoundCheckCard(core) }
+                Tool.MIC -> SubPage(S(R.string.microphone_test), back, R.drawable.ic_mic, ToolColors.indigo, S(R.string.record_and_listen_back)) {
+                    val headset by core.monitor.headset.collectAsState()
+                    MicTestCard(headset != null)
+                }
+                Tool.BATTERY -> BatteryHistoryPage(core, back)
+                Tool.FIND -> FindPage(core, back)
+                Tool.REPORT -> SubPage(S(R.string.headset_report), back, R.drawable.ic_doc, ToolColors.sky, S(R.string.for_adding_support_for_your_model)) { HeadsetReportCard(core) }
+                Tool.BACKUP -> SubPage(S(R.string.backup_restore), back, R.drawable.ic_download, ToolColors.steel, S(R.string.all_settings_in_one_file)) { BackupCard(core) }
+                null -> kept.SaveableStateProvider("tools") { ToolsHome(core, onOpen) }
+            }
         }
-        Tool.BATTERY -> return BatteryHistoryPage(core, back)
-        Tool.FIND -> return FindPage(core, back)
-        Tool.REPORT -> return SubPage(S(R.string.headset_report), back) { HeadsetReportCard(core) }
-        Tool.BACKUP -> return SubPage(S(R.string.backup_restore), back) { BackupCard(core) }
-        null -> Unit
     }
+}
+
+@Composable
+private fun ToolsHome(core: Core, onOpen: (Tool?) -> Unit) {
     val p = LocalPalette.current
     val state by core.store.state.collectAsState()
     val headset by core.monitor.headset.collectAsState()
@@ -136,7 +149,7 @@ private fun endTime(core: Core): String {
 private fun SleepCard(core: Core, onClick: () -> Unit) {
     val p = LocalPalette.current
     val left by core.sleepTimer.remainingSec.collectAsState()
-    Card(padding = 0.dp, onClick = onClick) {
+    Card(padding = 0.dp, pressable = true, onClick = onClick) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             IconBadge(R.drawable.ic_moon, ToolColors.indigo, 38.dp)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
@@ -146,7 +159,7 @@ private fun SleepCard(core: Core, onClick: () -> Unit) {
             left?.let {
                 Text(
                     S(R.string.minutes_short, (it + 59) / 60), Modifier.clip(RoundedCornerShape(9.dp)).background(p.primary).padding(horizontal = 9.dp, vertical = 4.dp),
-                    color = p.onPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                    color = p.onPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, style = tabular(),
                 )
                 Spacer(Modifier.width(8.dp))
             }
@@ -162,50 +175,70 @@ private fun SleepCard(core: Core, onClick: () -> Unit) {
 
 @Composable
 private fun SleepPage(core: Core, onBack: () -> Unit) {
-    val p = LocalPalette.current
     val timer = core.sleepTimer
     val left by timer.remainingSec.collectAsState()
-    val fading by timer.fading.collectAsState()
-    SubPage(S(R.string.sleep_timer), onBack) {
+    SubPage(S(R.string.sleep_timer), onBack, R.drawable.ic_moon, ToolColors.indigo, S(R.string.sleep_card_text)) {
         Card {
-            val now = left
-            if (now == null) {
-                Title(S(R.string.sleep_question))
-                Sub(S(R.string.sleep_question_text), maxLines = 2)
-                Spacer(Modifier.height(14.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(15, 30, 45, 60, 90).forEach { m ->
-                        Text(
-                            S(R.string.minutes_short, m), Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(p.soft).clickable(role = Role.Button) { timer.start(m) }.padding(vertical = 13.dp),
-                            color = p.primary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1,
-                        )
-                    }
-                }
-            } else {
-                Box(Modifier.fillMaxWidth().padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
-                    Canvas(Modifier.size(232.dp)) {
-                        val w = 11.dp.toPx()
-                        val area = Size(size.width - w, size.height - w)
-                        drawArc(p.line, 0f, 360f, false, Offset(w / 2, w / 2), area, style = Stroke(w))
-                        drawArc(p.primary, -90f, 360f * (now.toFloat() / timer.totalSec.coerceAtLeast(1)).coerceIn(0f, 1f), false, Offset(w / 2, w / 2), area, style = Stroke(w, cap = StrokeCap.Round))
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        val time = if (now >= 3600) "%d:%02d:%02d".format(java.util.Locale.ROOT, now / 3600, now / 60 % 60, now % 60) else "%d:%02d".format(java.util.Locale.ROOT, now / 60, now % 60)
-                        Text(time, fontSize = if (now >= 3600) 38.sp else 46.sp, fontWeight = FontWeight.ExtraBold, color = p.text)
-                        Sub(if (fading) S(R.string.sleep_fading) else S(R.string.sleep_ends, endTime(core)))
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SecondaryButton(S(R.string.sleep_add, 10), Modifier.weight(1f)) { timer.add(10) }
-                    PrimaryButton(S(R.string.cancel), Modifier.weight(1f)) { timer.cancel() }
-                }
+            androidx.compose.animation.AnimatedContent(left != null, transitionSpec = { swapMotion(200) }, label = "sleep") { running ->
+                if (running) SleepRunning(core, lastOf(left, 0)) else SleepChoice { timer.start(it) }
             }
         }
-        Card {
-            Title(S(R.string.sleep_note_title))
-            Spacer(Modifier.height(4.dp))
-            Sub(S(R.string.sleep_note), maxLines = 6)
+        NoteCard(R.drawable.ic_info, ToolColors.indigo, S(R.string.sleep_note_title), S(R.string.sleep_note))
+    }
+}
+
+@Composable
+private fun SleepChoice(onStart: (Int) -> Unit) = Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+    val tint = ToolColors.indigo
+    Box(Modifier.size(112.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxWidth().fillMaxHeight()) {
+            drawCircle(tint.copy(alpha = 0.05f), size.minDimension / 2)
+            drawCircle(tint.copy(alpha = 0.07f), size.minDimension * 0.38f)
         }
+        IconBadge(R.drawable.ic_moon, tint, 56.dp)
+    }
+    Spacer(Modifier.height(10.dp))
+    Text(S(R.string.sleep_question), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = LocalPalette.current.text, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    Spacer(Modifier.height(3.dp))
+    Sub(S(R.string.sleep_question_text), maxLines = 2)
+    Spacer(Modifier.height(18.dp))
+    listOf(listOf(15, 30, 45), listOf(60, 90)).forEachIndexed { i, row ->
+        if (i > 0) Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            row.forEach { m -> PillButton(S(R.string.minutes_short, m), Modifier.weight(1f), height = 58.dp) { onStart(m) } }
+        }
+    }
+}
+
+@Composable
+private fun SleepRunning(core: Core, now: Int) = Column {
+    val p = LocalPalette.current
+    val timer = core.sleepTimer
+    val fading by timer.fading.collectAsState()
+    // A tick a second, drawn as one steady movement.
+    val part = androidx.compose.animation.core.animateFloatAsState(
+        (now.toFloat() / timer.totalSec.coerceAtLeast(1)).coerceIn(0f, 1f), androidx.compose.animation.core.tween(850, easing = androidx.compose.animation.core.LinearEasing), label = "countdown",
+    )
+    val glow = if (fading) pulse(0.45f, 600) else null
+    val ends = lastOf(timer.endsAtWallMs.takeIf { it != 0L }?.let { endTime(core) }, "")
+    Box(Modifier.fillMaxWidth().padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+        // The same colour at both ends of the sweep, so the ring has no seam at the top.
+        val stroke = Brush.sweepGradient(listOf(p.primary, p.accent, p.primary))
+        Canvas(Modifier.size(232.dp)) {
+            val w = 11.dp.toPx()
+            val area = Size(size.width - w, size.height - w)
+            drawArc(p.line, 0f, 360f, false, Offset(w / 2, w / 2), area, style = Stroke(w))
+            rotate(-90f) { drawArc(stroke, 0f, 360f * part.value, false, Offset(w / 2, w / 2), area, alpha = glow?.value ?: 1f, style = Stroke(w, cap = StrokeCap.Round)) }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            val time = if (now >= 3600) "%d:%02d:%02d".format(java.util.Locale.ROOT, now / 3600, now / 60 % 60, now % 60) else "%d:%02d".format(java.util.Locale.ROOT, now / 60, now % 60)
+            Text(time, fontSize = if (now >= 3600) 38.sp else 46.sp, fontWeight = FontWeight.ExtraBold, color = p.text, style = tabular())
+            Sub(if (fading) S(R.string.sleep_fading) else S(R.string.sleep_ends, ends), Modifier.graphicsLayer { alpha = glow?.value ?: 1f })
+        }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SecondaryButton(S(R.string.sleep_add, 10), Modifier.weight(1f)) { timer.add(10) }
+        PrimaryButton(S(R.string.cancel), Modifier.weight(1f)) { timer.cancel() }
     }
 }
 
@@ -219,11 +252,12 @@ private fun ListeningHero(core: Core, onClick: () -> Unit) {
     val week = ListeningMath.window(days, today, 7)
     val total = week.sumOf { it.total }
     val top = ListeningMath.byApp(week).firstOrNull()?.first
+    val press = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+        Modifier.pressScale(press).fillMaxWidth().clip(RoundedCornerShape(24.dp))
             // Navy, or grey on OLED: the dark theme's primary is a light blue that white text can't sit on.
             .background(Brush.linearGradient(p.hero))
-            .clickable(role = Role.Button, onClick = onClick).padding(18.dp),
+            .clickable(press, androidx.compose.foundation.LocalIndication.current, role = Role.Button, onClick = onClick).padding(18.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
@@ -264,9 +298,10 @@ private fun androidx.compose.foundation.layout.RowScope.ToolTile(
     picture: @Composable () -> Unit,
 ) {
     val p = LocalPalette.current
+    val press = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Column(
-        Modifier.weight(1f).fillMaxHeight().heightIn(min = 168.dp).clip(RoundedCornerShape(22.dp)).background(p.surface)
-            .clickable(role = Role.Button, onClick = onClick).padding(14.dp),
+        Modifier.weight(1f).fillMaxHeight().pressScale(press).heightIn(min = 168.dp).clip(RoundedCornerShape(22.dp)).background(p.surface)
+            .clickable(press, androidx.compose.foundation.LocalIndication.current, role = Role.Button, onClick = onClick).padding(14.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -357,8 +392,13 @@ fun DayBars(values: List<Long>, days: List<Long>, color: Color, label: Color, to
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(if (showLetters) 8.dp else 3.dp), verticalAlignment = Alignment.Bottom) {
             values.forEachIndexed { i, v ->
                 val frac = (v / max).coerceIn(0.04f, 1f)
-                Box(Modifier.weight(1f).fillMaxHeight(frac).clip(RoundedCornerShape(if (showLetters) 6.dp else 3.dp))
-                    .background(if (days[i] == today) highlight else color.copy(alpha = if (v == 0L) 0.25f else 0.85f)))
+                val height = grow(frac)
+                val fill = if (days[i] == today) highlight else color.copy(alpha = if (v == 0L) 0.25f else 0.85f)
+                Box(Modifier.weight(1f).fillMaxHeight().drawBehind {
+                    val h = size.height * height.value.coerceIn(0f, 1f)
+                    val r = minOf((if (showLetters) 6.dp else 3.dp).toPx(), h / 2)
+                    drawRoundRect(fill, Offset(0f, size.height - h), Size(size.width, h), CornerRadius(r))
+                })
             }
         }
         if (showLetters) Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -388,53 +428,84 @@ internal fun appLabel(pkg: String): String {
 
 @Composable
 private fun BatteryHistoryPage(core: Core, onBack: () -> Unit) {
-    val p = LocalPalette.current
     val state by core.store.state.collectAsState()
     val history by core.batteryHistory.all.collectAsState()
     val now = System.currentTimeMillis() / 1000
-    SubPage(S(R.string.battery_history), onBack) {
+    SubPage(S(R.string.battery_history), onBack, R.drawable.ic_battery, ToolColors.steel, S(R.string.last_48_hours)) {
         if (history.isEmpty()) {
-            Card { Sub(S(R.string.no_battery_readings_yet), maxLines = 3) }
+            Card {
+                Column(Modifier.fillMaxWidth().padding(vertical = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    IconBadge(R.drawable.ic_battery, ToolColors.steel, 56.dp)
+                    Spacer(Modifier.height(14.dp))
+                    Text(S(R.string.no_battery_readings_yet), fontSize = 13.sp, color = LocalPalette.current.muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                }
+            }
             return@SubPage
         }
         history.entries.sortedByDescending { it.value.lastOrNull()?.t ?: 0 }.forEach { (address, samples) ->
             val name = state.devices[address]?.let { Labels.of(it, S(R.string.headset)) } ?: S(R.string.headset)
             Card {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Title(name)
-                        Sub(S(R.string.last_48_hours))
-                    }
-                    samples.lastOrNull()?.let { Text("${it.level}%", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = p.text) }
-                }
+                Title(name)
                 Spacer(Modifier.height(12.dp))
                 BatteryGraph(samples, now, Modifier.fillMaxWidth().height(120.dp), hours = 48)
-                BatteryMath.minutesLeft(samples, now)?.let { m ->
-                    Spacer(Modifier.height(8.dp))
-                    Sub(S(R.string.about_left, formatDuration(m)))
+                Spacer(Modifier.height(12.dp))
+                val recent = samples.filter { it.t >= now - 48 * 3600L }.ifEmpty { samples.takeLast(1) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatPill(S(R.string.stat_now), samples.lastOrNull()?.let { "${it.level}%" } ?: "—", Modifier.weight(1f))
+                    StatPill(S(R.string.stat_range), range(recent.map { it.level }), Modifier.weight(1.15f))
+                    StatPill(S(R.string.stat_left), BatteryMath.minutesLeft(samples, now)?.let { formatDuration(it) } ?: "—", Modifier.weight(1.15f))
                 }
             }
         }
     }
 }
 
+private fun range(levels: List<Int>): String {
+    val lo = levels.minOrNull() ?: return "—"
+    val hi = levels.max()
+    return if (lo == hi) "$lo%" else "$lo–$hi%"
+}
+
 @Composable
 private fun FindPage(core: Core, onBack: () -> Unit) {
     val headset by core.monitor.headset.collectAsState()
     val find = headset?.brand?.extras?.firstOrNull { it.id == dev.mainstein.audwyn.bt.SamsungBuds.X_FIND }
-    SubPage(S(R.string.find_earbuds), onBack) {
+    val ringing = find?.value == 1
+    val p = LocalPalette.current
+    SubPage(S(R.string.find_earbuds), onBack, R.drawable.ic_pin, ToolColors.blue, S(R.string.ring_them_to_find_them)) {
         Card {
-            Title(headset?.let { h -> core.store.state.collectAsState().value.devices[h.address]?.let { Labels.of(it, h.name) } ?: h.name } ?: S(R.string.headset))
-            Spacer(Modifier.height(6.dp))
-            Sub(S(R.string.the_earbuds_beep_loudly), maxLines = 4)
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Sonar(ringing)
+                Spacer(Modifier.height(8.dp))
+                Title(headset?.let { h -> core.store.state.collectAsState().value.devices[h.address]?.let { Labels.of(it, h.name) } ?: h.name } ?: S(R.string.headset))
+            }
             Spacer(Modifier.height(16.dp))
-            if (find == null) Sub(S(R.string.connect_your_headphones), maxLines = 2)
+            if (find == null) Text(S(R.string.connect_your_headphones), Modifier.fillMaxWidth(), fontSize = 13.sp, color = p.muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             else {
-                val ringing = find.value == 1
-                PrimaryButton(if (ringing) S(R.string.stop) else S(R.string.ring), Modifier.fillMaxWidth()) {
+                val color by androidx.compose.animation.animateColorAsState(if (ringing) p.danger else p.primary, androidx.compose.animation.core.tween(180), label = "ring")
+                PrimaryButton(if (ringing) S(R.string.stop) else S(R.string.ring), Modifier.fillMaxWidth(), color = color) {
                     core.monitor.setExtra(find.id, if (ringing) 0 else 1)
                 }
             }
         }
+        NoteCard(R.drawable.ic_info, ToolColors.blue, null, S(R.string.the_earbuds_beep_loudly))
+    }
+}
+
+/** Rings around a pin: still while quiet, spreading while the earbuds beep. */
+@Composable
+internal fun Sonar(ringing: Boolean) {
+    val tint = ToolColors.blue
+    val wave = if (ringing) loop(1800) else null
+    Box(Modifier.size(196.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxWidth().fillMaxHeight()) {
+            val full = size.minDimension / 2 - 2.dp.toPx()
+            repeat(3) { i ->
+                val q = wave?.let { (it.value + i / 3f) % 1f } ?: ((i + 1) / 3f)
+                val alpha = if (wave != null) (1f - q) * 0.65f else 0.26f - i * 0.07f
+                drawCircle(tint.copy(alpha = alpha), full * (0.36f + 0.64f * q), style = Stroke(2.dp.toPx()))
+            }
+        }
+        IconBadge(if (ringing) R.drawable.ic_speaker else R.drawable.ic_pin, tint, 60.dp)
     }
 }

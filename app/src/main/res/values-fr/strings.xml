@@ -235,8 +235,6 @@
     <string name="sound_check">Test du son</string>
     <string name="your_result">Votre résultat</string>
     <string name="taken_1">Effectué le %1$s</string>
-    <string name="left_2">━ Gauche</string>
-    <string name="right_2">━ Droite</string>
     <string name="lower_on_the_graph_means_a">Plus bas sur le graphique signifie qu\'un son a dû être plus fort avant que vous l\'entendiez. La moitié de chaque écart est compensée, jusqu\'à 10 dB.</string>
     <string name="apply_to">Appliquer à %1$s</string>
     <string name="each_headset_can_turn_it_on">Chaque casque peut l\'activer ou le désactiver</string>
@@ -248,7 +246,7 @@
     <string name="short_beeps_are_easier_to_tell">Les bips courts se distinguent plus facilement des acouphènes</string>
     <string name="start">Démarrer</string>
     <string name="microphone_test">Test du micro</string>
-    <string name="records_five_seconds_through_the_headset">Enregistre cinq secondes avec le micro du casque puis les rejoue, pour entendre ce qu\'entendent vos correspondants. Rien n\'est enregistré.</string>
+    <string name="records_five_seconds_through_the_headset">Enregistre cinq secondes avec le micro du casque puis les rejoue, pour entendre ce qu\'entendent vos correspondants.</string>
     <string name="switching_to_the_headset_microphone">Passage au micro du casque…</string>
     <string name="speak_now_s">Parlez · %1$s s</string>
     <string name="playing_back">Lecture…</string>
@@ -258,7 +256,6 @@
     <string name="play_again">Rejouer</string>
     <string name="test_again">Retester</string>
     <string name="your_eq_with_the_correction">Votre égaliseur avec la correction</string>
-    <string name="now">━ Actuel</string>
     <string name="discard">Abandonner</string>
     <string name="save_and_apply">Enregistrer et appliquer</string>
     <string name="ear_tone_of">Oreille %1$s · son %2$s sur %3$s</string>
@@ -392,7 +389,6 @@
     <string name="last_30_days">30 derniers jours</string>
     <string name="most_played">Surtout %1$s</string>
     <string name="n_days">%1$d jours</string>
-    <string name="per_day_on_average">%1$s par jour en moyenne</string>
     <string name="today_and_week">Aujourd\'hui %1$s · cette semaine %2$s</string>
     <string name="new_badge">NOUVEAU</string>
     <string name="see_how_long_you_listen">Voyez combien de temps vous écoutez, par appli et par casque.</string>
@@ -550,4 +546,21 @@
     <string name="bass_and_treble">Graves et aigus</string>
     <string name="wn_basic">Affichage simple dans les réglages : moins de commandes, même son.</string>
     <string name="wn_feat_basic">Trop de commandes ? Passez à Simple en haut des réglages. Tout ce que vous avez réglé reste actif.</string>
+    <string name="stat_now">Maintenant</string>
+    <string name="stat_range">Plage sur 48 h</string>
+    <string name="stat_left">Temps restant</string>
+    <string name="stat_day_avg">Moy. / jour</string>
+    <string name="stat_active_days">Jours actifs</string>
+    <string name="stat_best_day">Jour record</string>
+    <string name="mic_private">L’enregistrement reste en mémoire et disparaît quand vous quittez cette page. Rien n’est conservé.</string>
+    <string name="backup_contents">Contenu du fichier</string>
+    <string name="backup_contents_text">EQ, profils, tests auditifs et préférences. Le temps d’écoute et l’historique de batterie restent sur ce téléphone.</string>
+    <string name="backup_presets">Préréglages enregistrés</string>
+    <string name="report_control">Contrôle</string>
+    <string name="report_codec">Codec</string>
+    <string name="report_firmware">Micrologiciel</string>
+    <string name="report_wear">Capteur de port</string>
+    <string name="report_services">Services</string>
+    <string name="report_capture">Capturer et partager</string>
+    <string name="wn_tools">Transitions plus fluides et pages plus claires pour chaque outil.</string>
 </resources>

@@ -14,6 +14,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,12 +62,14 @@ import kotlin.math.log10
 import kotlin.math.pow
 
 @Composable
-fun Card(modifier: Modifier = Modifier, padding: Dp = 16.dp, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+fun Card(modifier: Modifier = Modifier, padding: Dp = 16.dp, pressable: Boolean = false, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val p = LocalPalette.current
     val shape = RoundedCornerShape(20.dp)
+    val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val ripple = androidx.compose.foundation.LocalIndication.current
     Column(
-        modifier.fillMaxWidth().clip(shape).background(p.surface).border(1.dp, p.line, shape)
-            .let { if (onClick != null) it.clickable(onClick = onClick) else it }
+        (if (pressable) modifier.pressScale(press) else modifier).fillMaxWidth().clip(shape).background(p.surface).border(1.dp, p.line, shape)
+            .let { if (onClick != null) it.clickable(press, ripple, onClick = onClick) else it }
             .padding(padding),
         content = content,
     )
@@ -90,17 +93,86 @@ fun Tag(text: String) {
 }
 
 @Composable
-fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
+fun Chip(text: String, selected: Boolean, icon: Int? = null, onClick: () -> Unit) {
     val p = LocalPalette.current
     val shape = RoundedCornerShape(12.dp)
-    Text(
-        text,
-        Modifier.clip(shape).background(if (selected) p.soft else p.surface)
-            .border(1.dp, if (selected) p.soft else p.line, shape)
+    val motion = androidx.compose.animation.core.tween<Color>(160)
+    val bg by animateColorAsState(if (selected) p.soft else p.surface, motion, label = "chip")
+    val edge by animateColorAsState(if (selected) p.soft else p.line, motion, label = "chipEdge")
+    val fg by animateColorAsState(if (selected) p.primary else p.text, motion, label = "chipText")
+    Row(
+        Modifier.clip(shape).background(bg).border(1.dp, edge, shape)
             .clickable(role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
-        fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (selected) p.primary else p.text, maxLines = 1,
-    )
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) { Icon(icon, fg, 14.dp); Spacer(Modifier.width(5.dp)) }
+        Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1)
+    }
+}
+
+/** A roomy choice for grids: a duration, a test. [selected] is null where a tap acts at once instead of choosing. */
+@Composable
+fun PillButton(text: String, modifier: Modifier = Modifier, selected: Boolean? = null, height: Dp = 46.dp, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    val shape = RoundedCornerShape(16.dp)
+    val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val bg by animateColorAsState(if (selected == true) p.primary else p.soft, androidx.compose.animation.core.tween(160), label = "pill")
+    val fg by animateColorAsState(if (selected == true) p.onPrimary else p.primary, androidx.compose.animation.core.tween(160), label = "pillText")
+    val ripple = androidx.compose.foundation.LocalIndication.current
+    Box(
+        modifier.pressScale(press).heightIn(min = height).clip(shape).background(bg)
+            .let { if (selected == null) it.clickable(press, ripple, role = Role.Button, onClick = onClick) else it.selectable(selected, press, ripple, role = Role.RadioButton, onClick = onClick) }
+            .padding(horizontal = 6.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+}
+
+/** One number with its name, in a soft tile inside a card. */
+@Composable
+fun StatPill(label: String, value: String, modifier: Modifier = Modifier) {
+    val p = LocalPalette.current
+    Column(modifier.clip(RoundedCornerShape(14.dp)).background(p.bg).semantics(mergeDescendants = true) {}.padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Text(value, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis, style = tabular())
+        Sub(label)
+    }
+}
+
+/** Labels under a graph or slider, each centred on its place from 0 to 1 and kept inside the edges. */
+@Composable
+fun Axis(vararg marks: Pair<Float, String>, modifier: Modifier = Modifier) =
+    androidx.compose.ui.layout.Layout({ marks.forEach { Sub(it.second) } }, modifier.fillMaxWidth()) { items, limits ->
+        val shown = items.map { it.measure(androidx.compose.ui.unit.Constraints()) }
+        val w = limits.maxWidth
+        layout(w, shown.maxOfOrNull { it.height } ?: 0) {
+            val at = shown.mapIndexed { i, m -> (marks[i].first * w - m.width / 2f).toInt().coerceIn(0, (w - m.width).coerceAtLeast(0)) }
+            // With large system fonts a label that would run into the last one gives way.
+            shown.forEachIndexed { i, m -> if (i == shown.lastIndex || at[i] + m.width + 2.dp.roundToPx() <= at.last()) m.place(at[i], 0) }
+        }
+    }
+
+/** 20 Hz to 20 kHz, as the graphs and the sweep run. */
+@Composable
+fun FrequencyAxis(modifier: Modifier = Modifier) = Axis(0f to "20", 0.233f to "100", 0.566f to "1k", 0.9f to "10k", 1f to "20k", modifier = modifier)
+
+/** A coloured dot and what it stands for. */
+@Composable
+fun Legend(color: Color, text: String) = Row(verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.size(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(color))
+    Spacer(Modifier.width(6.dp))
+    Text(text, fontSize = 12.sp, color = LocalPalette.current.muted)
+}
+
+/** A short explanation under a tool: its icon, a title and a few lines. */
+@Composable
+fun NoteCard(icon: Int, tint: Color, title: String?, text: String) = Card {
+    Row(verticalAlignment = if (title == null) Alignment.CenterVertically else Alignment.Top) {
+        IconBadge(icon, tint, 34.dp)
+        Column(Modifier.padding(start = 12.dp)) {
+            if (title != null) { Title(title); Spacer(Modifier.height(3.dp)) }
+            Sub(text, maxLines = 8)
+        }
+    }
 }
 
 @Composable
@@ -171,13 +243,14 @@ fun ListRow(title: String, subtitle: String? = null, onClick: (() -> Unit)? = nu
 @Composable
 fun Ring(value: Int?, color: Color, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val p = LocalPalette.current
+    val sweep = androidx.compose.animation.core.animateFloatAsState((value ?: 0).coerceIn(0, 100) / 100f, androidx.compose.animation.core.spring(0.85f, 380f), label = "ring")
     Box(modifier.size(64.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(64.dp)) {
             val w = 6.dp.toPx()
             val inset = w / 2
             val sz = Size(size.width - w, size.height - w)
             drawArc(p.line, 0f, 360f, false, Offset(inset, inset), sz, style = Stroke(w))
-            if (value != null) drawArc(color, -90f, 360f * value.coerceIn(0, 100) / 100f, false, Offset(inset, inset), sz, style = Stroke(w, cap = StrokeCap.Round))
+            if (value != null) drawArc(color, -90f, 360f * sweep.value.coerceIn(0f, 1f), false, Offset(inset, inset), sz, style = Stroke(w, cap = StrokeCap.Round))
         }
         content()
     }

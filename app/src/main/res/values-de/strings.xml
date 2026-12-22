@@ -235,8 +235,6 @@
     <string name="sound_check">Klangcheck</string>
     <string name="your_result">Dein Ergebnis</string>
     <string name="taken_1">Gemacht am %1$s</string>
-    <string name="left_2">━ Links</string>
-    <string name="right_2">━ Rechts</string>
     <string name="lower_on_the_graph_means_a">Weiter unten im Diagramm heißt, ein Ton musste lauter sein, bevor du ihn gehört hast. Die Hälfte jedes Unterschieds wird ausgeglichen, bis zu 10 dB.</string>
     <string name="apply_to">Auf %1$s anwenden</string>
     <string name="each_headset_can_turn_it_on">Jeder Kopfhörer kann es ein- oder ausschalten</string>
@@ -248,7 +246,7 @@
     <string name="short_beeps_are_easier_to_tell">Kurze Pieptöne lassen sich leichter von Ohrgeräuschen unterscheiden</string>
     <string name="start">Starten</string>
     <string name="microphone_test">Mikrofontest</string>
-    <string name="records_five_seconds_through_the_headset">Nimmt fünf Sekunden über das Kopfhörermikrofon auf und spielt sie ab, damit du hörst, was Anrufer hören. Nichts wird gespeichert.</string>
+    <string name="records_five_seconds_through_the_headset">Nimmt fünf Sekunden über das Kopfhörermikrofon auf und spielt sie ab, damit du hörst, was Anrufer hören.</string>
     <string name="switching_to_the_headset_microphone">Wechsel zum Kopfhörermikrofon…</string>
     <string name="speak_now_s">Jetzt sprechen · %1$s s</string>
     <string name="playing_back">Wiedergabe…</string>
@@ -258,7 +256,6 @@
     <string name="play_again">Erneut abspielen</string>
     <string name="test_again">Erneut testen</string>
     <string name="your_eq_with_the_correction">Dein EQ mit der Korrektur</string>
-    <string name="now">━ Jetzt</string>
     <string name="discard">Verwerfen</string>
     <string name="save_and_apply">Speichern und anwenden</string>
     <string name="ear_tone_of">%1$s Ohr · Ton %2$s von %3$s</string>
@@ -392,7 +389,6 @@
     <string name="last_30_days">Letzte 30 Tage</string>
     <string name="most_played">%1$s am meisten</string>
     <string name="n_days">%1$d Tage</string>
-    <string name="per_day_on_average">Im Schnitt %1$s pro Tag</string>
     <string name="today_and_week">Heute %1$s · diese Woche %2$s</string>
     <string name="new_badge">NEU</string>
     <string name="see_how_long_you_listen">Sieh, wie lange du hörst, pro App und pro Kopfhörer.</string>
@@ -550,4 +546,21 @@
     <string name="bass_and_treble">Bass und Höhen</string>
     <string name="wn_basic">Einfache Ansicht in den Einstellungen: weniger Regler, gleicher Klang.</string>
     <string name="wn_feat_basic">Zu viele Regler? Wechsle oben in den Einstellungen zu Einfach. Alles Eingestellte wirkt weiter.</string>
+    <string name="stat_now">Jetzt</string>
+    <string name="stat_range">Bereich 48 h</string>
+    <string name="stat_left">Restzeit</string>
+    <string name="stat_day_avg">Tagesschnitt</string>
+    <string name="stat_active_days">Aktive Tage</string>
+    <string name="stat_best_day">Längster Tag</string>
+    <string name="mic_private">Die Aufnahme bleibt im Arbeitsspeicher und ist weg, sobald du diese Seite verlässt. Nichts wird gespeichert.</string>
+    <string name="backup_contents">Was in die Datei kommt</string>
+    <string name="backup_contents_text">EQ, Profile, Hörtests und Einstellungen. Hörzeit und Akkuverlauf bleiben auf diesem Handy.</string>
+    <string name="backup_presets">Gespeicherte Presets</string>
+    <string name="report_control">Steuerung</string>
+    <string name="report_codec">Codec</string>
+    <string name="report_firmware">Firmware</string>
+    <string name="report_wear">Tragesensor</string>
+    <string name="report_services">Dienste</string>
+    <string name="report_capture">Aufzeichnen und teilen</string>
+    <string name="wn_tools">Sanftere Übergänge und übersichtlichere Seiten für jedes Werkzeug.</string>
 </resources>

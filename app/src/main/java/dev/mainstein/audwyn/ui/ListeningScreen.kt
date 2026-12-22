@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -40,20 +41,26 @@ fun ListeningPage(core: Core, onBack: () -> Unit) {
     val all by core.listening.days.collectAsState()
     var span by rememberSaveable { mutableIntStateOf(7) }
     var deleting by remember { mutableStateOf(false) }
-    SubPage(S(R.string.listening_time), onBack) {
+    SubPage(S(R.string.listening_time), onBack, R.drawable.ic_clock, ToolColors.blue) {
         if (!state.listeningTime) {
             ListeningSetupCard(core)
             if (all.isEmpty()) return@SubPage
         }
         Segmented(listOf(Segment(S(R.string.n_days, 7), null, 7), Segment(S(R.string.n_days, 30), null, 30)), span) { span = it as Int }
         val today = ListeningMath.dayOf(System.currentTimeMillis())
-        val days = ListeningMath.window(all, today, span)
+        androidx.compose.animation.AnimatedContent(span, transitionSpec = { sideMotion(targetState > initialState, 5, 180) }, label = "span") { shown -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val days = ListeningMath.window(all, today, shown)
         val total = days.sumOf { it.total }
         Card {
-            Sub(if (span == 7) S(R.string.this_week) else S(R.string.last_30_days))
+            Sub(if (shown == 7) S(R.string.this_week) else S(R.string.last_30_days))
             Text(listenDuration(total), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = p.text)
-            Sub(S(R.string.per_day_on_average, formatDuration((total / 60 / span).toInt())))
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatPill(S(R.string.stat_day_avg), formatDuration((total / 60 / shown).toInt()), Modifier.weight(1f))
+                StatPill(S(R.string.stat_active_days), "${days.count { it.total > 0 }} / $shown", Modifier.weight(1f))
+                StatPill(S(R.string.stat_best_day), formatDuration(((days.maxOfOrNull { it.total } ?: 0L) / 60).toInt()), Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(16.dp))
             DayBars(days.map { it.total }, days.map { it.day }, p.primary, p.muted, today, Modifier.fillMaxWidth().height(150.dp))
         }
         val apps = ListeningMath.byApp(days)
@@ -78,6 +85,7 @@ fun ListeningPage(core: Core, onBack: () -> Unit) {
                 }
             }
         }
+        } }
         Card(padding = 0.dp) {
             ListRow(S(R.string.delete_listening_data), S(R.string.removes_every_day_counted_so_far), onClick = { deleting = true }) {
                 Icon(R.drawable.ic_trash, p.danger, 20.dp)
@@ -117,7 +125,8 @@ private fun ShareRow(name: String, seconds: Long, fraction: Float, color: androi
         }
         Spacer(Modifier.height(5.dp))
         Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(p.line)) {
-            Box(Modifier.fillMaxWidth(fraction.coerceIn(0.02f, 1f)).height(6.dp).clip(RoundedCornerShape(3.dp)).background(color))
+            val width = grow(fraction.coerceIn(0.02f, 1f))
+            Box(Modifier.fillMaxWidth().height(6.dp).drawBehind { drawRoundRect(color, size = size.copy(width = size.width * width.value.coerceIn(0f, 1f)), cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2)) })
         }
     }
 }

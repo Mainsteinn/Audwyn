@@ -204,7 +204,8 @@ internal fun FilterList(
         curve.filters.forEachIndexed { i, f ->
             fun set(nf: EqFilter) = onEdit(curve.copy(filters = curve.filters.toMutableList().also { it[i] = nf.sanitized() }))
             val open = selected == i
-            Column(Modifier.fillMaxWidth().background(if (open) p.bg else p.surface)) {
+            val rowBg by androidx.compose.animation.animateColorAsState(if (open) p.bg else p.surface, androidx.compose.animation.core.tween(160), label = "filter")
+            Column(Modifier.fillMaxWidth().background(rowBg)) {
                 Row(
                     Modifier.fillMaxWidth().clickable { onSelect(if (open) -1 else i) }.padding(horizontal = 16.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -220,7 +221,7 @@ internal fun FilterList(
                         onSelect(-1); onEdit(curve.copy(filters = curve.filters.filterIndexed { j, _ -> j != i }))
                     }.padding(4.dp)) { Icon(R.drawable.ic_trash, p.muted, 18.dp, S(R.string.remove_filter)) }
                 }
-                if (open) {
+                Expand(open) {
                     Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp)) {
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Chip(S(R.string.peak), f.type == FilterType.PEAK) { set(f.copy(type = FilterType.PEAK)) }

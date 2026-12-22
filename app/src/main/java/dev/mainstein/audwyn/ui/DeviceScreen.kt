@@ -543,11 +543,12 @@ fun PresetChips(profile: DeviceProfile, compact: Boolean = false, saved: List<St
 }
 
 @Composable
-fun PrimaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+fun PrimaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, color: androidx.compose.ui.graphics.Color = LocalPalette.current.primary, onClick: () -> Unit) {
     val p = LocalPalette.current
+    val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Box(
-        modifier.clip(RoundedCornerShape(16.dp)).background(if (enabled) p.primary else p.track)
-            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 20.dp, vertical = 13.dp),
+        modifier.pressScale(press, enabled).clip(RoundedCornerShape(16.dp)).background(if (enabled) color else p.track)
+            .clickable(press, androidx.compose.foundation.LocalIndication.current, enabled = enabled, onClick = onClick).padding(horizontal = 20.dp, vertical = 13.dp),
         contentAlignment = Alignment.Center,
     ) { Text(text, color = p.onPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
 }
@@ -555,8 +556,9 @@ fun PrimaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean 
 @Composable
 fun SecondaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val p = LocalPalette.current
+    val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Box(
-        modifier.clip(RoundedCornerShape(16.dp)).background(p.soft).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 18.dp, vertical = 13.dp),
+        modifier.pressScale(press, enabled).clip(RoundedCornerShape(16.dp)).background(p.soft).clickable(press, androidx.compose.foundation.LocalIndication.current, enabled = enabled, onClick = onClick).padding(horizontal = 18.dp, vertical = 13.dp),
         contentAlignment = Alignment.Center,
     ) { Text(text, color = if (enabled) p.primary else p.muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
 }

@@ -329,4 +329,92 @@ class ScreenshotTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/nickname.png")
         assertEquals(1, saved)
     }
+
+    // Tools pages after their redesign.
+    private fun part(name: String, mode: Int = oled, content: @androidx.compose.runtime.Composable () -> Unit) {
+        compose.setContent { AudwynTheme(mode = mode) { dev.mainstein.audwyn.ui.Screen { content() } } }
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+    }
+
+    @Test fun micPage() = shot(Tab.TOOLS, "page-mic", tool = dev.mainstein.audwyn.ui.Tool.MIC, mode = oled)
+    @Test fun batteryPage() = shot(Tab.TOOLS, "page-battery", tool = dev.mainstein.audwyn.ui.Tool.BATTERY, mode = oled)
+    @Test fun findPage() = shot(Tab.TOOLS, "page-find", tool = dev.mainstein.audwyn.ui.Tool.FIND, mode = oled)
+    @Test fun reportPage() = shot(Tab.TOOLS, "page-report", tool = dev.mainstein.audwyn.ui.Tool.REPORT, mode = oled)
+    @Test fun backupPage() = shot(Tab.TOOLS, "page-backup", tool = dev.mainstein.audwyn.ui.Tool.BACKUP, mode = oled)
+    @Test fun micPageLight() = shot(Tab.TOOLS, "page-mic-light", tool = dev.mainstein.audwyn.ui.Tool.MIC, mode = dev.mainstein.audwyn.ui.AppTheme.LIGHT)
+    @Config(qualifiers = "+de")
+    @Test fun soundCheckGerman() = shot(Tab.TOOLS, "page-sound-de", tool = dev.mainstein.audwyn.ui.Tool.SOUND_CHECK, mode = dev.mainstein.audwyn.ui.AppTheme.LIGHT)
+    @Config(qualifiers = "+tr")
+    @Test fun batteryTurkish() = shot(Tab.TOOLS, "page-battery-tr", tool = dev.mainstein.audwyn.ui.Tool.BATTERY, mode = dev.mainstein.audwyn.ui.AppTheme.DARK)
+    @Config(qualifiers = "+fr")
+    @Test fun listeningFrench() = shot(Tab.TOOLS, "page-listening-fr", tool = dev.mainstein.audwyn.ui.Tool.LISTENING)
+    @Config(qualifiers = "+tr")
+    @Test fun backupTurkish() = shot(Tab.TOOLS, "page-backup-tr", tool = dev.mainstein.audwyn.ui.Tool.BACKUP)
+
+    @Test fun liveStages() = part("live-stages") {
+        dev.mainstein.audwyn.ui.Check.entries.forEach { c -> dev.mainstein.audwyn.ui.Card { dev.mainstein.audwyn.ui.SoundStage(c, 0.6f, "1.3 kHz") } }
+    }
+
+    @Test fun liveMeters() {
+        val levels = List(20) { i -> 0.08f + 0.5f * kotlin.math.abs(kotlin.math.sin(i * 0.9f)) }
+        part("live-meters", dev.mainstein.audwyn.ui.AppTheme.DARK) {
+            dev.mainstein.audwyn.ui.Card { dev.mainstein.audwyn.ui.MicMeter(dev.mainstein.audwyn.audio.MicTest.Step.Recording(0.4f, 3), levels) }
+            dev.mainstein.audwyn.ui.Card { dev.mainstein.audwyn.ui.MicMeter(dev.mainstein.audwyn.audio.MicTest.Step.Done(-9), levels) }
+            dev.mainstein.audwyn.ui.Card { dev.mainstein.audwyn.ui.MicMeter(dev.mainstein.audwyn.audio.MicTest.Step.Done(-52), levels.map { it / 20 }) }
+        }
+        compose.onNodeWithText("-9 dBFS").assertExists()
+        compose.onNodeWithText("-52 dBFS").assertExists()
+    }
+
+    @Test fun liveSonar() = part("live-sonar") { dev.mainstein.audwyn.ui.Sonar(true); dev.mainstein.audwyn.ui.Sonar(false) }
+
+    /** Into a tool and back with the system's back button; then back belongs to the system again. */
+    @Test fun backLeavesTheTool() {
+        var back: androidx.activity.OnBackPressedDispatcher? = null
+        compose.setContent {
+            back = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+            AudwynTheme { App(core, {}, Tab.TOOLS) }
+        }
+        assertEquals(false, back!!.hasEnabledCallbacks())
+        compose.onNodeWithText("Sleep timer").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("When the time is up").assertExists()
+        assertEquals(true, back!!.hasEnabledCallbacks())
+        // Half way out, the leaving page no longer answers.
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread { back!!.onBackPressed() }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(64)
+        compose.waitForIdle()
+        assertEquals(false, back!!.hasEnabledCallbacks())
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        compose.onNodeWithText("When the time is up").assertDoesNotExist()
+        compose.onNodeWithText("Listening time").assertExists()
+    }
+
+    @Test fun hearingTestSteps() {
+        shot(Tab.TOOLS, "page-hearing", tool = dev.mainstein.audwyn.ui.Tool.HEARING, mode = oled)
+        compose.onNodeWithText("Start").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.waitForIdle()
+        compose.onNodeWithText("250 Hz").assertExists()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/hearing-running.png")
+        compose.onNodeWithText("Cancel").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.waitForIdle()
+        assertEquals(false, core.hearingTest.value)
+    }
+
+    @Test fun sweepStartsAndStops() {
+        shot(Tab.TOOLS, "page-sound", tool = dev.mainstein.audwyn.ui.Tool.SOUND_CHECK, mode = oled)
+        compose.onNodeWithText("Sweep").performClick()
+        compose.waitForIdle()
+        assertEquals(true, core.soundCheck.value)
+        compose.onNodeWithText("Cut 3 dB here").assertExists()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/sweep-running.png")
+        compose.onNodeWithText("Stop").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Cut 3 dB here").assertDoesNotExist()
+        assertEquals(false, core.soundCheck.value)
+    }
 }

@@ -234,9 +234,7 @@ fun EqScreen(core: Core) {
                 onSelect = { selected = it },
                 onEdit = ::edit,
             )
-            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                listOf("20", "100", "1k", "10k", "20k").forEach { Sub(it) }
-            }
+            FrequencyAxis(Modifier.padding(top = 4.dp))
             if (graphShown.split || (!view.advanced && played.split)) Text(S(R.string.graph_ears), Modifier.padding(top = 6.dp), fontSize = 11.sp, color = LocalPalette.current.accent)
             if (view.advanced) Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(S(R.string.curve), fontSize = 11.sp, color = LocalPalette.current.primary)
@@ -277,7 +275,7 @@ fun EqScreen(core: Core) {
         var section by rememberSaveable(address) { mutableIntStateOf(0) }
         Segmented(listOf(Segment(S(R.string.adjust), null, 0), Segment(S(R.string.tone), null, 1), Segment(S(R.string.presets_tab), null, 2), Segment(S(R.string.apps), null, 3)), section) { section = it as Int }
 
-        when (section) {
+        androidx.compose.animation.AnimatedContent(section, transitionSpec = { sideMotion(targetState > initialState, 5, 180) }, label = "section") { s -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { when (s) {
             0 -> {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
                     Sub(if (view.advanced) S(R.string.parametric_filters) else S(R.string.n_10_bands), Modifier.weight(1f))
@@ -285,7 +283,7 @@ fun EqScreen(core: Core) {
                     Spacer(Modifier.width(6.dp))
                     Chip(S(R.string.advanced), view.advanced) { view.advanced = true; selected = -1 }
                 }
-                if (!view.advanced) {
+                androidx.compose.animation.AnimatedContent(view.advanced, transitionSpec = { swapMotion() }, label = "editor") { full -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { if (!full) {
                     BandsCard(shown, exact = GraphicEq.exact(shown) != null, canUndo = history.isNotEmpty(), onUndo = undo) { gains ->
                         edit(GraphicEq.curve(gains, shown.preamp.coerceAtMost(0f)))
                     }
@@ -306,7 +304,7 @@ fun EqScreen(core: Core) {
                         onUndo = undo,
                         onEdit = ::edit,
                     )
-                }
+                } } }
             }
             1 -> {
                 ToneCard(profile, onLoudness = { on -> update { it.copy(loudness = on) } }, onBalance = { b -> update { it.copy(balance = b) } }, onTilt = { t -> update { it.copy(tilt = t) } }) { bass, treble -> update { it.copy(bass = bass, treble = treble) } }
@@ -338,7 +336,7 @@ fun EqScreen(core: Core) {
                     EqText.profileText(shareName, model?.name, presetLabel(profile.preset, profile), profile.bass, profile.treble, profile.balance, core.effectiveCurve(profile))
                 }) { imported -> update { it.copy(custom = imported, preset = PresetRef(PresetKind.CUSTOM), eqEnabled = true) } }
             }
-        }
+        } } }
     }
     if (searching) {
         // The name of the headset being edited, connected or not.
@@ -399,17 +397,17 @@ private fun DynamicsCard(profile: DeviceProfile, basic: Boolean = false, update:
         ListRow(S(R.string.night_auto), S(R.string.night_auto_text, clock(profile.nightStart), clock(profile.nightEnd))) {
             Toggle(profile.nightAtNight, { on -> update { it.copy(nightAtNight = on) } })
         }
-        if (profile.nightAtNight) Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Expand(profile.nightAtNight) { Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HourBox(S(R.string.night_start), profile.nightStart, taken = profile.nightEnd, Modifier.weight(1f)) { h -> update { it.copy(nightStart = h) } }
             HourBox(S(R.string.night_end), profile.nightEnd, taken = profile.nightStart, Modifier.weight(1f)) { h -> update { it.copy(nightEnd = h) } }
-        }
+        } }
         if (basic) return@Card
         androidx.compose.material3.HorizontalDivider(color = LocalPalette.current.line)
         // Night mode raises quiet parts, so it never runs without the limiter.
         ListRow(S(R.string.limiter), S(if (profile.nightMode) R.string.limiter_night else R.string.limiter_text)) {
             Toggle(profile.limiter || profile.nightMode, { on -> if (!profile.nightMode) update { it.copy(limiter = on) } })
         }
-        if (profile.limiter || profile.nightMode) {
+        Expand(profile.limiter || profile.nightMode) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 LIMITS.forEach { v -> Chip("${fmt(v)} dB", profile.limiterThreshold == v) { update { it.copy(limiterThreshold = v) } } }
             }

@@ -29,9 +29,12 @@ import dev.mainstein.audwyn.S
 
 /** A page opened from a tab (a tool, a settings group): a back arrow and a title over the usual scrolling column. */
 @Composable
-fun SubPage(title: String, onBack: () -> Unit, trailing: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
+fun SubPage(
+    title: String, onBack: () -> Unit, icon: Int? = null, tint: Color? = null, subtitle: String? = null,
+    trailing: @Composable () -> Unit = {}, content: @Composable () -> Unit,
+) {
     val p = LocalPalette.current
-    BackHandler(onBack = onBack)
+    BackHandler(LocalPageActive.current, onBack)
     Screen {
         Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -39,7 +42,11 @@ fun SubPage(title: String, onBack: () -> Unit, trailing: @Composable () -> Unit 
                 contentAlignment = Alignment.Center,
             ) { Icon(R.drawable.ic_back, p.text, 24.dp, S(R.string.back)) }
             Spacer(Modifier.width(4.dp))
-            Text(title, Modifier.weight(1f), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (icon != null && tint != null) { IconBadge(icon, tint, 36.dp); Spacer(Modifier.width(12.dp)) }
+            androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
+                Text(title, fontSize = if (icon != null) 20.sp else 22.sp, fontWeight = FontWeight.Bold, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (subtitle != null) Sub(subtitle)
+            }
             trailing()
         }
         content()

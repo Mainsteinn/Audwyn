@@ -17,7 +17,7 @@ object WhatsNew {
     val releases = listOf(
         Release(
             12000, "1.20.0",
-            listOf(R.string.wn_sleep, R.string.wn_night, R.string.wn_ears, R.string.wn_poweramp, R.string.wn_beats, R.string.wn_names, R.string.wn_basic),
+            listOf(R.string.wn_sleep, R.string.wn_night, R.string.wn_ears, R.string.wn_poweramp, R.string.wn_beats, R.string.wn_names, R.string.wn_basic, R.string.wn_tools),
             features = listOf(Feature(R.drawable.ic_moon, R.string.sleep_timer, R.string.wn_feat_sleep), Feature(R.drawable.ic_settings, R.string.view_basic_title, R.string.wn_feat_basic)),
         ),
         Release(

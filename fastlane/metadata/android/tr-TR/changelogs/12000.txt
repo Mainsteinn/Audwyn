@@ -5,3 +5,4 @@
 - Poweramp Equalizer ön ayarlarını içe aktarma
 - Android 12+ için Apple çipli Beats pili
 - Kulaklıklara ad verme ve ses ayarlarını kopyalama
+- Daha akıcı geçişler ve yenilenen araç sayfaları
