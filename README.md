@@ -18,7 +18,7 @@
 
 Audwyn recognises your headphones when they connect, loads a measured EQ for that model, and brings battery and noise control of many brands into one place. It has no internet permission, so everything stays on your phone.
 
-<p align="center"><a href="docs/audwyn.mp4"><img src="docs/video.webp" width="720" alt="Watch the video: Audwyn in 34 seconds"></a><br><sub>Watch the video (34 seconds, with sound)</sub></p>
+<p align="center"><img src="docs/video.webp" width="800" alt="Audwyn in 34 seconds: battery, noise control, measured EQ, tools and themes"><br><sub><a href="https://github.com/Mainsteinn/Audwyn/raw/main/docs/audwyn.mp4">Download the video with sound</a> (MP4, 5 MB)</sub></p>
 
 <p align="center"><img src="docs/screenshots/themes.webp" alt="The Device screen in the light, dark and OLED themes: battery of each earbud and the case, noise control and the equalizer"></p>
 
