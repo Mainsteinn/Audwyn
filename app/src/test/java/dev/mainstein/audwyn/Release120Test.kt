@@ -132,6 +132,27 @@ class Release120Test {
         assertEquals(10, player.volume)
     }
 
+    @Test fun theEndIsAClockTime() {
+        val t = SleepTimer(scope, FakePlayer(10))
+        fun assertEnds(minutes: Int) = assertEquals(System.currentTimeMillis() + minutes * 60_000.0, t.endsAtWallMs.toDouble(), 2_000.0)
+        assertEquals(0L, t.endsAtWallMs)
+        t.start(30)
+        assertEnds(30)
+        t.add(10)
+        assertEnds(40)
+        t.add(230) // no more than the limit
+        assertEnds(SleepTimer.MAX_MINUTES)
+        t.cancel()
+        assertEquals(0L, t.endsAtWallMs)
+        t.start(1)
+        val end = t.endsAtWallMs
+        pass(30_000)
+        assertEquals("doesn't drift while it runs", end, t.endsAtWallMs)
+        pass(31_000)
+        assertNull(t.remainingSec.value)
+        assertEquals(0L, t.endsAtWallMs)
+    }
+
     @Test fun impossibleTimesAreRefused() {
         val player = FakePlayer(10)
         val t = SleepTimer(scope, player)

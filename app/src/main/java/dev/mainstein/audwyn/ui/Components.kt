@@ -192,7 +192,7 @@ private val DASHES = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floa
 private fun graphPoints(c: EqCurve, ear: FilterChannel) = FloatArray(GRAPH_POINTS + 1) { i -> c.responseDb(20.0 * 1000.0.pow(i / GRAPH_POINTS.toDouble()), ear).toFloat() }
 
 @Composable
-fun CurveGraph(curve: EqCurve, modifier: Modifier = Modifier, compare: EqCurve? = null, range: Float = 12f, grid: Boolean = false, applied: FloatArray? = null, glideKey: Any? = curve) {
+fun CurveGraph(curve: EqCurve, modifier: Modifier = Modifier, compare: EqCurve? = null, range: Float = 12f, grid: Boolean = false, applied: FloatArray? = null, appliedRight: FloatArray? = null, glideKey: Any? = curve) {
     val p = LocalPalette.current
     // The curve glides only when [glideKey] changes (another preset or measurement); a slider or a dragged handle
     // moves it at once, so the graph never trails behind the finger.
@@ -244,6 +244,12 @@ fun CurveGraph(curve: EqCurve, modifier: Modifier = Modifier, compare: EqCurve? 
         drawPath(fill, p.accent.copy(alpha = 0.13f))
         drawPath(line, p.primary, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
         // What the 40-band processor really plays, as dots: very narrow filters can fall between its bands.
+        // The right ear's come first and only where they differ, so the left ear's stay on top.
+        appliedRight?.forEachIndexed { i, db ->
+            val c = dev.mainstein.audwyn.audio.Bands.centers.getOrNull(i) ?: return@forEachIndexed
+            if (applied != null && i < applied.size && kotlin.math.abs(db - applied[i]) < 0.05f) return@forEachIndexed
+            drawCircle(p.accent.copy(alpha = 0.65f), 2.2.dp.toPx(), Offset(x(c), y(db.toDouble())))
+        }
         applied?.forEachIndexed { i, db ->
             val c = dev.mainstein.audwyn.audio.Bands.centers.getOrNull(i) ?: return@forEachIndexed
             drawCircle(p.text.copy(alpha = 0.55f), 2.2.dp.toPx(), Offset(x(c), y(db.toDouble())))

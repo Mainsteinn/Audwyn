@@ -234,8 +234,16 @@ class ScreenshotTest {
         basicSound("basic-sound")
         listOf("Tone", "Limiter", "Tilt", "Advanced").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
         compose.onNodeWithText("Show").assertDoesNotExist()
-        core.store.updateDevice(sony) { it.copy(tilt = 0.5f) }
-        compose.waitForIdle()
+        // Strength on a flat curve and a limiter that night mode needs anyway change nothing; the limiter alone does.
+        fun change(f: (dev.mainstein.audwyn.data.DeviceProfile) -> dev.mainstein.audwyn.data.DeviceProfile) { core.store.updateDevice(sony, f); compose.waitForIdle() }
+        val before = core.store.state.value.devices.getValue(sony)
+        change { it.copy(preset = PresetRef(PresetKind.FLAT, ""), strength = 0.5f) }
+        compose.onNodeWithText("Show").assertDoesNotExist()
+        change { before.copy(limiter = false, nightMode = true) }
+        compose.onNodeWithText("Show").assertDoesNotExist()
+        change { before.copy(limiter = false) }
+        compose.onNodeWithText("Show").assertExists()
+        change { before.copy(tilt = 0.5f) }
         compose.onNodeWithText("Night mode").performScrollTo()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/basic-sound-2.png")
         compose.onNodeWithText("Show").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)

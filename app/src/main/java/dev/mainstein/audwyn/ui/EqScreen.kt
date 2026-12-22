@@ -229,6 +229,7 @@ fun EqScreen(core: Core) {
                 editable = view.advanced,
                 // The dots are what the 40-band processor plays, so strength, bass, treble and loudness move them too.
                 applied = if (view.advanced) remember(played) { dev.mainstein.audwyn.audio.Bands.let { it.gains(it.response(played, dev.mainstein.audwyn.audio.FilterChannel.LEFT)) } } else null,
+                appliedRight = if (view.advanced && played.split) remember(played) { dev.mainstein.audwyn.audio.Bands.let { it.gains(it.response(played, dev.mainstein.audwyn.audio.FilterChannel.RIGHT)) } } else null,
                 glideKey = glide,
                 onSelect = { selected = it },
                 onEdit = ::edit,
@@ -257,7 +258,10 @@ fun EqScreen(core: Core) {
 
         if (state.basic) {
             // Sound that comes from a hidden setting must not be a riddle.
-            val hidden = profile.tilt != 0f || profile.balance != 0f || profile.loudness || profile.strength < 1f || (state.perAppEq && profile.appPresets.isNotEmpty()) || shown.split
+            // Strength does nothing to a flat curve, and night mode always uses the limiter.
+            val hidden = profile.tilt != 0f || profile.balance != 0f || profile.loudness ||
+                (profile.preset.kind != PresetKind.FLAT && profile.strength < 1f) || (!profile.limiter && !profile.nightMode) ||
+                (state.perAppEq && profile.appPresets.isNotEmpty()) || shown.split
             if (hidden) Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Sub(S(R.string.view_hidden_active), Modifier.weight(1f).padding(end = 8.dp), maxLines = 3)
                 Chip(S(R.string.view_show), false) { core.store.update { it.copy(basic = false) } }

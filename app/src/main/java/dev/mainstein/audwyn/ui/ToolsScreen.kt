@@ -124,12 +124,11 @@ fun ToolsScreen(core: Core, open: Tool?, onOpen: (Tool?) -> Unit) {
     }
 }
 
-/** The clock time [seconds] from now. It only moves when the end does, not with every tick. */
+/** The clock time the running timer ends at. */
 @Composable
-private fun endTime(core: Core, seconds: Int): String {
+private fun endTime(core: Core): String {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val end = androidx.compose.runtime.remember(core.sleepTimer.totalSec, seconds == core.sleepTimer.totalSec) { System.currentTimeMillis() + seconds * 1000L }
-    return android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(end))
+    return android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(core.sleepTimer.endsAtWallMs))
 }
 
 /** The sleep timer on the Tools screen: a way in, or the time left while it runs. */
@@ -142,7 +141,7 @@ private fun SleepCard(core: Core, onClick: () -> Unit) {
             IconBadge(R.drawable.ic_moon, ToolColors.indigo, 38.dp)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text(S(R.string.sleep_timer), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = p.text)
-                Sub(left?.let { S(R.string.sleep_ends, endTime(core, it)) } ?: S(R.string.sleep_card_text), maxLines = 2)
+                Sub(left?.let { S(R.string.sleep_ends, endTime(core)) } ?: S(R.string.sleep_card_text), maxLines = 2)
             }
             left?.let {
                 Text(
@@ -193,7 +192,7 @@ private fun SleepPage(core: Core, onBack: () -> Unit) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         val time = if (now >= 3600) "%d:%02d:%02d".format(java.util.Locale.ROOT, now / 3600, now / 60 % 60, now % 60) else "%d:%02d".format(java.util.Locale.ROOT, now / 60, now % 60)
                         Text(time, fontSize = if (now >= 3600) 38.sp else 46.sp, fontWeight = FontWeight.ExtraBold, color = p.text)
-                        Sub(if (fading) S(R.string.sleep_fading) else S(R.string.sleep_ends, endTime(core, now)))
+                        Sub(if (fading) S(R.string.sleep_fading) else S(R.string.sleep_ends, endTime(core)))
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

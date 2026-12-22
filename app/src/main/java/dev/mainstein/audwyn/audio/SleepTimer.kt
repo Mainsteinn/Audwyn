@@ -45,6 +45,10 @@ class SleepTimer(private val scope: CoroutineScope, private val player: Player, 
     var totalSec = 0
         private set
 
+    /** The clock time the music stops at, for showing only: the timer itself doesn't follow the clock. 0 while none runs. */
+    var endsAtWallMs = 0L
+        private set
+
     private var job: Job? = null
     private var endsAt = 0L
     /** The volume before the fade, and the last one the fade set. A different one means the user took over. */
@@ -56,6 +60,7 @@ class SleepTimer(private val scope: CoroutineScope, private val player: Player, 
         if (minutes !in 1..MAX_MINUTES) return
         totalSec = minutes * 60
         endsAt = now() + totalSec * 1000L
+        endsAtWallMs = System.currentTimeMillis() + totalSec * 1000L
         _remainingSec.value = totalSec
         job = scope.launch { run() }
     }
@@ -68,6 +73,7 @@ class SleepTimer(private val scope: CoroutineScope, private val player: Player, 
         if (more <= 0) return
         restore()
         endsAt += more
+        endsAtWallMs = System.currentTimeMillis() + (endsAt - now())
         totalSec += (more / 1000).toInt()
         _remainingSec.value = secondsLeft()
         job?.cancel()
@@ -78,7 +84,7 @@ class SleepTimer(private val scope: CoroutineScope, private val player: Player, 
         job?.cancel()
         job = null
         restore()
-        _remainingSec.value = null
+        end()
     }
 
     private suspend fun run() {
@@ -90,7 +96,7 @@ class SleepTimer(private val scope: CoroutineScope, private val player: Player, 
             delay(minOf((left - 1) % 1000 + 1, left - FADE_MS))
         }
         // Overslept with the phone: whatever plays by now was started later and isn't ours to stop.
-        if (now() - endsAt > LATE_MS) { job = null; _remainingSec.value = null; return }
+        if (now() - endsAt > LATE_MS) { job = null; end(); return }
         fade()
         _remainingSec.value = 0
         player.pause()
@@ -98,7 +104,7 @@ class SleepTimer(private val scope: CoroutineScope, private val player: Player, 
         delay(SETTLE_MS)
         restore()
         job = null
-        _remainingSec.value = null
+        end()
     }
 
     private suspend fun fade() {
@@ -131,6 +137,11 @@ class SleepTimer(private val scope: CoroutineScope, private val player: Player, 
         val old = before ?: return
         before = null
         if (player.volume == set) player.volume = old
+    }
+
+    private fun end() {
+        endsAtWallMs = 0L
+        _remainingSec.value = null
     }
 
     private fun secondsLeft() = ((endsAt - now() + 999) / 1000).toInt().coerceAtLeast(0)

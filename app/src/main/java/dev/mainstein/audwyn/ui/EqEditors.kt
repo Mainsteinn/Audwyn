@@ -81,7 +81,7 @@ import kotlinx.coroutines.launch
 
 /** Response graph with a handle per filter. Tap a handle to select it; drag to move its frequency (x) and gain (y). */
 @Composable
-internal fun EditableGraph(curve: EqCurve, compare: EqCurve?, range: Float, selected: Int, editable: Boolean, applied: FloatArray? = null, glideKey: Any? = null, onSelect: (Int) -> Unit, onEdit: (EqCurve) -> Unit) {
+internal fun EditableGraph(curve: EqCurve, compare: EqCurve?, range: Float, selected: Int, editable: Boolean, applied: FloatArray? = null, appliedRight: FloatArray? = null, glideKey: Any? = null, onSelect: (Int) -> Unit, onEdit: (EqCurve) -> Unit) {
     val p = LocalPalette.current
     val current by rememberUpdatedState(curve)
     val rangeNow by rememberUpdatedState(range)
@@ -90,7 +90,7 @@ internal fun EditableGraph(curve: EqCurve, compare: EqCurve?, range: Float, sele
     val edit by rememberUpdatedState(onEdit)
     var active by remember { mutableIntStateOf(-1) }
     Box(Modifier.fillMaxWidth().height(200.dp)) {
-        CurveGraph(curve, Modifier.matchParentSize(), compare = compare, range = range, grid = true, applied = applied, glideKey = glideKey)
+        CurveGraph(curve, Modifier.matchParentSize(), compare = compare, range = range, grid = true, applied = applied, appliedRight = appliedRight, glideKey = glideKey)
         // dB scale along the left edge (the curve spans 90% of the half height).
         Column(Modifier.matchParentSize().padding(vertical = 4.dp), verticalArrangement = Arrangement.SpaceBetween) {
             listOf("+${range.toInt()}", "0", "-${range.toInt()}").forEach { Text(it, fontSize = 9.sp, color = p.muted.copy(alpha = 0.8f)) }
