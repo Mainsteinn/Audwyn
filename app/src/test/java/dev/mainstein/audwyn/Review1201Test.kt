@@ -144,7 +144,8 @@ class Review1201Test {
     @Test fun aNameThatComesLateStillFindsTheModel() {
         val c = Core.get(app)
         val key = "AA:12:31"
-        fun settle(done: () -> Boolean) { repeat(200) { main.idle(); if (done()) return; Thread.sleep(20) } }
+        // Reading and searching the presets happens in the background, which takes its time on a busy machine.
+        fun settle(done: () -> Boolean) { repeat(1500) { main.idle(); if (done()) return; Thread.sleep(20) }; error("Nothing came") }
         try {
             c.loadDb(); settle { c.db.value != null }
             c.monitor.showForTest(Headset(key, key)); repeat(5) { main.idle(); Thread.sleep(20) }
