@@ -41,11 +41,16 @@ class JblProtocol4 : BrandProtocol {
             NoiseMode.ANC -> listOf(set(T_ANC, ON))
             NoiseMode.TRANSPARENCY -> listOf(set(through, ON))
             // Off means neither: turning ANC off alone would leave ambient sound on.
-            NoiseMode.OFF -> listOfNotNull(set(T_ANC, OFF), if (NoiseMode.TRANSPARENCY in state.noiseModes) set(through, OFF) else null)
+            NoiseMode.OFF -> listOfNotNull(
+                if (NoiseMode.ANC in state.noiseModes) set(T_ANC, OFF) else null,
+                if (NoiseMode.TRANSPARENCY in state.noiseModes) set(through, OFF) else null,
+            )
         }
         // Read back, so the screen follows what the headset actually did.
-        return sets + get(T_ANC, T_AMBIENT, T_TALK_THRU)
+        return sets + readNoise()
     }
+
+    override fun readNoise() = listOf(get(T_ANC, T_AMBIENT, T_TALK_THRU))
 
     private var talkThruOnly = false
     /** Last value of each noise tag. */

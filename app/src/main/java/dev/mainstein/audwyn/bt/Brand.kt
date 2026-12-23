@@ -44,6 +44,10 @@ data class BrandState(
         else -> false
     }
 
+    /** An earbud or a case at 0 % isn't empty but switched off or out of reach: headsets say that of the side that isn't there. */
+    internal fun present() = if (left != 0 && right != 0 && case != 0) this else
+        copy(left = left?.takeIf { it > 0 }, right = right?.takeIf { it > 0 }, case = case?.takeIf { it > 0 })
+
     fun withExtra(id: String, value: Int?) = copy(extras = extras.map { if (it.id == id) it.copy(value = value) else it })
 }
 
@@ -72,6 +76,9 @@ interface BrandProtocol {
 
     /** Frames that switch the noise mode, or empty when [mode] isn't supported. */
     fun setNoise(mode: NoiseMode, state: BrandState): List<ByteArray>
+
+    /** Frames that ask the headset for its noise mode, or null for one that only reports it on its own. */
+    fun readNoise(): List<ByteArray>? = null
 
     /** Frames that change one of the state's [Extra] settings, or empty when it can't. */
     fun setExtra(id: String, value: Int, state: BrandState): List<ByteArray> = emptyList()
@@ -144,18 +151,25 @@ object Brands {
         val n = name.lowercase()
         if (SonyMdr.V2_UUID in uuids) add { SonyMdr(v2 = true) }
         if (SonyMdr.V1_UUID in uuids) add { SonyMdr(v2 = false) }
-        // Many brands call their earbuds "Buds", so the Samsung protocol needs the Galaxy name or Samsung's own service.
-        if (n.contains("galaxy") || SamsungBuds.SPP_NEW in uuids) SamsungBuds.modelFor(name)?.let { model ->
-            if (model.uuid in uuids || uuids.isEmpty()) add { SamsungBuds(model) }
+        // Many brands call their earbuds "Buds", so the Samsung protocol needs the Galaxy name or Samsung's own service,
+        // which newer models have whatever they were renamed to.
+        val galaxy = if (SamsungBuds.SPP_NEW in uuids) SamsungBuds.NEWER else if (n.contains("galaxy")) SamsungBuds.modelFor(name) else null
+        if (galaxy != null && (galaxy.uuid in uuids || uuids.isEmpty())) add { SamsungBuds(galaxy) }
+        if (XiaomiBuds.UUID_CTRL in uuids || n.contains("redmi buds") || n.contains("xiaomi buds")) {
+            val noise = XiaomiBuds.hasNoise(n)
+            add { XiaomiBuds(hasNoise = noise) }
         }
-        if (XiaomiBuds.UUID_CTRL in uuids || n.contains("redmi buds") || n.contains("xiaomi buds")) add { XiaomiBuds() }
         if (NothingEar.UUID_NOTHING in uuids || NothingEar.matches(n)) {
             val counter = NothingEar.usesCounter(n)
-            add { NothingEar(counter) }
+            val noise = NothingEar.hasNoise(n)
+            add { NothingEar(counter, noise) }
         }
         if (uuids.any(SoundcoreBuds::isControlService) || SoundcoreBuds.matches(n)) add { SoundcoreBuds.forName(n, uuids) }
         if (OppoBuds.UUID_VENDOR in uuids || OppoBuds.matches(n)) add { OppoBuds() }
-        if (HuaweiBuds.matches(n)) add { HuaweiBuds() }
+        if (HuaweiBuds.matches(n)) {
+            val kind = HuaweiBuds.kindOf(n)
+            add { HuaweiBuds(kind) }
+        }
         if (SennheiserGaia.UUID_SENNHEISER in uuids || SennheiserGaia.matches(n)) add { SennheiserGaia() }
         if (BoseBmap.matches(n)) add { BoseBmap() }
         if (JabraHeadset.matches(n)) add { JabraHeadset() }

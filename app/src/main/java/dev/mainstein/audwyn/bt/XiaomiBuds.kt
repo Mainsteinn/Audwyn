@@ -12,10 +12,10 @@ import java.util.UUID
  * earbud and the case (top bit = charging, FF = unknown) inside tag-length-value lists; the noise mode is 0 off,
  * 1 noise cancelling, 2 transparency.
  */
-class XiaomiBuds(private val random: SecureRandom = SecureRandom()) : BrandProtocol {
+class XiaomiBuds(private val random: SecureRandom = SecureRandom(), private val hasNoise: Boolean = true) : BrandProtocol {
     override val name = "Xiaomi"
     override val uuids: List<UUID> = listOf(UUID_CTRL)
-    override val initialState = BrandState(noiseModes = listOf(NoiseMode.OFF, NoiseMode.TRANSPARENCY, NoiseMode.ANC))
+    override val initialState = BrandState(noiseModes = if (hasNoise) ALL_MODES else emptyList())
 
     private val buf = FrameBuffer()
     private var seq = 0
@@ -27,6 +27,8 @@ class XiaomiBuds(private val random: SecureRandom = SecureRandom()) : BrandProto
 
     override fun setNoise(mode: NoiseMode, state: BrandState): List<ByteArray> =
         if (mode in state.noiseModes) listOf(request(OP_ANC, byteArrayOf(2, 4, code(mode)))) else emptyList()
+
+    override fun readNoise() = listOf(request(OP_RUN_INFO, ALL))
 
     override fun receive(data: ByteArray, len: Int, state: BrandState): Pair<List<ByteArray>, BrandState?> {
         buf.append(data, len)
@@ -108,7 +110,7 @@ class XiaomiBuds(private val random: SecureRandom = SecureRandom()) : BrandProto
         leftCharging = charging(v[0]), rightCharging = charging(v[1]), caseCharging = charging(v[2]),
     )
 
-    private fun noise(b: Byte, s: BrandState) = when (b.toInt()) {
+    private fun noise(b: Byte, s: BrandState) = if (!hasNoise) s else when (b.toInt()) {
         0 -> s.copy(noise = NoiseMode.OFF)
         1 -> s.copy(noise = NoiseMode.ANC)
         2 -> s.copy(noise = NoiseMode.TRANSPARENCY)
@@ -135,6 +137,9 @@ class XiaomiBuds(private val random: SecureRandom = SecureRandom()) : BrandProto
         const val OP_AUTH_CONFIRM = 0x51
         const val OP_NOTIFY_CONFIG = 0xF4
         private val ALL = byteArrayOf(-1, -1, -1, -1)
+
+        /** The simplest models in each series have no noise control. */
+        fun hasNoise(n: String) = !Regex("active|buds [348] lite|\\bplay\\b").containsMatchIn(n)
 
         fun frame(type: Int, op: Int, status: Int?, seq: Byte, payload: ByteArray): ByteArray {
             val head = if (status != null) 2 else 1

@@ -458,6 +458,7 @@ internal fun appLabel(pkg: String): String {
 private fun BatteryHistoryPage(core: Core, onBack: () -> Unit) {
     val state by core.store.state.collectAsState()
     val history by core.batteryHistory.all.collectAsState()
+    val headset by core.monitor.headset.collectAsState()
     val now = System.currentTimeMillis() / 1000
     SubPage(S(R.string.battery_history), onBack, R.drawable.ic_battery, ToolColors.steel, S(R.string.last_48_hours)) {
         if (history.isEmpty()) {
@@ -479,7 +480,7 @@ private fun BatteryHistoryPage(core: Core, onBack: () -> Unit) {
                 Spacer(Modifier.height(12.dp))
                 val recent = samples.filter { it.t >= now - 48 * 3600L }.ifEmpty { samples.takeLast(1) }
                 StatPills(
-                    S(R.string.stat_now) to (samples.lastOrNull()?.let { "${it.level}%" } ?: "—"),
+                    S(if (address == headset?.address) R.string.stat_now else R.string.stat_last) to (samples.lastOrNull()?.let { "${it.level}%" } ?: "—"),
                     S(R.string.stat_range) to range(recent.map { it.level }),
                     S(R.string.stat_left) to (BatteryMath.minutesLeft(samples, now)?.let { formatDuration(it) } ?: "—"),
                 )

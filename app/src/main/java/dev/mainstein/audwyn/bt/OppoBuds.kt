@@ -10,7 +10,7 @@ import java.util.UUID
  *
  * Battery (0106, also pushed after subscribing): status, count, then (id, level) pairs, id 1 left, 2 right,
  * 3 case, top bit = charging. Noise (010C get, 0404 set, pushed as subscription 03): type 1 is the mode,
- * 1 off, 2 transparency, anything else a cancelling level.
+ * 1 off, 2 transparency, anything else a cancelling level (4 low, 8 high, 16 normal, 32 adaptive).
  */
 class OppoBuds : BrandProtocol {
     override val name = "HeyTap"
@@ -20,12 +20,15 @@ class OppoBuds : BrandProtocol {
     private val buf = FrameBuffer()
     private var seq = 0
     private var lastPoll = 0L
+    /** The cancelling level last in use, which switching it back on returns to. */
+    private var level = MODE_ANC
 
     override fun hello(): List<ByteArray> = listOf(
         frame(CMD_BATTERY, byteArrayOf()),
         frame(CMD_SUBSCRIBE, byteArrayOf(0x09, SUB_BATTERY.toByte(), SUB_NOISE.toByte())),
-        frame(CMD_NOISE_GET, byteArrayOf(TYPE_MODE.toByte(), 1)),
-    )
+    ) + readNoise()
+
+    override fun readNoise() = listOf(frame(CMD_NOISE_GET, byteArrayOf(TYPE_MODE.toByte(), 1)))
 
     override fun tick(now: Long): List<ByteArray> {
         if (lastPoll == 0L) { lastPoll = now; return emptyList() }
@@ -35,11 +38,8 @@ class OppoBuds : BrandProtocol {
     }
 
     override fun setNoise(mode: NoiseMode, state: BrandState): List<ByteArray> {
-        val v = when (mode) { NoiseMode.OFF -> MODE_OFF; NoiseMode.TRANSPARENCY -> MODE_TRANSPARENCY; NoiseMode.ANC -> MODE_ANC }
-        return listOf(
-            frame(CMD_NOISE_SET, byteArrayOf(TYPE_MODE.toByte(), 1, v.toByte())),
-            frame(CMD_NOISE_GET, byteArrayOf(TYPE_MODE.toByte(), 1)),
-        )
+        val v = when (mode) { NoiseMode.OFF -> MODE_OFF; NoiseMode.TRANSPARENCY -> MODE_TRANSPARENCY; NoiseMode.ANC -> level }
+        return listOf(frame(CMD_NOISE_SET, byteArrayOf(TYPE_MODE.toByte(), 1, v.toByte()))) + readNoise()
     }
 
     override fun receive(data: ByteArray, len: Int, state: BrandState): Pair<List<ByteArray>, BrandState?> {
@@ -98,7 +98,7 @@ class OppoBuds : BrandProtocol {
             out = when (id) {
                 1 -> out.copy(left = level, leftCharging = charging)
                 2 -> out.copy(right = level, rightCharging = charging)
-                3 -> out.copy(case = level?.takeIf { it > 0 }, caseCharging = charging)
+                3 -> out.copy(case = level, caseCharging = charging)
                 else -> out
             }
         }
@@ -115,7 +115,7 @@ class OppoBuds : BrandProtocol {
             MODE_OFF -> NoiseMode.OFF
             MODE_TRANSPARENCY -> NoiseMode.TRANSPARENCY
             0 -> return null
-            else -> NoiseMode.ANC
+            else -> { level = v; NoiseMode.ANC }
         }
         return s.copy(noise = mode, noiseModes = ALL_MODES)
     }

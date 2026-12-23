@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -34,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -164,34 +167,41 @@ fun PerAppSection(core: Core) {
             add(PresetRef(PresetKind.CUSTOM))
             state.saved.keys.forEach { add(PresetRef(PresetKind.SAVED, it)) }
         }
+        val headset by core.monitor.headset.collectAsState()
         PickerDialog(S(R.string.settings_for, label(pkg)), onDismiss = { presetFor = null }) {
-            if (!t.wired) {
+            val current = profile.appNoise[pkg]
+            val modes = if (t.wired) emptyList() else noiseChoices(headset, t.key, current)
+            if (modes.isNotEmpty()) {
                 Sub(S(R.string.noise_control_while_it_plays))
                 Spacer(Modifier.height(6.dp))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    val current = profile.appNoise[pkg]
                     Chip(S(R.string.keep), current == null) { core.store.updateDevice(t.key) { it.copy(appNoise = it.appNoise - pkg) } }
-                    dev.mainstein.audwyn.bt.NoiseMode.entries.forEach { m ->
+                    modes.forEach { m ->
                         Chip(noiseLabel(m), current == m) { core.store.updateDevice(t.key) { it.copy(appNoise = it.appNoise + (pkg to m)) } }
                     }
                 }
                 Spacer(Modifier.height(10.dp))
             }
             Sub(S(R.string.preset))
-            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) { refs.forEach { r ->
-                Text(
-                    presetLabel(r, profile), Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
-                        core.store.updateDevice(t.key) { it.copy(appPresets = it.appPresets + (pkg to r)) }
-                        presetFor = null
-                    }.padding(12.dp),
-                    fontSize = 14.sp, color = p.text,
-                )
-            } }
+            val own = profile.appPresets[pkg]
+            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()).selectableGroup()) {
+                // The first one is no rule: the app plays with whatever the headset plays.
+                (listOf<PresetRef?>(null) + refs).forEach { r ->
+                    Text(
+                        r?.let { presetLabel(it, profile) } ?: S(R.string.headset_preset),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).selectable(own == r, role = Role.RadioButton) {
+                            core.store.updateDevice(t.key) { it.copy(appPresets = if (r == null) it.appPresets - pkg else it.appPresets + (pkg to r)) }
+                            presetFor = null
+                        }.padding(12.dp),
+                        fontSize = 14.sp, fontWeight = if (own == r) FontWeight.SemiBold else null, color = if (own == r) p.primary else p.text,
+                    )
+                }
+            }
         }
     }
 }
 
-private fun noiseLabel(m: dev.mainstein.audwyn.bt.NoiseMode) = when (m) {
+internal fun noiseLabel(m: dev.mainstein.audwyn.bt.NoiseMode) = when (m) {
     dev.mainstein.audwyn.bt.NoiseMode.OFF -> S(R.string.off)
     dev.mainstein.audwyn.bt.NoiseMode.TRANSPARENCY -> S(R.string.transparency)
     dev.mainstein.audwyn.bt.NoiseMode.ANC -> "ANC"

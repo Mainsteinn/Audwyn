@@ -546,6 +546,7 @@
     <string name="wn_basic">Einfache Ansicht in den Einstellungen: weniger Regler, gleicher Klang.</string>
     <string name="wn_feat_basic">Zu viele Regler? Wechsle oben in den Einstellungen zu Einfach. Alles Eingestellte wirkt weiter.</string>
     <string name="stat_now">Jetzt</string>
+    <string name="stat_last">Zuletzt</string>
     <string name="stat_range">Bereich 48 h</string>
     <string name="stat_left">Restzeit</string>
     <string name="stat_day_avg">Tagesschnitt</string>
@@ -581,12 +582,14 @@
     <string name="restore_do">Wiederherstellen</string>
     <string name="backup_stays">Nicht in der Datei</string>
     <string name="backup_stays_text">Hörzeit und Akkuverlauf bleiben auf diesem Handy.</string>
+    <string name="wn_soundcore">Soundcore-Kopfhörer: Akkustand und Geräuschsteuerung funktionieren jetzt.</string>
+    <string name="wn_newer">Neuere Sony-Ohrhörer zeigen ihren Akkustand, und die WH-1000XM5-Familie hat eine Geräuschsteuerung.</string>
+    <string name="wn_real_mode">Der angezeigte Geräuschmodus ist der, in dem der Kopfhörer wirklich ist. Aus- und Einschalten der Geräuschunterdrückung behält ihre Stärke bei.</string>
+    <string name="wn_app_rule">Die Geräuschsteuerung einer App greift auch, wenn die App beim Verbinden schon spielt.</string>
     <string name="wn_once">Der globale Modus wendet den EQ nicht mehr doppelt auf Apps an, die ihre Wiedergabe melden.</string>
-    <string name="wn_typed">In den EQ eingetippte Werte bleiben so, wie du sie eingibst, und Leeren und Löschen funktionieren auch beim Tippen.</string>
+    <string name="wn_typed">In den EQ eingetippte Werte bleiben so, wie du sie eingibst, Leeren und Löschen funktionieren auch beim Tippen, und Rückgängig nimmt eine Änderung nach der anderen zurück.</string>
     <string name="wn_history">Akkuverlauf und Restzeit bleiben nicht mehr stehen, wenn der Ladestand lange gleich bleibt.</string>
-    <string name="wn_allow">Die Schaltfläche „Erlauben“ öffnet die App-Einstellungen, wenn Android nicht mehr nachfragt.</string>
     <string name="wn_renamed">Kopfhörer, denen du in Android einen anderen Namen gegeben hast, werden erkannt, mit Steuerung und EQ.</string>
     <string name="wn_test_stops">Hörtest und Klangprüfung verstummen, wenn die Verbindung zum Kopfhörer endet oder du die App verlässt.</string>
-    <string name="wn_reader">Screenreader sagen bei jedem Schalter, Regler und jeder Auswahl, wofür sie da sind.</string>
-    <string name="wn_font">Texte werden bei großer Systemschrift nicht mehr abgeschnitten.</string>
+    <string name="wn_font">Texte werden bei großer Systemschrift nicht mehr abgeschnitten, und Screenreader sagen, wofür jedes Bedienelement da ist.</string>
 </resources>

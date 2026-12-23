@@ -406,6 +406,8 @@ private fun NumberField(text: String, unit: String, label: String, allowKilo: Bo
 internal fun BandsCard(curve: EqCurve, exact: Boolean, canUndo: Boolean, onUndo: () -> Unit, onChange: (FloatArray) -> Unit) {
     val p = LocalPalette.current
     val gains = remember(curve) { GraphicEq.gainsOf(curve) }
+    // Two bands moved at once with two fingers come before the page is drawn again: each builds on the other.
+    fun set(i: Int, v: Float) { gains[i] = v; onChange(gains.copyOf()) }
     Card {
         Wrap(Modifier.fillMaxWidth(), gap = 0.dp, apart = true) {
             Title(S(R.string.band_eq), Modifier.padding(end = 8.dp))
@@ -422,9 +424,7 @@ internal fun BandsCard(curve: EqCurve, exact: Boolean, canUndo: Boolean, onUndo:
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             GraphicEq.FREQS.indices.forEach { i ->
-                BandSlider(GraphicEq.LABELS[i], gains[i], Modifier.weight(1f)) { v ->
-                    onChange(gains.copyOf().also { it[i] = v })
-                }
+                BandSlider(GraphicEq.LABELS[i], gains[i], Modifier.weight(1f)) { v -> set(i, v) }
             }
         }
     }

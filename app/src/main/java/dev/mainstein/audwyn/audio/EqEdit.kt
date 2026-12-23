@@ -50,6 +50,10 @@ object EqEdit {
         return 2.0 / ln(2.0) * asinh(x)
     }
 
+    /** Whether [b] is [a] with a single value moved, as a slider or a held button does. */
+    fun slight(a: EqCurve, b: EqCurve): Boolean = a.filters.size == b.filters.size &&
+        a.filters.indices.count { a.filters[it] != b.filters[it] } + (if (a.preamp != b.preamp) 1 else 0) <= 1
+
     fun sortByFreq(curve: EqCurve) = curve.copy(filters = curve.filters.sortedBy { it.freq })
 
     /** Reads what the user typed: accepts a comma decimal and, for frequency, a "k" suffix ("2.5k"). Null if unusable. */

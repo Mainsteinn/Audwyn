@@ -30,9 +30,11 @@ object FuzzTargets {
         { SonyMdr(v2 = true) }, { SonyMdr(v2 = false) },
         { SamsungBuds(SamsungBuds.modelFor("Galaxy Buds2 Pro")!!) }, { SamsungBuds(SamsungBuds.modelFor("Galaxy Buds+")!!) },
         { SamsungBuds(SamsungBuds.modelFor("Galaxy Buds")!!) },
-        { QualcommGaia() }, { FastPairStream() }, { XiaomiBuds() }, { NothingEar(true) }, { NothingEar(false) },
+        { SamsungBuds(SamsungBuds.modelFor("Galaxy Buds Live")!!) },
+        { QualcommGaia() }, { FastPairStream() }, { XiaomiBuds() }, { NothingEar(true) }, { NothingEar(false, hasNoise = false) },
         { SoundcoreBuds.forName("soundcore liberty 4 nc", emptyList()) }, { SoundcoreBuds.forName("soundcore a30i", emptyList()) },
-        { OppoBuds() }, { HuaweiBuds() }, { SennheiserGaia() }, { BoseBmap() }, { JabraHeadset() },
+        { SoundcoreBuds.forName("soundcore life q30", emptyList()) }, { SoundcoreBuds.forName("soundcore new", emptyList()) },
+        { OppoBuds() }, { HuaweiBuds() }, { HuaweiBuds(HuaweiBuds.Kind.ONE_BATTERY) }, { SennheiserGaia() }, { BoseBmap() }, { JabraHeadset() },
         { BaseusBuds() }, { OneMoreSonoFlow() }, { UgreenHiTune() }, { LegacyGaia.earfun() }, { LegacyGaia.soundpeats() },
         { JblProtocol4() }, { QualcommGaia(ble = true) },
     )
@@ -82,5 +84,6 @@ object FuzzTargets {
             p.tick(time)
         }
         p.setNoise(NoiseMode.entries[noise.mod(NoiseMode.entries.size)], s)
+        p.readNoise()
     }
 }

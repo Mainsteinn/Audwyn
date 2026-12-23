@@ -79,19 +79,26 @@ class Core private constructor(val context: Context) {
     private val appNoise = dev.mainstein.audwyn.audio.AppNoise(
         apply = { monitor.setNoise(it) },
         current = { monitor.headset.value?.brand?.noise },
+        rule = { pkg -> store.state.value.let { s -> if (s.perAppEq) profile(s)?.second?.appNoise?.get(pkg) else null } },
+        modes = { noiseModes(monitor.headset.value) },
     )
+
+    private var ruleEnd: kotlinx.coroutines.Job? = null
+
+    /** The noise modes [h] can be switched to now, or null while its controls aren't up or it has none. */
+    private fun noiseModes(h: Headset?) = h?.brand?.takeIf { it.noiseSettable }?.noiseModes?.ifEmpty { null }
 
     /** A player opened or closed an audio session: attach the EQ and run the app's noise rule. Main thread. */
     fun onSession(session: Int, pkg: String?, opened: Boolean) {
         playback.onSession(session, pkg, opened)
         if (opened) {
             engine.open(session, pkg)
-            val state = store.state.value
-            val mode = if (state.perAppEq && pkg != null) profile(state)?.second?.appNoise?.get(pkg) else null
-            appNoise.opened(session, mode)
+            if (pkg != null) appNoise.opened(session, pkg)
         } else {
             engine.close(session)
             appNoise.closed(session)
+            ruleEnd?.cancel()
+            ruleEnd = scope.launch { kotlinx.coroutines.delay(RULE_END_MS); appNoise.settle() }
         }
     }
 
@@ -171,6 +178,17 @@ class Core private constructor(val context: Context) {
             monitor.headset.map { it?.address }.distinctUntilChanged().collect { appNoise.reset() }
         }
         scope.launch {
+            // Music often goes on by itself before the headset's controls are up, and a rule can be set while its app plays.
+            // The short wait lets the mode to set on connect go first, and a few taps on the choices count once.
+            val ready = monitor.headset.map { h -> h?.address.takeIf { noiseModes(h) != null } }
+            val rules = store.state.map { s -> s.perAppEq to s.devices.mapValues { it.value.appNoise } }
+            combine(ready.distinctUntilChanged(), rules.distinctUntilChanged()) { a, r -> a to r }.collectLatest { (address, _) ->
+                if (address == null) return@collectLatest
+                kotlinx.coroutines.delay(RULE_WAIT_MS)
+                appNoise.update(dev.mainstein.audwyn.service.EarPause.isPlaying(context))
+            }
+        }
+        scope.launch {
             // A shared headset gets the control link only while Audwyn is on screen. Leaving waits a few seconds,
             // so switching apps briefly or rotating doesn't drop and reopen the link.
             var wasVisible = foreground.value
@@ -184,10 +202,10 @@ class Core private constructor(val context: Context) {
         }
         scope.launch {
             monitor.headset.collectLatest { h ->
-                val level = h?.let { dev.mainstein.audwyn.data.BatteryMath.levelOf(it) } ?: return@collectLatest
+                val (level, of) = h?.let { dev.mainstein.audwyn.data.BatteryMath.reading(it) } ?: return@collectLatest
                 // A level that holds for hours is still a reading: without it the graph and the time left would see a gap.
                 while (true) {
-                    batteryHistory.record(h.address, level)
+                    batteryHistory.record(h.address, level, of = of)
                     kotlinx.coroutines.delay(dev.mainstein.audwyn.data.BatteryMath.REPEAT_SECONDS * 1000)
                 }
             }
@@ -280,6 +298,8 @@ class Core private constructor(val context: Context) {
     }
 
     companion object {
+        private const val RULE_WAIT_MS = 1_000L
+        private const val RULE_END_MS = 2_000L
         @Volatile private var instance: Core? = null
         fun get(context: Context): Core = instance ?: synchronized(this) {
             instance ?: Core(context.applicationContext).also { instance = it }

@@ -546,6 +546,7 @@
     <string name="wn_basic">Ayarlar’da basit görünüm: daha az düğme, aynı ses.</string>
     <string name="wn_feat_basic">Çok mu fazla düğme var? Ayarlar’ın en üstünden Basit’e geç. Ayarladığın her şey çalışmaya devam eder.</string>
     <string name="stat_now">Şimdi</string>
+    <string name="stat_last">Son</string>
     <string name="stat_range">48 saat aralığı</string>
     <string name="stat_left">Kalan süre</string>
     <string name="stat_day_avg">Günlük ortalama</string>
@@ -581,12 +582,14 @@
     <string name="restore_do">Geri yükle</string>
     <string name="backup_stays">Dosyaya girmeyenler</string>
     <string name="backup_stays_text">Dinleme süresi ve pil geçmişi bu telefonda kalır.</string>
+    <string name="wn_soundcore">Soundcore kulaklıklarda pil seviyesi ve gürültü kontrolü artık çalışıyor.</string>
+    <string name="wn_newer">Yeni Sony kulakiçi modellerin pili görünüyor, WH-1000XM5 ailesinde gürültü kontrolü çalışıyor.</string>
+    <string name="wn_real_mode">Ekrandaki gürültü modu, kulaklığın gerçekten bulunduğu mod. ANC\'yi kapatıp açınca gücü de korunuyor.</string>
+    <string name="wn_app_rule">Uygulamaya özel gürültü kontrolü, kulaklık bağlandığında uygulama zaten çalıyorsa da devreye giriyor.</string>
     <string name="wn_once">Genel mod, sesini bildiren uygulamalara EQ\'yu artık iki kez uygulamıyor.</string>
-    <string name="wn_typed">EQ\'ya yazılan değerler girdiğin gibi kalıyor; yazarken Temizle ve silme de çalışıyor.</string>
+    <string name="wn_typed">EQ\'ya yazılan değerler girdiğin gibi kalıyor, yazarken Temizle ve silme çalışıyor, Geri al değişiklikleri tek tek geri alıyor.</string>
     <string name="wn_history">Şarj uzun süre aynı kaldığında pil grafiği ve kalan süre artık durmuyor.</string>
-    <string name="wn_allow">Android artık sormuyorsa İzin ver düğmesi uygulama ayarlarını açıyor.</string>
     <string name="wn_renamed">Android\'de adını değiştirdiğin kulaklıklar da tanınıyor; kontrolleri ve EQ\'su çalışıyor.</string>
     <string name="wn_test_stops">Kulaklık bağlantısı kesilince veya uygulamadan çıkınca işitme testi ve ses kontrolü susuyor.</string>
-    <string name="wn_reader">Ekran okuyucular her anahtarın, kaydırıcının ve seçeneğin ne işe yaradığını söylüyor.</string>
-    <string name="wn_font">Büyük yazı boyutunda metinler artık kesilmiyor.</string>
+    <string name="wn_font">Büyük yazı boyutunda metinler artık kesilmiyor, ekran okuyucular her kontrolün ne işe yaradığını söylüyor.</string>
 </resources>

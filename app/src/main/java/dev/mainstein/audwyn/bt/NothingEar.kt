@@ -10,10 +10,11 @@ import java.util.UUID
  * expect bit 0x40 in the control word and a sequence number that counts up.
  *
  * Replies carry the request command with the top bit cleared; spontaneous reports keep it set, so both are read with
- * the top bit forced on. Battery: count, then (id, level) pairs, id 2 left, 3 right, 4 case, top bit = charging.
- * Noise: [1, mode, 0], mode 1..4 noise cancelling strengths, 5 off, 7 transparency.
+ * the top bit forced on. Battery: count, then (id, level) pairs, id 2 left, 3 right, 4 case, top bit = charging;
+ * headphones send a single pair with another id. Noise: [1, mode, 0], mode 1..4 noise cancelling strengths, 5 off,
+ * 7 transparency.
  */
-class NothingEar(private val counter: Boolean) : BrandProtocol {
+class NothingEar(private val counter: Boolean, private val hasNoise: Boolean = true) : BrandProtocol {
     override val name = "Nothing"
     override val uuids: List<UUID> = listOf(UUID_NOTHING)
     override val initialState = BrandState()
@@ -21,11 +22,13 @@ class NothingEar(private val counter: Boolean) : BrandProtocol {
     private val buf = FrameBuffer()
     private var seq = 0
     private var lastPoll = 0L
+    /** The cancelling strength last in use, which switching it back on returns to. */
+    private var strength = MODE_ANC_HIGH
 
-    override fun hello(): List<ByteArray> = listOf(
-        frame(CTRL_BATTERY, CMD_BATTERY_GET, byteArrayOf()),
-        frame(CTRL, CMD_NOISE_GET, byteArrayOf()),
-    )
+    override fun hello(): List<ByteArray> = listOf(frame(CTRL_BATTERY, CMD_BATTERY_GET, byteArrayOf())) + readNoise()
+
+    override fun readNoise(): List<ByteArray> =
+        if (hasNoise) listOf(frame(CTRL, CMD_NOISE_GET, byteArrayOf())) else emptyList()
 
     override fun tick(now: Long): List<ByteArray> {
         if (lastPoll == 0L) { lastPoll = now; return emptyList() }
@@ -39,12 +42,9 @@ class NothingEar(private val counter: Boolean) : BrandProtocol {
         val code = when (mode) {
             NoiseMode.OFF -> MODE_OFF
             NoiseMode.TRANSPARENCY -> MODE_TRANSPARENCY
-            NoiseMode.ANC -> MODE_ANC_HIGH
+            NoiseMode.ANC -> strength
         }
-        return listOf(
-            frame(CTRL, CMD_NOISE_SET, byteArrayOf(1, code.toByte(), 0)),
-            frame(CTRL, CMD_NOISE_GET, byteArrayOf()),
-        )
+        return listOf(frame(CTRL, CMD_NOISE_SET, byteArrayOf(1, code.toByte(), 0))) + readNoise()
     }
 
     override fun receive(data: ByteArray, len: Int, state: BrandState): Pair<List<ByteArray>, BrandState?> {
@@ -76,11 +76,11 @@ class NothingEar(private val counter: Boolean) : BrandProtocol {
     private fun handle(command: Int, p: ByteArray, s: BrandState): BrandState? = when (command) {
         CMD_BATTERY_GET, CMD_BATTERY_REPORT -> battery(p, s)
         CMD_NOISE_GET, CMD_NOISE_REPORT -> {
-            if (p.size >= 3 && p[0].toInt() == 1) {
-                val mode = when (p[1].toInt() and 0xFF) {
+            if (hasNoise && p.size >= 3 && p[0].toInt() == 1) {
+                val mode = when (val v = p[1].toInt() and 0xFF) {
                     MODE_OFF -> NoiseMode.OFF
                     MODE_TRANSPARENCY -> NoiseMode.TRANSPARENCY
-                    in 1..4 -> NoiseMode.ANC
+                    in 1..4 -> { strength = v; NoiseMode.ANC }
                     else -> null
                 }
                 s.copy(noise = mode, noiseModes = ALL_MODES)
@@ -103,7 +103,7 @@ class NothingEar(private val counter: Boolean) : BrandProtocol {
                 ID_LEFT -> out.copy(left = level, leftCharging = charging)
                 ID_RIGHT -> out.copy(right = level, rightCharging = charging)
                 ID_CASE -> out.copy(case = level, caseCharging = charging)
-                else -> out
+                else -> if (count == 1 && out.left == null && out.right == null) out.copy(single = level, leftCharging = charging) else out
             }
         }
         return out
@@ -151,9 +151,11 @@ class NothingEar(private val counter: Boolean) : BrandProtocol {
         private const val MODE_OFF = 5
         private const val MODE_TRANSPARENCY = 7
         private const val POLL_MS = 60_000L
-        private val ALL_MODES = listOf(NoiseMode.OFF, NoiseMode.TRANSPARENCY, NoiseMode.ANC)
 
         fun matches(n: String) = n.startsWith("nothing ") || n.startsWith("cmf ") || n.startsWith("ear (")
+
+        /** The open and stick shaped earbuds have no noise control. */
+        fun hasNoise(n: String) = listOf("(stick)", "(open)", "ear stick", "ear open").none { n.contains(it) }
 
         /** The first Nothing and CMF models use a fixed sequence byte; later ones count. */
         fun usesCounter(n: String): Boolean {

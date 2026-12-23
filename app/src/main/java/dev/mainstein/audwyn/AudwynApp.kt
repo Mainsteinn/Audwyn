@@ -7,7 +7,7 @@ import dev.mainstein.audwyn.service.Tiles
 import dev.mainstein.audwyn.widget.AudwynWidget
 import kotlinx.coroutines.launch
 
-class AudwynApp : Application() {
+open class AudwynApp : Application() {
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
         Strings.init(this)

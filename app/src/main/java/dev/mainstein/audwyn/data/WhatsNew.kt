@@ -15,7 +15,7 @@ object WhatsNew {
 
     /** Newest first. Add the new release at the top with every version bump. */
     val releases = listOf(
-        Release(12001, "1.20.1", listOf(R.string.wn_once, R.string.wn_typed, R.string.wn_history, R.string.wn_renamed, R.string.wn_test_stops, R.string.wn_font, R.string.wn_reader, R.string.wn_allow)),
+        Release(12001, "1.20.1", listOf(R.string.wn_soundcore, R.string.wn_newer, R.string.wn_real_mode, R.string.wn_once, R.string.wn_typed, R.string.wn_app_rule, R.string.wn_history, R.string.wn_renamed, R.string.wn_test_stops, R.string.wn_font)),
         Release(
             12000, "1.20.0",
             listOf(R.string.wn_sleep, R.string.wn_night, R.string.wn_ears, R.string.wn_poweramp, R.string.wn_beats, R.string.wn_names, R.string.wn_basic, R.string.wn_tools),

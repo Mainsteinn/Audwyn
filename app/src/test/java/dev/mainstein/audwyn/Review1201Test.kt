@@ -283,6 +283,6 @@ class Review1201Test {
         engine.refresh(); looper.idle()
         assertEquals(setOf<Any?>(0), sessions.keys)
         assertTrue(effect(0) !== before)
-        engine.shutdown(); looper.idle()
+        engine.shutdown()
     }
 }

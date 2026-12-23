@@ -11,9 +11,12 @@ import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import java.io.File
 
-/** One battery reading: seconds since the epoch and the lowest level the headset reported then. */
+/**
+ * One battery reading: seconds since the epoch, the lowest level the headset reported then, and what that level is
+ * [of]: 1 the left earbud, 2 the right, 3 both, 4 a headset with a single battery, 0 what Android itself reads.
+ */
 @Serializable
-data class BatterySample(val t: Long, val level: Int)
+data class BatterySample(val t: Long, val level: Int, val of: Int = 0)
 
 /** Pure logic over one headset's samples, oldest first. */
 object BatteryMath {
@@ -24,21 +27,29 @@ object BatteryMath {
     private const val MIN_SPAN_SECONDS = 15L * 60
     private const val MIN_DROP = 3
 
-    /** The headset's level for the history: the lower earbud, or the single battery. The case doesn't count. */
-    fun levelOf(h: Headset): Int? {
+    /** The headset's level for the history and what it is of: the lower earbud, or the single battery. The case doesn't count. */
+    fun reading(h: Headset): Pair<Int, Int>? {
         val b = h.brand
-        val buds = listOfNotNull(b?.left, b?.right)
-        return (if (buds.isNotEmpty()) buds.min() else b?.single ?: h.battery)?.takeIf { it in 0..100 }
+        // Android's own reading is often rounded to tens. While the controls are still connecting, a better one is on its way.
+        if (b == null && h.linking) return null
+        val (level, of) = when {
+            b?.left != null && b.right != null -> minOf(b.left, b.right) to 3
+            b?.left != null -> b.left to 1
+            b?.right != null -> b.right to 2
+            b?.single != null -> b.single to 4
+            else -> (h.battery ?: return null) to 0
+        }
+        return if (level in 0..100) level to of else null
     }
 
     /** Adds a reading when it changed, or every ten minutes, and drops what is too old or too many. */
-    fun add(samples: List<BatterySample>, now: Long, level: Int): List<BatterySample> {
+    fun add(samples: List<BatterySample>, now: Long, level: Int, of: Int = 0): List<BatterySample> {
         val last = samples.lastOrNull()
-        if (last != null && last.level == level && now - last.t in 0 until REPEAT_SECONDS) return samples
+        if (last != null && last.level == level && last.of == of && now - last.t in 0 until REPEAT_SECONDS) return samples
         // The clock was set back a little: wait until it catches up. By more, it was wrong before and the readings from then
         // would hold up every new one, for as long as the clock was ahead.
         if (last != null && now < last.t && last.t - now < REPEAT_SECONDS) return samples
-        val kept = samples.filter { now - it.t in 0..KEEP_SECONDS } + BatterySample(now, level)
+        val kept = samples.filter { now - it.t in 0..KEEP_SECONDS } + BatterySample(now, level, of)
         return if (kept.size > MAX_SAMPLES) kept.takeLast(MAX_SAMPLES) else kept
     }
 
@@ -46,7 +57,9 @@ object BatteryMath {
      * Minutes until empty, from the slope of the current discharge: the samples since the level last went up.
      * Null until there are at least fifteen minutes and a few percent of drop to go by.
      */
-    fun minutesLeft(samples: List<BatterySample>, now: Long): Int? {
+    fun minutesLeft(readings: List<BatterySample>, now: Long): Int? {
+        // Only levels of the same earbuds compare: with one in the case, the other's level would read as a jump.
+        val samples = readings.filter { it.of == readings.last().of }
         if (samples.size < 3) return null
         var start = samples.lastIndex
         while (start > 0 && samples[start - 1].level >= samples[start].level &&
@@ -78,9 +91,9 @@ class BatteryHistory internal constructor(dir: File, dispatcher: CoroutineDispat
     )
     val all: StateFlow<Map<String, List<BatterySample>>> = store.state
 
-    fun record(address: String, level: Int, now: Long = System.currentTimeMillis() / 1000) = store.update { before ->
+    fun record(address: String, level: Int, now: Long = System.currentTimeMillis() / 1000, of: Int = 0) = store.update { before ->
         val list = before[address].orEmpty()
-        val next = BatteryMath.add(list, now, level)
+        val next = BatteryMath.add(list, now, level, of)
         val map = if (next === list) before else before + (address to next)
         // Only the most recently used headsets are kept.
         if (map.size <= MAX_DEVICES) map

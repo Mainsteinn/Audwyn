@@ -17,9 +17,28 @@ class BatteryTest {
         Headset("AA:BB:CC:DD:EE:FF", "Buds", brand = BrandState(left = l, right = r, case = 90, leftCharging = charging, rightCharging = charging))
 
     @Test fun levelIsTheLowerEarbudNotTheCase() {
-        assertEquals(40, BatteryMath.levelOf(buds(60, 40)))
-        assertEquals(70, BatteryMath.levelOf(Headset("a", "x", battery = 70)))
-        assertNull(BatteryMath.levelOf(Headset("a", "x")))
+        assertEquals(40 to 3, BatteryMath.reading(buds(60, 40)))
+        assertEquals(60 to 1, BatteryMath.reading(buds(60, null)))
+        assertEquals(40 to 2, BatteryMath.reading(buds(null, 40)))
+        assertEquals(70 to 0, BatteryMath.reading(Headset("a", "x", battery = 70)))
+        assertEquals(74 to 4, BatteryMath.reading(Headset("a", "x", battery = 70, brand = BrandState(single = 74))))
+        assertNull(BatteryMath.reading(Headset("a", "x")))
+        // Android's rounded number isn't written down while the headset's own is about to come.
+        assertNull(BatteryMath.reading(Headset("a", "x", battery = 70, linking = true)))
+    }
+
+    @Test fun onlyTheSameEarbudsAreCompared() {
+        // Both in for half an hour, the left one alone for ten minutes, then both again: 1 % every 3 minutes all along.
+        val both = (0..10).map { BatterySample(it * 180L, 60 - it, 3) }
+        val left = (11..13).map { BatterySample(it * 180L, 80 - it, 1) }
+        val again = (14..20).map { BatterySample(it * 180L, 60 - it, 3) }
+        assertTrue(BatteryMath.minutesLeft(both + left + again, 3600)!! in 115..125)
+        // The left one has only just been alone: too early to say.
+        assertNull(BatteryMath.minutesLeft(both + left, 13 * 180L))
+        // What Android read while the controls were away doesn't end the run either.
+        assertTrue(BatteryMath.minutesLeft(both + BatterySample(1900, 40) + again, 3600)!! in 115..125)
+        // A change of earbuds is written down at once, even at the same level.
+        assertEquals(2, BatteryMath.add(listOf(BatterySample(0, 60, 3)), 10, 60, 1).size)
     }
 
     @Test fun samplesAreThinnedAndBounded() {

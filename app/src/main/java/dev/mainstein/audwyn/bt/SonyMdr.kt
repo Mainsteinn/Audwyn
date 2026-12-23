@@ -3,14 +3,18 @@ package dev.mainstein.audwyn.bt
 import java.util.UUID
 
 /**
- * Sony headphones control protocol ("MDR"), V1 for WH-1000XM4/WF-1000XM4 and older, V2 for XM5 and newer.
+ * Sony headphones control protocol ("MDR"), V1 for older headphones such as the WH-1000XM4, V2 for newer ones. The
+ * service the headphones offer usually tells the version, their answer to the first command always does.
  * Frame: 0x3E, escaped(type, seq, size BE32, payload, sum8), 0x3C. Every data frame is acknowledged, and the
  * headphones expect one command at a time, so outgoing commands wait in a queue until the previous one is acked.
+ * What a model doesn't have is acknowledged but never answered, so every kind of battery and noise setting is asked for.
+ *
  * Noise settings are changed by echoing back the last parameter block the headphones reported, so the fields we
  * don't touch (ambient level, voice focus, adaptive settings) keep their values.
  */
-class SonyMdr(private val v2: Boolean, private val clock: () -> Long = ::monotonicMs) : BrandProtocol {
-    override val name = if (v2) "Sony (v2)" else "Sony"
+class SonyMdr(v2: Boolean, private val clock: () -> Long = ::monotonicMs) : BrandProtocol {
+    private var v2 = v2
+    override val name get() = if (v2) "Sony (v2)" else "Sony"
     override val uuids: List<UUID> = listOf(if (v2) V2_UUID else V1_UUID)
     override val initialState = BrandState()
 
@@ -21,19 +25,37 @@ class SonyMdr(private val v2: Boolean, private val clock: () -> Long = ::monoton
     private var inFlight: ByteArray? = null
     private var retried = false
     private var ncParam: ByteArray? = null
+    private var helloAt = 0L
+    private var asked = false
 
     override fun hello(): List<ByteArray> {
-        val batteryCmd = if (v2) 0x22 else 0x10
-        queue += bytes(0x00, 0x00)
-        queue += bytes(batteryCmd, 0x00)
-        queue += bytes(batteryCmd, 0x01)
-        queue += bytes(batteryCmd, 0x02)
-        if (v2) listOf(0x17, 0x19, 0x13, 0x22).forEach { queue += bytes(NC_GET, it) } else queue += bytes(NC_GET, 0x02)
+        helloAt = clock()
+        queue += bytes(INIT, 0x00)
+        return next()
+    }
+
+    /** Queues the questions, once the version is known. */
+    private fun ask() {
+        if (asked) return
+        asked = true
+        if (v2) {
+            for (type in intArrayOf(0x09, 0x0A, 0x08, 0x00, 0x01, 0x02)) queue += bytes(0x22, type)
+            for (type in intArrayOf(0x17, 0x15, 0x19, 0x16, 0x18, 0x13, 0x22)) queue += bytes(NC_GET, type)
+        } else {
+            for (type in 0..2) queue += bytes(0x10, type)
+            queue += bytes(NC_GET, 0x02)
+        }
+    }
+
+    override fun readNoise(): List<ByteArray> {
+        ncParam?.let { queue += bytes(NC_GET, it[1].toInt()) }
         return next()
     }
 
     /** Sends the next queued command when nothing is in flight, or when the last one went unanswered. */
     override fun tick(now: Long): List<ByteArray> {
+        // Headphones that keep their version to themselves are taken for what their service says.
+        if (!asked && now - helloAt > INIT_WAIT_MS) { ask(); if (waitingSince == 0L) return next() }
         if (waitingSince == 0L || now - waitingSince <= 1500) return emptyList()
         val cmd = inFlight
         // Resend an unanswered command once with the same sequence number, then move on.
@@ -68,10 +90,14 @@ class SonyMdr(private val v2: Boolean, private val clock: () -> Long = ::monoton
         } else {
             p[2] = 1 // CHANGED
             when (type) {
-                0x17, 0x19 -> {
+                in MODE_TYPES -> {
                     p[3] = if (mode == NoiseMode.OFF) 0 else 1
                     if (mode != NoiseMode.OFF) p[4] = if (mode == NoiseMode.ANC) 0 else 1
-                    if (mode == NoiseMode.TRANSPARENCY && p[6].toInt() == 0) p[6] = 10
+                    // Some models have the kind of cancelling (single, dual, wind) before the voice focus and the level.
+                    val kind = type != 0x19 && p.size > 7
+                    if (kind && mode == NoiseMode.ANC && p[5].toInt() == 0) p[5] = 2
+                    val level = if (kind) 7 else 6
+                    if (mode == NoiseMode.TRANSPARENCY && p[level].toInt() == 0) p[level] = 10
                 }
                 0x13 -> {
                     p[3] = if (mode == NoiseMode.OFF) 0 else 1
@@ -120,7 +146,8 @@ class SonyMdr(private val v2: Boolean, private val clock: () -> Long = ::monoton
             out += pack(ACK, 1 - rseq, ByteArray(0))
             if (type == DATA_MDR && size > 0) {
                 val next = handle(body.copyOfRange(6, 6 + size), s)
-                if (next != null) { s = next; changed = true }
+                if (next != null) { s = next.copy(protocol = name); changed = true }
+                out += next()
             }
         }
         return out.capped() to (if (changed) s else null)
@@ -131,11 +158,16 @@ class SonyMdr(private val v2: Boolean, private val clock: () -> Long = ::monoton
         fun pct(i: Int) = u(i).takeIf { it in 0..100 }
         fun charging(i: Int) = u(i) == 1
         val cmd = u(0)
+        if (cmd == INIT_RET && !asked) {
+            when (p.size) { 4 -> v2 = false; 8 -> v2 = true }
+            ask()
+            return s
+        }
         val battery = if (v2) cmd == 0x23 || cmd == 0x25 else cmd == 0x11 || cmd == 0x13
         if (battery && p.size >= 4) return when (u(1)) {
-            0 -> s.copy(single = pct(2), leftCharging = charging(3))
-            1 -> if (p.size >= 6) s.copy(left = pct(2), leftCharging = charging(3), right = pct(4), rightCharging = charging(5)) else null
-            2 -> s.copy(case = pct(2), caseCharging = charging(3))
+            0, 8 -> s.copy(single = pct(2), leftCharging = charging(3))
+            1, 9 -> if (p.size >= 6) s.copy(left = pct(2), leftCharging = charging(3), right = pct(4), rightCharging = charging(5)) else null
+            2, 10 -> s.copy(case = pct(2), caseCharging = charging(3))
             else -> null
         }
         if (cmd == NC_RET || cmd == NC_NTFY) {
@@ -152,7 +184,7 @@ class SonyMdr(private val v2: Boolean, private val clock: () -> Long = ::monoton
 
     private fun rank(type: Int) = when {
         !v2 -> if (type == 0x02) 1 else -1
-        type == 0x17 || type == 0x19 -> 3
+        type in MODE_TYPES -> 3
         type == 0x13 -> 2
         type == 0x22 -> 1
         else -> -1
@@ -160,7 +192,7 @@ class SonyMdr(private val v2: Boolean, private val clock: () -> Long = ::monoton
 
     private fun minSize(type: Int) = when {
         !v2 -> 8
-        type == 0x17 || type == 0x19 || type == 0x13 -> 7
+        type in MODE_TYPES || type == 0x13 -> 7
         else -> 6
     }
 
@@ -186,6 +218,8 @@ class SonyMdr(private val v2: Boolean, private val clock: () -> Long = ::monoton
         val V1_UUID: UUID = UUID.fromString("96CC203E-5068-46AD-B32D-E316F5E069BA")
         const val ACK = 0x01
         const val DATA_MDR = 0x0C
+        const val INIT = 0x00
+        const val INIT_RET = 0x01
         const val NC_GET = 0x66
         const val NC_RET = 0x67
         const val NC_SET = 0x68
@@ -193,6 +227,9 @@ class SonyMdr(private val v2: Boolean, private val clock: () -> Long = ::monoton
         private const val START = 0x3E
         private const val END = 0x3C
         private const val ESC = 0x3D
+        private const val INIT_WAIT_MS = 3_000L
+        /** Noise settings of V2 that hold on or off, then the mode: 0 cancelling, 1 ambient sound. */
+        private val MODE_TYPES = 0x15..0x19
 
         private fun bytes(vararg v: Int) = ByteArray(v.size) { v[it].toByte() }
 

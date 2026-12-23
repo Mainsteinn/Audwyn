@@ -43,7 +43,9 @@ class ProtocolTest {
         assertEquals(listOf(NoiseMode.OFF, NoiseMode.ANC), SamsungBuds(SamsungBuds.modelFor("Galaxy Buds Live")!!).initialState.noiseModes)
         assertNull(SamsungBuds.modelFor("WH-1000XM4"))
         assertTrue(Brands.candidates("Galaxy Buds FE", listOf(SamsungBuds.SPP_NEW)).first()() is SamsungBuds)
-        assertTrue(Brands.candidates("Galaxy Buds Pro", listOf(SamsungBuds.SPP_NEW)).isEmpty())
+        // The service is Samsung's own, so earbuds that were given another name are still known by it.
+        assertTrue(Brands.candidates("Alex", listOf(SamsungBuds.SPP_NEW)).single()() is SamsungBuds)
+        assertTrue(Brands.candidates("Galaxy Buds Pro", listOf(SonyMdr.V2_UUID)).none { it() is SamsungBuds })
     }
 
     @Test fun sonyEscapingRoundTrips() {
@@ -61,10 +63,11 @@ class ProtocolTest {
         val hello = sony.hello()
         assertEquals(1, hello.size) // one command in flight
         var state = sony.initialState
-        // Device acks our first command (seq 1 next) and the next queued command is sent.
+        // Device acks our first command (seq 1 next). What to ask for depends on its answer, which comes next.
         val ack = SonyMdr.pack(SonyMdr.ACK, 1, ByteArray(0))
-        val (afterAck, _) = sony.receive(ack, ack.size, state)
-        assertEquals(1, afterAck.size)
+        assertEquals(0, sony.receive(ack, ack.size, state).first.size)
+        val version = SonyMdr.pack(SonyMdr.DATA_MDR, 1, bytes(0x01, 0, 3, 0, 0x30, 0x18, 0, 0))
+        assertEquals(2, sony.receive(version, version.size, state).first.size) // ack and the first question
         // Left/right battery notification.
         val batt = SonyMdr.pack(SonyMdr.DATA_MDR, 0, bytes(0x25, 0x01, 70, 0, 65, 1))
         val (replies, s1) = sony.receive(batt, batt.size, state)

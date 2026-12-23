@@ -6,11 +6,14 @@ package dev.mainstein.audwyn.bt
  * Frame: `5A`, length (big endian 16 bit) of what follows up to the checksum, `00`, command (2 bytes), then
  * parameters as (type, length, value), then a CRC-16/XMODEM of everything before it, big endian.
  *
- * Battery (0108 read, 0127 report): parameter 2 holds left, right and case; parameter 3 the charging flags.
+ * Battery (0108 read, 0127 report): parameter 2 holds left, right and case; parameter 3 the charging flags. Neckbands
+ * and headphones have their one battery in parameter 1, and nothing that counts in parameter 2.
  * Noise (2B2A read, 2B04 set, 2B03 changed on the earbuds): parameter 1 is (level, mode), mode 0 off,
- * 1 cancelling, 2 awareness.
+ * 1 cancelling, 2 awareness. It is set as (mode, FF), where FF leaves the level alone, and switched off as (0, 0).
  */
-class HuaweiBuds : BrandProtocol {
+class HuaweiBuds(private val kind: Kind = Kind.EARBUDS) : BrandProtocol {
+    enum class Kind { EARBUDS, ONE_BATTERY, NO_NOISE_CONTROL }
+
     override val name = "Huawei"
     override val uuids = listOf(UUID_SPP)
     override val initialState = BrandState()
@@ -18,10 +21,11 @@ class HuaweiBuds : BrandProtocol {
     private val buf = FrameBuffer()
     private var lastPoll = 0L
 
-    override fun hello(): List<ByteArray> = listOf(
-        packet(CMD_BATTERY, listOf(1 to byteArrayOf(), 2 to byteArrayOf(), 3 to byteArrayOf())),
-        packet(CMD_NOISE_GET, listOf(1 to byteArrayOf(), 2 to byteArrayOf())),
-    )
+    override fun hello(): List<ByteArray> =
+        listOf(packet(CMD_BATTERY, listOf(1 to byteArrayOf(), 2 to byteArrayOf(), 3 to byteArrayOf()))) + readNoise()
+
+    override fun readNoise(): List<ByteArray> = if (kind == Kind.NO_NOISE_CONTROL) emptyList() else
+        listOf(packet(CMD_NOISE_GET, listOf(1 to byteArrayOf(), 2 to byteArrayOf())))
 
     override fun tick(now: Long): List<ByteArray> {
         if (lastPoll == 0L) { lastPoll = now; return emptyList() }
@@ -31,11 +35,12 @@ class HuaweiBuds : BrandProtocol {
     }
 
     override fun setNoise(mode: NoiseMode, state: BrandState): List<ByteArray> {
-        val m = when (mode) { NoiseMode.OFF -> 0; NoiseMode.ANC -> 1; NoiseMode.TRANSPARENCY -> 2 }
-        return listOf(
-            packet(CMD_NOISE_SET, listOf(1 to byteArrayOf(m.toByte(), 0xFF.toByte()))),
-            packet(CMD_NOISE_GET, listOf(1 to byteArrayOf(), 2 to byteArrayOf())),
-        )
+        val value = when (mode) {
+            NoiseMode.OFF -> byteArrayOf(0, 0)
+            NoiseMode.ANC -> byteArrayOf(1, -1)
+            NoiseMode.TRANSPARENCY -> byteArrayOf(2, -1)
+        }
+        return listOf(packet(CMD_NOISE_SET, listOf(1 to value))) + readNoise()
     }
 
     override fun receive(data: ByteArray, len: Int, state: BrandState): Pair<List<ByteArray>, BrandState?> {
@@ -68,16 +73,18 @@ class HuaweiBuds : BrandProtocol {
                 CMD_BATTERY, CMD_BATTERY_REPORT -> {
                     val levels = params[2]
                     val charging = params[3]
-                    if (levels != null && levels.size == 3) {
+                    if (kind != Kind.ONE_BATTERY && levels != null && levels.size == 3) {
                         s = s.copy(left = level(levels[0]), right = level(levels[1]), case = level(levels[2]))
                     } else params[1]?.takeIf { it.size == 1 }?.let { s = s.copy(single = level(it[0])) }
-                    if (charging != null && charging.size >= 3) s = s.copy(
-                        leftCharging = charging[0].toInt() == 1, rightCharging = charging[1].toInt() == 1,
-                        caseCharging = charging[2].toInt() == 1,
-                    )
+                    if (charging != null && charging.isNotEmpty()) {
+                        s = s.copy(leftCharging = charging[0].toInt() == 1)
+                        if (kind != Kind.ONE_BATTERY && charging.size >= 3) {
+                            s = s.copy(rightCharging = charging[1].toInt() == 1, caseCharging = charging[2].toInt() == 1)
+                        }
+                    }
                     changed = true
                 }
-                CMD_NOISE_GET -> params[1]?.takeIf { it.size == 2 }?.let { p ->
+                CMD_NOISE_GET -> params[1]?.takeIf { it.size == 2 && kind != Kind.NO_NOISE_CONTROL }?.let { p ->
                     val mode = when (p[1].toInt()) { 0 -> NoiseMode.OFF; 1 -> NoiseMode.ANC; 2 -> NoiseMode.TRANSPARENCY; else -> null }
                     s = s.copy(noise = mode, noiseModes = ALL_MODES); changed = true
                 }
@@ -86,7 +93,7 @@ class HuaweiBuds : BrandProtocol {
                     // OpenFreebuds. Read only and not per earbud: shown in Headset details, not yet used to pause.
                     val wear = (params[8] ?: params[9])?.takeIf { it.size == 1 }?.let { when (it[0].toInt()) { 1 -> true; 0 -> false; else -> null } }
                     if (wear != null) { s = s.copy(leftInEar = wear, rightInEar = wear); changed = true }
-                    if (params[1] != null || wear == null) out += packet(CMD_NOISE_GET, listOf(1 to byteArrayOf(), 2 to byteArrayOf()))
+                    if (params[1] != null || wear == null) out += readNoise()
                 }
             }
         }
@@ -104,7 +111,13 @@ class HuaweiBuds : BrandProtocol {
         private const val MAX_LEN = 1024
 
         fun matches(n: String) = n.contains("freebuds") || n.contains("freelace") || n.contains("freeclip") ||
-            n.startsWith("honor earbuds") || n.startsWith("honor choice")
+            n.startsWith("honor earbuds") || n.startsWith("honor choice") || n.startsWith("荣耀")
+
+        fun kindOf(n: String) = when {
+            n.contains("freelace") || n.contains("freebuds studio") -> Kind.ONE_BATTERY
+            n.contains("freeclip") -> Kind.NO_NOISE_CONTROL
+            else -> Kind.EARBUDS
+        }
 
         fun packet(command: Int, params: List<Pair<Int, ByteArray>>): ByteArray {
             val body = ArrayList<Byte>()

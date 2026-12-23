@@ -6,9 +6,10 @@ import java.util.UUID
  * Google Fast Pair Message Stream, which most Fast Pair certified earbuds offer whatever their brand.
  * Frame: message group, message code, data length (big endian 16 bit), data.
  *
- * The headset sends its battery (left, right, case; one byte each, top bit = charging, 0x7F = unknown) as soon as the
- * stream opens and whenever it changes, and reports its noise control state when asked. Changing the noise mode
- * needs a key that only the paired phone's Fast Pair service holds, so here it is shown but read only.
+ * The headset sends its battery (left, right, case, or a single one for headphones; one byte each, top bit = charging,
+ * 0x7F = unknown) as soon as the stream opens and whenever it changes, and reports its noise control state when asked.
+ * Changing the noise mode needs a key that only the paired phone's Fast Pair service holds, so here it is shown but
+ * read only.
  */
 class FastPairStream : BrandProtocol {
     override val name = "Google Fast Pair"
@@ -44,6 +45,7 @@ class FastPairStream : BrandProtocol {
             left = level(d[0]), right = level(d[1]), case = level(d[2]),
             leftCharging = charging(d[0]), rightCharging = charging(d[1]), caseCharging = charging(d[2]),
         )
+        group == G_DEVICE_INFO && code == C_BATTERY && d.isNotEmpty() -> s.copy(single = level(d[0]), leftCharging = charging(d[0]))
         group == G_DEVICE_INFO && code == C_FIRMWARE -> s.copy(firmware = firmwareText(d) ?: s.firmware)
         group == G_HEARABLE && code == C_NOTIFY_ANC && d.size >= 4 -> {
             val supported = d[1].toInt() and 0xFF

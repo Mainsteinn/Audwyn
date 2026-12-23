@@ -71,6 +71,8 @@ class QualcommGaia(private val ble: Boolean = false, private val clock: () -> Lo
         return wire(listOf(set, query(p)))
     }
 
+    override fun readNoise() = path?.let { wire(listOf(query(it))) }
+
     override fun setExtra(id: String, value: Int, state: BrandState): List<ByteArray> {
         if (id != X_ANC_TYPE || path != Path.ANC_V2) return emptyList()
         val raw = when (value) { 0 -> 1; 1 -> 4; 2 -> 3; else -> return emptyList() }

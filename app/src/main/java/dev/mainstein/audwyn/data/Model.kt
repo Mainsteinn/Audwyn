@@ -64,6 +64,19 @@ data class DeviceProfile(
     fun displayName(fallback: String = ""): String = nickname.ifBlank { name.ifBlank { fallback } }
 
     /**
+     * This headset as the model [entry], playing its correction. The custom curve starts out as the model's: it still
+     * does while it is the one of the model before, [old]. A curve the user made stays.
+     */
+    fun withModel(entry: AutoEqEntry, old: EqCurve?): DeviceProfile {
+        val untouched = custom == EqCurve.FLAT || custom.sanitized() == old?.sanitized()
+        return copy(
+            model = entry.name, measurement = null, eqEnabled = true,
+            preset = PresetRef(PresetKind.AUTOEQ, entry.name),
+            custom = if (untouched) entry.curve else custom,
+        )
+    }
+
+    /**
      * This headset with the sound of [other]. Names, the hearing test and connection settings stay. A measured
      * correction only fits the model it was made for, so between different models each headset keeps its own.
      */

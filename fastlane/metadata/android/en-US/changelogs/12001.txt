@@ -1,9 +1,9 @@
-- Global mode applies the EQ once to apps that announce their audio
-- Typed EQ values stay; Clear and delete work while you type
-- Controls stop retrying when another app holds the headset
+- Soundcore headphones and earbuds: battery and noise control work
+- Newer Sony earbuds show their battery
+- The noise mode shown is the headset's real one
+- Global mode no longer applies the EQ twice
+- Typed EQ values stay; Undo goes one change at a time
+- App rules for noise control also apply on connecting
 - Headsets renamed in Android are recognised
-- One warning per low battery
 - Test tones stop when the headset or the app goes away
-- Long texts fit with a large font
-- Screen readers name every switch and slider
-- The notification and widget follow the app's language
+- Long texts fit a large font; screen readers name every control

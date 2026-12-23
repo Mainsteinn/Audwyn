@@ -79,7 +79,7 @@ internal fun CopyCard(core: Core, address: String, profile: DeviceProfile) {
             ListRow(name, presetLabel(other.preset, other) + if (keeps) " · " + S(R.string.copy_keeps_model) else "", onClick = {
                 val before = core.store.state.value.devices[address]
                 core.store.updateDevice(address) { it.withSoundOf(other) }
-                undoBar.show(S(R.string.copied_from, name)) { if (before != null) core.store.updateDevice(address) { before } }
+                undoBar.show(S(R.string.copied_from, name)) { if (before != null) core.store.updateDevice(address) { it.withSoundOf(before) } }
             }) { Icon(R.drawable.ic_chevron, p.muted, 18.dp) }
         }
     }
@@ -133,7 +133,6 @@ internal fun ShareCard(name: String, curve: EqCurve, profileText: () -> String, 
     }
 }
 
-/** What a search found, with the brand it was for: the results stay up a moment while the next name is typed. */
 /** How it is worn, or null when that isn't known. */
 internal fun formLabel(f: dev.mainstein.audwyn.data.Form): Int? = when (f) {
     dev.mainstein.audwyn.data.Form.IN_EAR -> R.string.in_ear
@@ -142,6 +141,7 @@ internal fun formLabel(f: dev.mainstein.audwyn.data.Form): Int? = when (f) {
     dev.mainstein.audwyn.data.Form.OTHER -> null
 }
 
+/** What a search found, with the brand it was for: the results stay up a moment while the next name is typed. */
 private class ModelHits(val exact: List<AutoEqEntry>, val ofBrand: List<AutoEqEntry>, val brand: String)
 
 @Composable

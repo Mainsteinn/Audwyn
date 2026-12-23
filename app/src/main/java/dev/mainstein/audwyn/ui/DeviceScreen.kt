@@ -326,7 +326,7 @@ internal fun BatteryGraph(samples: List<dev.mainstein.audwyn.data.BatterySample>
         for (i in samples.indices) {
             val a = samples[i]
             val end = samples.getOrNull(i + 1)?.t ?: now
-            if (end - a.t > 3600) continue
+            if (end - a.t > 3600 || end < from) continue
             val x0 = x(a.t)
             val x1 = x(end)
             drawRect(p.accent.copy(alpha = 0.16f), androidx.compose.ui.geometry.Offset(x0, y(a.level)), androidx.compose.ui.geometry.Size((x1 - x0).coerceAtLeast(1f), h - y(a.level)))

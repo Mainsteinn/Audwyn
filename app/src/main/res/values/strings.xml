@@ -546,6 +546,7 @@
     <string name="wn_basic">Basic view in Settings: fewer controls, same sound.</string>
     <string name="wn_feat_basic">Too many controls? Switch to Basic at the top of Settings. Everything you have set keeps working.</string>
     <string name="stat_now">Now</string>
+    <string name="stat_last">Last</string>
     <string name="stat_range">48 h range</string>
     <string name="stat_left">Time left</string>
     <string name="stat_day_avg">Daily average</string>
@@ -581,12 +582,14 @@
     <string name="restore_do">Restore</string>
     <string name="backup_stays">Not in the file</string>
     <string name="backup_stays_text">Listening time and battery history stay on this phone.</string>
+    <string name="wn_soundcore">Soundcore headphones and earbuds: battery and noise control now work.</string>
+    <string name="wn_newer">Newer Sony earbuds show their battery, and the WH-1000XM5 family has noise control.</string>
+    <string name="wn_real_mode">The noise mode on screen is the one the headset is really in, and turning noise cancelling off and on keeps its strength.</string>
+    <string name="wn_app_rule">An app\'s own noise control also starts when the app already plays as the headset connects.</string>
     <string name="wn_once">Global mode no longer applies the EQ twice to apps that announce their audio.</string>
-    <string name="wn_typed">Values typed into the EQ stay as you enter them, and Clear and delete work while you type.</string>
+    <string name="wn_typed">Values typed into the EQ stay as you enter them, Clear and delete work while you type, and Undo takes back one change at a time.</string>
     <string name="wn_history">The battery graph and the time left no longer stop when the level holds for a long time.</string>
-    <string name="wn_allow">The Allow button opens the app\'s settings when Android no longer asks.</string>
     <string name="wn_renamed">Headsets you gave another name in Android are recognised, with their controls and EQ.</string>
     <string name="wn_test_stops">The hearing test and the sound check go quiet when the headset disconnects or you leave the app.</string>
-    <string name="wn_reader">Screen readers say what each switch, slider and choice is for.</string>
-    <string name="wn_font">Texts are no longer cut off with a large system font.</string>
+    <string name="wn_font">Texts are no longer cut off with a large system font, and screen readers say what each control is for.</string>
 </resources>

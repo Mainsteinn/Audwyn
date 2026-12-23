@@ -57,10 +57,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.mainstein.audwyn.Core
+import dev.mainstein.audwyn.bt.Headset
 import dev.mainstein.audwyn.bt.NoiseMode
 import dev.mainstein.audwyn.R
 import dev.mainstein.audwyn.S
 import dev.mainstein.audwyn.audio.EqCurve
+import dev.mainstein.audwyn.audio.EqEdit
 import dev.mainstein.audwyn.audio.EqText
 import dev.mainstein.audwyn.audio.GraphicEq
 import dev.mainstein.audwyn.audio.Tilt
@@ -162,13 +164,20 @@ fun EqScreen(core: Core) {
         var selected by remember(address) { mutableIntStateOf(-1) }
         val history = remember(address) { mutableStateListOf<Pair<EqCurve, PresetRef>>() }
         var lastPush by remember(address) { mutableStateOf(0L) }
-        // Every edit becomes the custom curve. Edits close together (a drag, a held stepper) share one undo step.
+        // Every edit becomes the custom curve. A drag or a held stepper is one undo step; a larger change is always one of its own.
         fun edit(c: EqCurve) {
-            val now = System.currentTimeMillis()
-            if (now - lastPush > 700) { history.add(profile.custom to profile.preset); if (history.size > HISTORY) history.removeAt(0) }
+            val now = dev.mainstein.audwyn.bt.monotonicMs()
+            // From the store: two edits can come before the page is drawn again, as when Clear first takes over a typed number.
+            val old = core.store.state.value.devices[address] ?: profile
+            if (now - lastPush > 700 || !EqEdit.slight(core.curveOf(old.preset, old), c)) {
+                history.add(old.custom to old.preset)
+                if (history.size > HISTORY) history.removeAt(0)
+            }
             lastPush = now
             update { it.copy(custom = c.sanitized(), preset = PresetRef(PresetKind.CUSTOM)) }
         }
+        // A whole curve picked from a list or a file plays at once, like any other preset.
+        fun take(c: EqCurve) { edit(c); update { it.copy(eqEnabled = true) } }
 
         Header(if (offline) S(R.string.equalizer_not_connected) else S(R.string.tile_eq), hName) {
             InfoButton(S(R.string.tile_eq), S(R.string.eq_explained))
@@ -266,9 +275,9 @@ fun EqScreen(core: Core) {
                 Sub(S(R.string.view_hidden_active), Modifier.weight(1f).padding(end = 8.dp))
                 Chip(S(R.string.view_show), false) { core.store.update { it.copy(basic = false) } }
             }
-            ToneCard(profile, basic = true, onLoudness = {}, onBalance = {}, onTilt = {}) { bass, treble -> update { it.copy(bass = bass, treble = treble) } }
+            ToneCard(profile, basic = true) { change -> update(change) }
             DynamicsCard(profile, basic = true) { change -> update(change) }
-            TemplatesCard(model) { c -> edit(c) }
+            TemplatesCard(model) { c -> take(c) }
             SavedCard(core, address, profile, shown) { ref -> view.lastPreset = ref; update { it.copy(preset = ref, eqEnabled = true) } }
             return@Screen
         }
@@ -310,7 +319,7 @@ fun EqScreen(core: Core) {
                 } } }
             }
             1 -> {
-                ToneCard(profile, onLoudness = { on -> update { it.copy(loudness = on) } }, onBalance = { b -> update { it.copy(balance = b) } }, onTilt = { t -> update { it.copy(tilt = t) } }) { bass, treble -> update { it.copy(bass = bass, treble = treble) } }
+                ToneCard(profile) { change -> update(change) }
                 DynamicsCard(profile) { change -> update(change) }
                 if ((profile.hearing ?: state.hearing).isValid) {
                     Card(padding = 0.dp) {
@@ -332,12 +341,12 @@ fun EqScreen(core: Core) {
             }
             3 -> PerAppSection(core)
             else -> {
-                TemplatesCard(model) { c -> edit(c) }
+                TemplatesCard(model) { c -> take(c) }
                 SavedCard(core, address, profile, shown) { ref -> view.lastPreset = ref; update { it.copy(preset = ref, eqEnabled = true) } }
                 CopyCard(core, address, profile)
                 ShareCard(shareName, core.effectiveCurve(profile), profileText = {
                     EqText.profileText(shareName, model?.name, presetLabel(profile.preset, profile), profile.bass, profile.treble, profile.balance, core.effectiveCurve(profile))
-                }) { imported -> update { it.copy(custom = imported, preset = PresetRef(PresetKind.CUSTOM), eqEnabled = true) } }
+                }) { imported -> take(imported) }
             }
         } } }
     }
@@ -347,7 +356,7 @@ fun EqScreen(core: Core) {
         ModelSearch(core, editingName, onDismiss = { searching = false }) { entry ->
             searching = false
             val address = core.target.value?.key ?: picked ?: return@ModelSearch
-            core.store.updateDevice(address) { it.copy(model = entry.name, measurement = null, preset = PresetRef(PresetKind.AUTOEQ, entry.name), custom = entry.curve, eqEnabled = true) }
+            core.store.updateDevice(address) { p -> p.withModel(entry, p.model?.let { db?.find(it)?.curve }) }
         }
     }
 }
@@ -355,36 +364,36 @@ fun EqScreen(core: Core) {
 private val TONES = listOf("Neutral" to (0f to 0f), "Warm" to (3f to -2f), "Bright" to (0f to 3f), "Less bass" to (-4f to 0f), "More bass" to (4f to 0f))
 
 @Composable
-private fun ToneCard(profile: DeviceProfile, basic: Boolean = false, onLoudness: (Boolean) -> Unit, onBalance: (Float) -> Unit, onTilt: (Float) -> Unit, onChange: (Float, Float) -> Unit) {
+private fun ToneCard(profile: DeviceProfile, basic: Boolean = false, update: ((DeviceProfile) -> DeviceProfile) -> Unit) {
     Card {
         Title(S(if (basic) R.string.bass_and_treble else R.string.bass_treble_and_balance))
         Sub(S(R.string.added_on_top_of_the_preset))
         Spacer(Modifier.height(6.dp))
         fun frac(v: Float) = (v + Tone.RANGE) / (2 * Tone.RANGE)
         fun value(f: Float) = (Math.round((f * 2 * Tone.RANGE - Tone.RANGE) * 2) / 2f).coerceIn(-Tone.RANGE, Tone.RANGE)
-        LabeledSlider(S(R.string.bass), "${fmt(profile.bass)} dB", frac(profile.bass)) { onChange(value(it), profile.treble) }
-        LabeledSlider(S(R.string.treble), "${fmt(profile.treble)} dB", frac(profile.treble)) { onChange(profile.bass, value(it)) }
+        LabeledSlider(S(R.string.bass), "${fmt(profile.bass)} dB", frac(profile.bass)) { f -> update { it.copy(bass = value(f)) } }
+        LabeledSlider(S(R.string.treble), "${fmt(profile.treble)} dB", frac(profile.treble)) { f -> update { it.copy(treble = value(f)) } }
         if (!basic) {
         TickAtZero(profile.tilt)
         LabeledSlider(
             S(R.string.tilt), "${fmt(profile.tilt)} dB/oct", (profile.tilt + Tilt.RANGE) / (2 * Tilt.RANGE),
-        ) { f -> onTilt((Math.round((f * 2 * Tilt.RANGE - Tilt.RANGE) * 10) / 10f).coerceIn(-Tilt.RANGE, Tilt.RANGE)) }
+        ) { f -> update { it.copy(tilt = (Math.round((f * 2 * Tilt.RANGE - Tilt.RANGE) * 10) / 10f).coerceIn(-Tilt.RANGE, Tilt.RANGE)) } }
         val bal = AppState.BALANCE
         TickAtZero(profile.balance)
         LabeledSlider(
             S(R.string.balance),
             when { profile.balance > 0f -> S(R.string.right_1, fmt(profile.balance)); profile.balance < 0f -> S(R.string.left_1, fmt(-profile.balance)); else -> S(R.string.centre) },
             (profile.balance + bal) / (2 * bal),
-        ) { f -> onBalance((Math.round((f * 2 * bal - bal) * 2) / 2f).coerceIn(-bal, bal)) }
+        ) { f -> update { it.copy(balance = (Math.round((f * 2 * bal - bal) * 2) / 2f).coerceIn(-bal, bal)) } }
         }
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            TONES.forEach { (name, v) -> Chip(Labels.of(name), profile.bass == v.first && profile.treble == v.second) { onChange(v.first, v.second) } }
+            TONES.forEach { (name, v) -> Chip(Labels.of(name), profile.bass == v.first && profile.treble == v.second) { update { it.copy(bass = v.first, treble = v.second) } } }
         }
         if (basic) return@Card
         Spacer(Modifier.height(4.dp))
         ListRow(S(R.string.dynamic_loudness), S(R.string.more_bass_as_you_turn_the), padding = 0.dp) {
-            Toggle(profile.loudness, onLoudness)
+            Toggle(profile.loudness, { on -> update { it.copy(loudness = on) } })
         }
     }
 }
@@ -456,19 +465,23 @@ private fun HourBox(label: String, hour: Int, taken: Int, modifier: Modifier, on
 
 private val LIMITS = listOf(-0.5f, -1f, -2f, -3f, -6f)
 
+/** The modes a setting may offer: those the headset has once it has said so, every one until then. One that is [chosen] can always be seen. */
+internal fun noiseChoices(headset: Headset?, address: String, chosen: NoiseMode?): List<NoiseMode> {
+    val b = headset?.takeIf { it.address == address }?.brand ?: return NoiseMode.entries
+    return NoiseMode.entries.filter { it == chosen || (b.noiseSettable && it in b.noiseModes) }
+}
+
 /** The noise mode to set once when a Bluetooth headset connects. */
 @Composable
 private fun ConnectNoiseCard(core: Core, address: String, chosen: NoiseMode?, onPick: (NoiseMode?) -> Unit) {
     val headset by core.monitor.headset.collectAsState()
-    // Only what the headset offers once it has said so; every mode while it isn't connected.
-    val modes = headset?.takeIf { it.address == address }?.brand?.noiseModes?.ifEmpty { null } ?: NoiseMode.entries
+    val modes = noiseChoices(headset, address, chosen)
+    if (modes.isEmpty()) return
     Card(padding = 0.dp) {
         ListRow(S(R.string.noise_when_it_connects), S(R.string.noise_when_it_connects_text)) {}
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Chip(S(R.string.leave), chosen == null) { onPick(null) }
-            NoiseMode.entries.filter { it in modes || it == chosen }.forEach { m ->
-                Chip(when (m) { NoiseMode.OFF -> S(R.string.off); NoiseMode.TRANSPARENCY -> S(R.string.transparency); NoiseMode.ANC -> "ANC" }, chosen == m) { onPick(m) }
-            }
+            modes.forEach { m -> Chip(noiseLabel(m), chosen == m) { onPick(m) } }
         }
     }
 }

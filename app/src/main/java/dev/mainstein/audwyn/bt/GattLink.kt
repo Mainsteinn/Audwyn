@@ -54,8 +54,7 @@ class GattLink(
     private val retry = RetryPlan()
     /** The very first connection may fail once without a word: it is tried a second time. */
     private var triedTwice = false
-    private var chosen: NoiseMode? = null
-    private var chosenAt = 0L
+    private val pick = NoisePick()
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -95,8 +94,7 @@ class GattLink(
             val frames = runCatching { p.setNoise(mode, state) }.getOrDefault(emptyList())
             if (frames.isEmpty()) return@later
             send(frames)
-            chosen = mode
-            chosenAt = monotonicMs()
+            pick.start(mode, monotonicMs())
             state = state.copy(noise = mode)
             onState(state)
         }
@@ -143,7 +141,12 @@ class GattLink(
             }
             // An operation the stack never confirmed would block the queue forever.
             if (busySince != 0L && now - busySince > OP_TIMEOUT_MS) { busySince = 0L; next() }
-            protocol?.let { p -> if (writeChar != null) send(runCatching { p.tick(now) }.getOrDefault(emptyList())) }
+            val p = protocol ?: return
+            if (writeChar == null) return
+            send(runCatching { p.tick(now) }.getOrDefault(emptyList()))
+            val (ask, mode) = pick.settle(now, p)
+            send(ask)
+            if (mode != null) { state = state.copy(noise = mode); onState(state) }
         }
     }
 
@@ -237,7 +240,7 @@ class GattLink(
         synchronized(lock) {
             if (closed || g != gatt) return
             val p = protocol ?: return
-            val (reply, next) = runCatching { p.receive(value, value.size, state) }
+            val (reply, next) = runCatching { p.receive(value, value.size, pick.before(state)) }
                 .onFailure { Log.w(TAG, "Protocol error", it) }
                 .getOrDefault(emptyList<ByteArray>() to null)
             send(reply)
@@ -246,12 +249,8 @@ class GattLink(
                 confirmed = true; everConfirmed = true
                 onStatus(p.name, false)
             }
-            val pick = chosen
-            val now = monotonicMs()
-            val shown = if (pick != null && next.noise != pick && now - chosenAt < HOLD_MS && pick in next.noiseModes) next.copy(noise = pick) else next
-            if (pick != null && (next.noise == pick || now - chosenAt >= HOLD_MS)) chosen = null
-            state = shown
-            onState(shown)
+            state = pick.after(next, monotonicMs()).present()
+            onState(state)
         }
     }
 
@@ -351,7 +350,6 @@ class GattLink(
         const val WANTED_MTU = 247
         const val PROBE_MS = 10_000L
         const val OP_TIMEOUT_MS = 2_000L
-        const val HOLD_MS = 2_500L
         const val MAX_QUEUE = 64
     }
 }

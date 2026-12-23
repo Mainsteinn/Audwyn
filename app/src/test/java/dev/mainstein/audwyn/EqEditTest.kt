@@ -5,10 +5,23 @@ import dev.mainstein.audwyn.audio.EqEdit
 import dev.mainstein.audwyn.audio.EqFilter
 import dev.mainstein.audwyn.audio.FilterType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EqEditTest {
+    @Test fun oneValueAtATimeIsASlightEdit() {
+        val a = EqCurve(-2f, listOf(EqFilter(FilterType.PEAK, 100f, 1f, 1f), EqFilter(FilterType.PEAK, 1000f, 2f, 1f)))
+        fun with(i: Int, f: (EqFilter) -> EqFilter) = a.copy(filters = a.filters.mapIndexed { j, x -> if (i == j) f(x) else x })
+        assertTrue(EqEdit.slight(a, a))
+        assertTrue(EqEdit.slight(a, a.copy(preamp = -3f)))
+        assertTrue(EqEdit.slight(a, with(1) { it.copy(freq = 900f, gain = 3f) }))
+        assertFalse(EqEdit.slight(a, with(1) { it.copy(gain = 3f) }.copy(preamp = -3f)))
+        assertFalse(EqEdit.slight(a, EqCurve.FLAT))
+        assertFalse(EqEdit.slight(a, a.copy(filters = a.filters.reversed())))
+    }
+
     @Test fun frequencyStepsAreFineAndLandOnTheGrid() {
         assertEquals(101f, EqEdit.stepFreq(100f, 1))
         assertEquals(99f, EqEdit.stepFreq(100f, -1))
