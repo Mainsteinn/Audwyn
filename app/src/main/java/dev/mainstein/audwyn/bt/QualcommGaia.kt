@@ -120,7 +120,7 @@ class QualcommGaia(private val ble: Boolean = false, private val clock: () -> Lo
             if (!changed) { s = s.copy(protocol = name); changed = true }
             s = handle((value shr 9) and 0x7F, (value shr 7) and 0x03, value and 0x7F, payload, s, out)
         }
-        return wire(out) to (if (changed) s else null)
+        return wire(out.capped()) to (if (changed) s else null)
     }
 
     private fun handle(feature: Int, type: Int, cmd: Int, p: ByteArray, s: BrandState, out: MutableList<ByteArray>): BrandState {

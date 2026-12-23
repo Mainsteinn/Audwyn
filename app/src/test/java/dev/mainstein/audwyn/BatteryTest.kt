@@ -31,8 +31,12 @@ class BatteryTest {
         // Old readings fall away.
         s = BatteryMath.add(s, 1000 + BatteryMath.KEEP_SECONDS + 10, 50)
         assertEquals(1, s.size)
-        // A clock that went back is ignored.
-        assertSame(s, BatteryMath.add(s, 10, 40))
+        // A clock that went back a little is ignored.
+        val last = s.last().t
+        assertSame(s, BatteryMath.add(s, last - 30, 40))
+        // One that was days ahead must not stop the history until that day comes.
+        val ahead = listOf(BatterySample(500, 90), BatterySample(900_000, 85), BatterySample(900_600, 85))
+        assertEquals(listOf(BatterySample(500, 90), BatterySample(1500, 80)), BatteryMath.add(ahead, 1500, 80))
     }
 
     @Test fun estimateFollowsTheCurrentDischarge() {

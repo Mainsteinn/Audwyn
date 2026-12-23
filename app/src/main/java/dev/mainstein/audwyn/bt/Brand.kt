@@ -80,6 +80,10 @@ interface BrandProtocol {
     fun tick(now: Long): List<ByteArray> = emptyList()
 }
 
+/** No headset needs this many answers to one piece of data: a flood of small messages must not make the app send one back. */
+internal const val MAX_REPLIES = 32
+internal fun List<ByteArray>.capped(): List<ByteArray> = take(MAX_REPLIES)
+
 /** Milliseconds that only ever move forward, for timeouts: the wall clock jumps when the phone syncs its time. */
 internal fun monotonicMs(): Long = System.nanoTime() / 1_000_000
 

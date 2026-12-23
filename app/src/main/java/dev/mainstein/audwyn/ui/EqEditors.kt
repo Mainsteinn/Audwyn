@@ -340,7 +340,8 @@ private fun NumberField(text: String, unit: String, label: String, allowKilo: Bo
     var focused by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     fun commit() {
-        EqEdit.parse(draft, allowKilo)?.let(onTyped)
+        // Only what was typed: leaving a field untouched must not round the value, nor put the old one back after Done.
+        if (draft != text) EqEdit.parse(draft, allowKilo)?.let(onTyped)
         draft = text
     }
     val shape = RoundedCornerShape(10.dp)

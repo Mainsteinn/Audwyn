@@ -578,4 +578,8 @@
     <string name="restore_do">Wiederherstellen</string>
     <string name="backup_stays">Nicht in der Datei</string>
     <string name="backup_stays_text">Hörzeit und Akkuverlauf bleiben auf diesem Handy.</string>
+    <string name="wn_once">Der globale Modus wendet den EQ nicht mehr doppelt auf Apps an, die ihre Wiedergabe melden.</string>
+    <string name="wn_typed">In den EQ eingetippte Werte bleiben so, wie du sie eingibst.</string>
+    <string name="wn_history">Akkuverlauf und Restzeit bleiben nicht mehr stehen, wenn der Ladestand lange gleich bleibt.</string>
+    <string name="wn_allow">Die Schaltfläche „Erlauben“ öffnet die App-Einstellungen, wenn Android nicht mehr nachfragt.</string>
 </resources>

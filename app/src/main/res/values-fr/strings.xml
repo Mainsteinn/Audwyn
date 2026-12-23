@@ -578,4 +578,8 @@
     <string name="restore_do">Restaurer</string>
     <string name="backup_stays">Pas dans le fichier</string>
     <string name="backup_stays_text">Le temps d\'écoute et l\'historique de batterie restent sur ce téléphone.</string>
+    <string name="wn_once">Le mode global n\'applique plus l\'égaliseur deux fois aux applis qui annoncent leur son.</string>
+    <string name="wn_typed">Les valeurs saisies dans l\'égaliseur restent telles quelles.</string>
+    <string name="wn_history">Le graphique de batterie et le temps restant ne s\'arrêtent plus quand le niveau reste longtemps stable.</string>
+    <string name="wn_allow">Le bouton Autoriser ouvre les réglages de l\'appli quand Android ne demande plus.</string>
 </resources>

@@ -52,7 +52,7 @@ class XiaomiBuds(private val random: SecureRandom = SecureRandom()) : BrandProto
             if (!changed) { s = s.copy(protocol = name); changed = true }
             s = handle(type, op, msgSeq, payload, s, out)
         }
-        return out to (if (changed) s else null)
+        return out.capped() to (if (changed) s else null)
     }
 
     private fun handle(type: Int, op: Int, msgSeq: Byte, p: ByteArray, s: BrandState, out: MutableList<ByteArray>): BrandState {

@@ -148,7 +148,7 @@ class AudwynService : Service() {
                 val b = h.brand
                 val parts = listOfNotNull(
                     b?.left?.let { "L $it%" }, b?.right?.let { "R $it%" }, b?.case?.let { S(R.string.case_1, it) },
-                    (b?.single ?: h.battery)?.takeIf { b?.left == null }?.let { "$it%" },
+                    (b?.single ?: h.battery)?.takeIf { b?.left == null && b?.right == null }?.let { "$it%" },
                 )
                 val left = core.batteryHistory.all.value[h.address]?.let { dev.mainstein.audwyn.data.BatteryMath.minutesLeft(it, System.currentTimeMillis() / 1000) }
                 val all = parts + listOfNotNull(left?.let { S(R.string.about_left_2, dev.mainstein.audwyn.ui.formatDuration(it)) })

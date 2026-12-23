@@ -80,7 +80,17 @@ enum class Tab(@androidx.annotation.StringRes val label: Int, val icon: Int) {
 class MainActivity : ComponentActivity() {
     private lateinit var core: Core
 
-    private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { onPermissions() }
+    /** The user tapped Allow, and Android would have had no reason to explain before asking. */
+    private var askedByTap = false
+
+    private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        // After two refusals Android answers no without showing anything: the app's settings page still works.
+        if (askedByTap && !core.monitor.hasPermission() && !mayExplain()) openAppSettings(this)
+        askedByTap = false
+        onPermissions()
+    }
+
+    private fun mayExplain() = Build.VERSION.SDK_INT >= 31 && shouldShowRequestPermissionRationale(Manifest.permission.BLUETOOTH_CONNECT)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -95,7 +105,7 @@ class MainActivity : ComponentActivity() {
                 .collectAsState(initialDynamic)
             val mode by remember { core.store.state.map { it.theme }.distinctUntilChanged() }
                 .collectAsState(initialMode)
-            AudwynTheme(dynamic, mode) { App(core, ::askPermissions) }
+            AudwynTheme(dynamic, mode) { App(core, { askedByTap = !mayExplain(); askPermissions() }) }
         }
         if (core.monitor.hasPermission()) onPermissions() else askPermissions()
     }

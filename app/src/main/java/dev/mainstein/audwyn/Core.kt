@@ -182,9 +182,13 @@ class Core private constructor(val context: Context) {
             }
         }
         scope.launch {
-            monitor.headset.collect { h ->
-                val level = h?.let { dev.mainstein.audwyn.data.BatteryMath.levelOf(it) } ?: return@collect
-                batteryHistory.record(h.address, level)
+            monitor.headset.collectLatest { h ->
+                val level = h?.let { dev.mainstein.audwyn.data.BatteryMath.levelOf(it) } ?: return@collectLatest
+                // A level that holds for hours is still a reading: without it the graph and the time left would see a gap.
+                while (true) {
+                    batteryHistory.record(h.address, level)
+                    kotlinx.coroutines.delay(dev.mainstein.audwyn.data.BatteryMath.REPEAT_SECONDS * 1000)
+                }
             }
         }
         scope.launch {

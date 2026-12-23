@@ -440,7 +440,7 @@ class JabraHeadset : BrandProtocol {
                 feature == FEAT_EVENTS && p.firstOrNull()?.toInt() == 0x09 -> out += command(0x46, FEAT_ANC, 1)
             }
         }
-        return out to (if (changed) s.copy(protocol = name) else null)
+        return out.capped() to (if (changed) s.copy(protocol = name) else null)
     }
 
     private fun command(base: Int, feature: Int, vararg extra: Int): ByteArray {

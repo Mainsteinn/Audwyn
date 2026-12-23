@@ -501,7 +501,8 @@ class Release120Test {
     }
 
     @Test fun onlyNewInstallsAreAskedForAView() {
-        val now = BuildConfig.VERSION_CODE
+        // The release that brought the views: later ones may have nothing to introduce.
+        val now = 12000
         val fresh = WhatsNew.accept(AppState(), now)
         assertEquals(WhatsNew.Notice.VIEW, WhatsNew.pending(fresh, now))
         assertNull(WhatsNew.pending(fresh.copy(basic = true, askView = false), now))

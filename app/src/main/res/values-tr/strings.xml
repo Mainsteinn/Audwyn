@@ -578,4 +578,8 @@
     <string name="restore_do">Geri yükle</string>
     <string name="backup_stays">Dosyaya girmeyenler</string>
     <string name="backup_stays_text">Dinleme süresi ve pil geçmişi bu telefonda kalır.</string>
+    <string name="wn_once">Genel mod, sesini bildiren uygulamalara EQ\'yu artık iki kez uygulamıyor.</string>
+    <string name="wn_typed">EQ\'ya yazılan değerler girdiğin gibi kalıyor.</string>
+    <string name="wn_history">Şarj uzun süre aynı kaldığında pil grafiği ve kalan süre artık durmuyor.</string>
+    <string name="wn_allow">Android artık sormuyorsa İzin ver düğmesi uygulama ayarlarını açıyor.</string>
 </resources>

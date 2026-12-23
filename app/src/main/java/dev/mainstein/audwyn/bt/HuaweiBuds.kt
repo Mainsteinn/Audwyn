@@ -90,7 +90,7 @@ class HuaweiBuds : BrandProtocol {
                 }
             }
         }
-        return out to (if (changed) s.copy(protocol = name) else null)
+        return out.capped() to (if (changed) s.copy(protocol = name) else null)
     }
 
     private fun level(b: Byte) = (b.toInt() and 0xFF).takeIf { it <= 100 }

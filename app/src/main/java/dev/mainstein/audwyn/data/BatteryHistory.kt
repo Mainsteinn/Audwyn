@@ -19,6 +19,8 @@ data class BatterySample(val t: Long, val level: Int)
 object BatteryMath {
     const val KEEP_SECONDS = 48L * 3600
     const val MAX_SAMPLES = 600
+    /** How often a level that doesn't change is written down again. */
+    const val REPEAT_SECONDS = 600L
     private const val MIN_SPAN_SECONDS = 15L * 60
     private const val MIN_DROP = 3
 
@@ -32,9 +34,11 @@ object BatteryMath {
     /** Adds a reading when it changed, or every ten minutes, and drops what is too old or too many. */
     fun add(samples: List<BatterySample>, now: Long, level: Int): List<BatterySample> {
         val last = samples.lastOrNull()
-        if (last != null && last.level == level && now - last.t < 600) return samples
-        if (last != null && now < last.t) return samples
-        val kept = samples.filter { now - it.t <= KEEP_SECONDS } + BatterySample(now, level)
+        if (last != null && last.level == level && now - last.t in 0 until REPEAT_SECONDS) return samples
+        // The clock was set back a little: wait until it catches up. By more, it was wrong before and the readings from then
+        // would hold up every new one, for as long as the clock was ahead.
+        if (last != null && now < last.t && last.t - now < REPEAT_SECONDS) return samples
+        val kept = samples.filter { now - it.t in 0..KEEP_SECONDS } + BatterySample(now, level)
         return if (kept.size > MAX_SAMPLES) kept.takeLast(MAX_SAMPLES) else kept
     }
 

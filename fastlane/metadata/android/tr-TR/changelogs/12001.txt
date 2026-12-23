@@ -1,0 +1,5 @@
+- Genel mod, sesini bildiren uygulamalara EQ'yu artık iki kez uygulamıyor
+- EQ'ya yazılan değerler girdiğin gibi kalıyor
+- Şarj uzun süre aynı kaldığında pil grafiği ve kalan süre durmuyor
+- Bildirim tek kulaklığın pilini bir kez gösteriyor
+- Android artık sormuyorsa İzin ver düğmesi uygulama ayarlarını açıyor

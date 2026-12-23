@@ -123,7 +123,7 @@ class SonyMdr(private val v2: Boolean, private val clock: () -> Long = ::monoton
                 if (next != null) { s = next; changed = true }
             }
         }
-        return out to (if (changed) s else null)
+        return out.capped() to (if (changed) s else null)
     }
 
     private fun handle(p: ByteArray, s: BrandState): BrandState? {
