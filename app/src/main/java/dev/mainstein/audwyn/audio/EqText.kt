@@ -62,26 +62,27 @@ object EqText {
     /** Reads any of the formats above; null when the text has no usable filter. Filters beyond the app's limit are dropped. */
     fun parse(text: String): EqCurve? {
         if (text.length > MAX_CHARS) return null
+        // Windows editors put a mark at the start, which would hide the first line.
         val json = text.trimStart('\uFEFF', ' ', '\t', '\r', '\n')
         if (json.startsWith('{') || json.startsWith('[')) return parsePoweramp(json)
-        parseGraphic(text)?.let { return it }
+        parseGraphic(json)?.let { return it }
         var preamp = 0f
         // A preamp for one ear: the lower one goes to both, which is always safe from clipping.
         var earPreamp = 0f
         // Null while the lines are for speakers headphones don't have.
         var channel: FilterChannel? = FilterChannel.BOTH
         val filters = ArrayList<EqFilter>()
-        for (raw in text.lineSequence().take(500)) {
+        for (raw in json.lineSequence().take(500)) {
             val line = raw.trim()
             if (line.startsWith("Channel:", ignoreCase = true)) { channel = channelOf(line.substringAfter(':')); continue }
             val ear = channel ?: continue
             if (line.startsWith("Preamp:", ignoreCase = true)) {
-                NUMBER.find(line.substringAfter(':'))?.value?.toFloatOrNull()?.let {
+                NUMBER.find(points(line.substringAfter(':')))?.value?.toFloatOrNull()?.let {
                     if (it.isFinite()) { if (ear == FilterChannel.BOTH) preamp = it else earPreamp = minOf(earPreamp, it) }
                 }
                 continue
             }
-            val m = FILTER.find(line) ?: continue
+            val m = FILTER.find(points(line)) ?: continue
             val on = m.groupValues[1].equals("ON", ignoreCase = true)
             val type = when (m.groupValues[2].uppercase()) {
                 "PK", "PEQ" -> FilterType.PEAK
@@ -151,7 +152,9 @@ object EqText {
     fun parseGraphic(text: String): EqCurve? {
         val line = text.lineSequence().take(500).map { it.trim() }.firstOrNull { it.startsWith("GraphicEQ:", ignoreCase = true) } ?: return null
         val points = line.substringAfter(':').split(';').take(1000).mapNotNull { pair ->
-            val n = NUMBER.findAll(pair).map { it.value.toFloatOrNull() }.toList()
+            // Two numbers with a space between them: a comma inside one is a decimal comma.
+            val two = pair.trim().split(' ', '\t').filter { it.isNotEmpty() }
+            val n = NUMBER.findAll(if (two.size == 2) points(pair) else pair).map { it.value.toFloatOrNull() }.toList()
             if (n.size < 2) return@mapNotNull null
             val f = n[0] ?: return@mapNotNull null; val g = n[1] ?: return@mapNotNull null
             if (!f.isFinite() || !g.isFinite() || f !in 10f..24000f) null else f to g.coerceIn(-EqFilter.MAX_GAIN, EqFilter.MAX_GAIN)
@@ -183,8 +186,22 @@ object EqText {
         return c.copy(preamp = -maxOf(peak.toFloat(), 0f) + offset.toFloat()).sanitized()
     }
 
+    /** Numbers as many European programs write them, "-3,5" and "1.250,0", or in groups, "2,310 Hz", with only a decimal point. */
+    private fun points(s: String): String = if (',' !in s) s else GROUPED.replace(s) { m ->
+        val v = m.value
+        val comma = v.lastIndexOf(','); val point = v.lastIndexOf('.')
+        when {
+            comma < 0 -> v
+            point > comma || v.count { it == ',' } > 1 -> v.replace(",", "")
+            point >= 0 -> v.replace(".", "").replace(',', '.')
+            v.length - comma == 4 && s.substring(m.range.last + 1).trimStart().startsWith("Hz", ignoreCase = true) -> v.replace(",", "")
+            else -> v.replace(',', '.')
+        }
+    }
+
     private const val GRAPHIC_Q = 2.87f
 
+    private val GROUPED = Regex("\\d[\\d.,]*\\d")
     private val NUMBER = Regex("[-+]?\\d+(?:\\.\\d+)?")
     private val FILTER = Regex(
         "^Filter\\s*\\d*\\s*:\\s*(ON|OFF)\\s+([A-Z]+)\\s+Fc\\s+([-+]?\\d+(?:\\.\\d+)?)\\s*Hz\\s+Gain\\s+([-+]?\\d+(?:\\.\\d+)?)\\s*dB(?:\\s+Q\\s+(\\d+(?:\\.\\d+)?))?",

@@ -107,7 +107,8 @@ class MainActivity : ComponentActivity() {
                 .collectAsState(initialMode)
             AudwynTheme(dynamic, mode) { App(core, { askedByTap = !mayExplain(); askPermissions() }) }
         }
-        if (core.monitor.hasPermission()) onPermissions() else askPermissions()
+        // Asked once per start: turning the phone after a no would ask again, and a second no is for good.
+        if (core.monitor.hasPermission()) onPermissions() else if (savedInstanceState == null) askPermissions()
     }
 
     override fun onStart() {

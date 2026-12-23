@@ -1,7 +1,9 @@
 - Global mode applies the EQ once to apps that announce their audio
-- Typed EQ values stay, and Clear and delete work while you type
+- Typed EQ values stay; Clear and delete work while you type
 - Controls stop retrying when another app holds the headset
-- Battery graph and time left keep going when the level holds
-- Long texts are no longer cut off with a large font
-- The notification and the widget follow the app's language
-- Allow opens the app's settings when Android no longer asks
+- Headsets renamed in Android are recognised
+- One warning per low battery
+- Test tones stop when the headset or the app goes away
+- Long texts fit with a large font
+- Screen readers name every switch and slider
+- The notification and widget follow the app's language

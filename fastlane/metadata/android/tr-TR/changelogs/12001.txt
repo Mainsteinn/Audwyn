@@ -1,7 +1,9 @@
 - Genel mod, sesini bildiren uygulamalara EQ'yu bir kez uyguluyor
 - Yazılan EQ değerleri kalıyor; yazarken Temizle ve silme çalışıyor
 - Kulaklığı başka uygulama tutuyorsa sürekli yeniden denenmiyor
-- Şarj aynı kaldığında pil grafiği ve kalan süre durmuyor
-- Büyük yazı boyutunda uzun metinler kesilmiyor
-- Bildirim ve widget uygulamanın dilini izliyor
-- Android artık sormuyorsa İzin ver, uygulama ayarlarını açıyor
+- Android'de adı değiştirilen kulaklıklar tanınıyor
+- Düşük pil bir kez bildiriliyor
+- Kulaklık veya uygulama kapanınca test sesleri susuyor
+- Uzun metinler büyük yazıda kesilmiyor
+- Ekran okuyucu her anahtarı adıyla söylüyor
+- Bildirim ve widget uygulamanın dilinde

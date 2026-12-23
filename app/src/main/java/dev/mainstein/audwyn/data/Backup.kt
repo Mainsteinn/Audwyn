@@ -13,7 +13,7 @@ object Backup {
     /** Backups saved before the app was renamed. */
     private const val OLD_FORMAT = "tunelace-settings"
     private const val VERSION = 2
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false; prettyPrint = true }
+    private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; encodeDefaults = false; prettyPrint = true }
 
     @Serializable
     private data class File(val format: String = "", val version: Int = 1, val state: AppState = AppState())
@@ -41,7 +41,7 @@ object Backup {
 
     fun sanitize(s: AppState): AppState = s.copy(
         devices = s.devices.entries.take(MAX_DEVICES).associate { (address, p) ->
-            address.take(64) to p.copy(
+            address.take(MAX_KEY) to p.copy(
                 name = p.name.take(100),
                 preset = p.preset.copy(name = p.preset.name.take(200)),
                 custom = p.custom.sanitized(),
@@ -79,5 +79,7 @@ object Backup {
 
     private fun finite(v: Float) = if (v.isFinite()) v else 0f
     private const val MAX_DEVICES = 64
+    /** A Bluetooth address, or "wired:usb:" and the name of a USB device, see WiredWatch. */
+    private const val MAX_KEY = 100
     private const val MAX_APPS = 200
 }

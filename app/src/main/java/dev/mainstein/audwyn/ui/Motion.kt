@@ -57,6 +57,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import kotlinx.coroutines.CancellationException
 
 /** False for a page that is on its way out: its back handler doesn't answer for the page coming in, and its tones stop. */
@@ -66,6 +67,16 @@ val LocalPageActive = compositionLocalOf { true }
 @Composable
 fun AnimatedContentScope.Page(content: @Composable () -> Unit) =
     CompositionLocalProvider(LocalPageActive provides (LocalPageActive.current && transition.targetState == EnterExitState.Visible), content = content)
+
+/**
+ * [start] when the app is on screen and [on], [stop] as soon as either ends, so that a test tone doesn't go on behind
+ * another app or a dark screen. Not by state: nothing is recomposed while the app is away.
+ */
+@Composable
+fun WhileOnScreen(on: Boolean, start: () -> Unit, stop: () -> Unit) = LifecycleStartEffect(on) {
+    if (on) start()
+    onStopOrDispose { if (on) stop() }
+}
 
 /** Quick at first and then a long settle, for what comes in or moves. */
 private val Settle = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)

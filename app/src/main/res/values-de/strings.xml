@@ -439,6 +439,7 @@
     <string name="eq_explained">Ein Equalizer hebt oder senkt bestimmte Frequenzen: Bass links im Diagramm, Stimmen in der Mitte, Becken und Luft rechts. Empfohlen nutzt eine Messung deines Kopfhörermodells, um ihn neutraler klingen zu lassen. Wähle eine Vorlage für eine schnelle Änderung oder zieh die Bänder selbst. Halte A/B, um den Unterschied zu hören.</string>
     <string name="media_volume_n">Medienlautstärke %1$d%%</string>
     <string name="volume_changed_set_back">Seit Testbeginn geändert. Stell sie wieder auf %1$d%%, damit alle Töne bei gleicher Lautstärke verglichen werden.</string>
+    <string name="test_waits_for_headset">Der Kopfhörer ist weg. Der Test geht weiter, sobald er wieder verbunden ist.</string>
     <string name="keep_the_volume_during_the_test">Lass die Lautstärke bis zum Ende des Tests so: Alle Töne werden auf diesem Pegel verglichen.</string>
     <string name="what_is_this">Was ist das?</string>
     <string name="mono_audio">Mono-Audio</string>
@@ -490,6 +491,8 @@
     <string name="noise_when_it_connects_text">Wird einmal pro Verbindung gesetzt, bei Kopfhörern, deren Geräuschsteuerung Audwyn ändern kann.</string>
     <string name="airpods_battery">Akku von AirPods und Beats</string>
     <string name="airpods_battery_text">AirPods und viele Beats senden ihren Akkustand über Bluetooth. Mit der Berechtigung „Geräte in der Nähe“ kann Audwyn ihn lesen. Dein Standort wird nie verwendet.</string>
+    <string name="notifications_off">Android hält diese Benachrichtigungen zurück</string>
+    <string name="notifications_off_text">Benachrichtigungen sind für Audwyn ausgeschaltet. Die Warnung bei niedrigem Akkustand kann deshalb nicht erscheinen.</string>
     <string name="app_settings">App-Einstellungen</string>
     <string name="wn_dynamics">Der Nachtmodus gleicht laute und leise Stellen aus, der Limiter ist einstellbar (Klang › Klang).</string>
     <string name="wn_tilt">Neigungsregler: von warm bis hell mit einer Bewegung.</string>
@@ -582,5 +585,8 @@
     <string name="wn_typed">In den EQ eingetippte Werte bleiben so, wie du sie eingibst, und Leeren und Löschen funktionieren auch beim Tippen.</string>
     <string name="wn_history">Akkuverlauf und Restzeit bleiben nicht mehr stehen, wenn der Ladestand lange gleich bleibt.</string>
     <string name="wn_allow">Die Schaltfläche „Erlauben“ öffnet die App-Einstellungen, wenn Android nicht mehr nachfragt.</string>
+    <string name="wn_renamed">Kopfhörer, denen du in Android einen anderen Namen gegeben hast, werden erkannt, mit Steuerung und EQ.</string>
+    <string name="wn_test_stops">Hörtest und Klangprüfung verstummen, wenn die Verbindung zum Kopfhörer endet oder du die App verlässt.</string>
+    <string name="wn_reader">Screenreader sagen bei jedem Schalter, Regler und jeder Auswahl, wofür sie da sind.</string>
     <string name="wn_font">Texte werden bei großer Systemschrift nicht mehr abgeschnitten.</string>
 </resources>

@@ -37,6 +37,8 @@ data class Headset(
     val linking: Boolean = false,
     /** False for car stereos, radios, speakers and other devices that aren't worn: they are only shown, never controlled. */
     val headphones: Boolean = true,
+    /** What the model is recognised by: the headset's own name, which the user may have replaced in Android's settings. */
+    val model: String = name,
 ) {
     /** Whether trying the control link again makes sense: it was lost, or nothing answered. */
     val canRetry: Boolean get() = headphones && !linking && link != null && link != HeadsetMonitor.HELD && (brand == null || link.endsWith(LOST))
@@ -100,7 +102,7 @@ class HeadsetMonitor(private val context: Context) {
         val allowed = mayScan(context).also { _scanPermitted.value = it }
         if (Build.VERSION.SDK_INT < 31) return
         val h = _headset.value
-        if (started && allowed && !holdLink && h != null && h.headphones && AirPodsParser.matches(h.name)) airPods?.start()
+        if (started && allowed && !holdLink && h != null && h.headphones && AirPodsParser.matches(h.model)) airPods?.start()
         else if (allowed || airPods?.running == true) airPods?.stop()
     }
 
@@ -109,7 +111,7 @@ class HeadsetMonitor(private val context: Context) {
 
     private fun onAirPods(status: AirPodsParser.Status) = _headset.update { h ->
         val before = h?.brand
-        if (h == null || !AirPodsParser.matches(h.name) || (before != null && before.protocol != AirPodsParser.PROTOCOL)) h
+        if (h == null || !AirPodsParser.matches(h.model) || (before != null && before.protocol != AirPodsParser.PROTOCOL)) h
         else h.copy(brand = status.toState(before))
     }
 
@@ -144,7 +146,7 @@ class HeadsetMonitor(private val context: Context) {
                 }
                 BluetoothDevice.ACTION_UUID -> servicesFound(device)
                 BluetoothDevice.ACTION_ALIAS_CHANGED, BluetoothDevice.ACTION_NAME_CHANGED -> {
-                    _headset.update { h -> if (h != null && h.address == device.address) h.copy(name = nameOf(device)) else h }
+                    _headset.update { h -> if (h != null && h.address == device.address) h.copy(name = nameOf(device), model = modelOf(device)) else h }
                     // The name can arrive after the connection, and only AirPods are listened to.
                     updateScan()
                 }
@@ -286,16 +288,17 @@ class HeadsetMonitor(private val context: Context) {
 
     private fun selectChecked(device: BluetoothDevice) {
         val name = nameOf(device)
+        val model = modelOf(device)
         val headphones = Brands.isHeadphones(runCatching { device.bluetoothClass?.deviceClass }.getOrNull())
         val prev = _headset.value
-        _headset.value = if (prev != null && prev.address == device.address) prev.copy(name = name, codec = codecOf(device) ?: prev.codec)
-        else Headset(device.address, name, battery = batteryOf(device), codec = codecOf(device), headphones = headphones)
+        _headset.value = if (prev != null && prev.address == device.address) prev.copy(name = name, model = model, codec = codecOf(device) ?: prev.codec)
+        else Headset(device.address, name, battery = batteryOf(device), codec = codecOf(device), headphones = headphones, model = model)
         if (linkAddress != device.address) {
             closeLink()
             val uuids = runCatching { device.uuids?.map { it.uuid } }.getOrNull().orEmpty()
             linkAddress = device.address
             log.reset(device.address)
-            log.event("Headset: $name")
+            log.event("Headset: $model")
             log.event("RFCOMM services: " + uuids.joinToString())
             _headset.update { h -> h?.copy(services = uuids.map { it.toString() }) }
             if (holdLink) {
@@ -309,10 +312,10 @@ class HeadsetMonitor(private val context: Context) {
                 return
             }
             // RFCOMM first for most brands; LE first for brands whose control protocol only lives there.
-            val rfcomm = Brands.candidates(name, uuids)
+            val rfcomm = Brands.candidates(model, uuids)
             val order = when {
-                Brands.prefersGatt(name) -> listOf(GATT, RFCOMM)
-                Brands.mayUseGatt(name) -> listOf(RFCOMM, GATT)
+                Brands.prefersGatt(model) -> listOf(GATT, RFCOMM)
+                Brands.mayUseGatt(model) -> listOf(RFCOMM, GATT)
                 else -> listOf(RFCOMM)
             }
             // Right after connecting, Android is still setting up music, calls and media buttons: stay out of the way.
@@ -365,6 +368,8 @@ class HeadsetMonitor(private val context: Context) {
     private fun nameOf(d: BluetoothDevice): String = runCatching {
         (if (Build.VERSION.SDK_INT >= 30) d.alias else null) ?: d.name
     }.getOrNull() ?: d.address
+
+    private fun modelOf(d: BluetoothDevice): String = Brands.modelName(runCatching { d.name }.getOrNull(), nameOf(d))
 
     /** BluetoothDevice.getBatteryLevel() is hidden but has been present since Android 8.1. */
     private fun batteryOf(d: BluetoothDevice): Int? = runCatching {

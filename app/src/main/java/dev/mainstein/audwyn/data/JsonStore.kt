@@ -66,7 +66,10 @@ class JsonStore<T : Any>(
     }
 
     private fun load(): T = try {
-        if (file.baseFile.exists()) clean(JSON.decodeFromString(serializer, file.readFully().decodeToString())) else empty()
+        // Read without looking for the file first: after an interrupted write, Android 9 and 10 have only its backup copy.
+        clean(JSON.decodeFromString(serializer, file.readFully().decodeToString()))
+    } catch (e: java.io.FileNotFoundException) {
+        empty()
     } catch (e: Exception) {
         Log.w(tag, "File unreadable, starting fresh", e)
         empty()
@@ -84,5 +87,6 @@ class JsonStore<T : Any>(
         }
     }
 
-    private companion object { val JSON = Json { ignoreUnknownKeys = true } }
+    /** A choice this version doesn't know becomes the default one instead of making the whole file unreadable. */
+    private companion object { val JSON = Json { ignoreUnknownKeys = true; coerceInputValues = true } }
 }

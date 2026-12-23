@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 
 import androidx.annotation.DrawableRes
@@ -114,7 +116,7 @@ fun Chip(text: String, selected: Boolean, icon: Int? = null, onClick: () -> Unit
     val fg by animateColorAsState(if (selected) p.primary else p.text, motion, label = "chipText")
     Row(
         Modifier.clip(shape).background(bg).border(1.dp, edge, shape)
-            .clickable(role = Role.RadioButton, onClick = onClick)
+            .selectable(selected, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -165,10 +167,14 @@ fun Axis(vararg marks: Pair<Float, String>, modifier: Modifier = Modifier) =
         val w = limits.maxWidth
         layout(w, shown.maxOfOrNull { it.height } ?: 0) {
             val at = shown.mapIndexed { i, m -> (marks[i].first * w - m.width / 2f).toInt().coerceIn(0, (w - m.width).coerceAtLeast(0)) }
-            // With large system fonts a label that would run into its neighbour or the last one gives way.
+            // A label that would run into the last one moves over a little; with large system fonts it gives way, there or to the one before.
             val gap = 4.dp.roundToPx()
+            val nudge = 8.dp.roundToPx()
             var end = 0
-            shown.forEachIndexed { i, m -> if (i == shown.lastIndex || (at[i] >= end && at[i] + m.width + gap <= at.last())) { m.place(at[i], 0); end = at[i] + m.width + gap } }
+            shown.forEachIndexed { i, m ->
+                val x = if (i == shown.lastIndex) at[i] else minOf(at[i], at.last() - gap - m.width)
+                if (i == shown.lastIndex || (x >= end && at[i] - x <= nudge)) { m.place(x, 0); end = x + m.width + gap }
+            }
         }
     }
 
@@ -223,7 +229,7 @@ fun Segmented(items: List<Segment>, selected: Any?, enabled: Boolean = true, onS
                 val fg by animateColorAsState(if (on) p.onPrimary else if (enabled) p.muted else p.track, androidx.compose.animation.core.tween(180), label = "segText")
                 Column(
                     Modifier.weight(1f).heightIn(min = if (s.icon != null) 62.dp else 36.dp).clip(RoundedCornerShape(10.dp))
-                        .clickable(enabled = enabled, role = Role.RadioButton) { onSelect(s.key) }.padding(vertical = if (s.icon != null) 5.dp else 0.dp),
+                        .selectable(on, enabled = enabled, role = Role.RadioButton) { onSelect(s.key) }.padding(vertical = if (s.icon != null) 5.dp else 0.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
@@ -235,11 +241,15 @@ fun Segmented(items: List<Segment>, selected: Any?, enabled: Boolean = true, onS
     }
 }
 
+/** The title of the row a switch is in. */
+private val LocalRowTitle = androidx.compose.runtime.compositionLocalOf<String?> { null }
+
+/** [label] is what the switch is for: a screen reader stops at the switch itself and would only say "on" there. */
 @Composable
-fun Toggle(checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
+fun Toggle(checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true, label: String? = LocalRowTitle.current) {
     val p = LocalPalette.current
     Switch(
-        checked, onChange, enabled = enabled,
+        checked, onChange, if (label != null) Modifier.semantics { contentDescription = label } else Modifier, enabled = enabled,
         colors = SwitchDefaults.colors(
             checkedTrackColor = p.primary, checkedThumbColor = p.onPrimary,
             uncheckedTrackColor = p.track, uncheckedThumbColor = Color.White, uncheckedBorderColor = Color.Transparent,
@@ -250,7 +260,7 @@ fun Toggle(checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = tru
 @Composable
 fun ListRow(title: String, subtitle: String? = null, onClick: (() -> Unit)? = null, padding: androidx.compose.ui.unit.Dp = 16.dp, trailing: @Composable RowScope.() -> Unit = {}) {
     Row(
-        // One TalkBack item: the label is read together with the switch or value beside it.
+        // One TalkBack item: the label is read together with the value beside it. A switch or button in the row is one of its own.
         Modifier.fillMaxWidth().let { if (onClick != null) it.clickable(onClick = onClick) else it }
             .semantics(mergeDescendants = true) {}.padding(horizontal = padding, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -260,7 +270,7 @@ fun ListRow(title: String, subtitle: String? = null, onClick: (() -> Unit)? = nu
             if (subtitle != null) Sub(subtitle)
         }
         Spacer(Modifier.width(8.dp))
-        trailing()
+        androidx.compose.runtime.CompositionLocalProvider(LocalRowTitle provides title) { trailing() }
     }
 }
 
@@ -371,7 +381,7 @@ fun SearchField(value: String, hint: String, onChange: (String) -> Unit) {
         Box(Modifier.weight(1f)) {
             if (value.isEmpty()) Text(hint, color = p.muted, fontSize = 15.sp)
             androidx.compose.foundation.text.BasicTextField(
-                value, onChange, Modifier.fillMaxWidth(), singleLine = true,
+                value, onChange, Modifier.fillMaxWidth().semantics { contentDescription = hint }, singleLine = true,
                 textStyle = androidx.compose.ui.text.TextStyle(color = p.text, fontSize = 15.sp),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(p.primary),
             )
@@ -421,13 +431,17 @@ class UndoState {
     fun dismiss() { current = null }
 }
 
+private const val UNDO_MS = 5_000L
+
 val LocalUndo = androidx.compose.runtime.staticCompositionLocalOf { UndoState() }
 
 @Composable
 fun UndoBar(state: UndoState, modifier: Modifier = Modifier) {
     val p = LocalPalette.current
     val item = state.current
-    LaunchedEffect(item) { if (item != null) { kotlinx.coroutines.delay(5000); if (state.current === item) state.dismiss() } }
+    // People who use a screen reader or a switch set in Android how much longer they need to get there.
+    val reach = androidx.compose.ui.platform.LocalAccessibilityManager.current
+    LaunchedEffect(item) { if (item != null) { kotlinx.coroutines.delay(reach?.calculateRecommendedTimeoutMillis(UNDO_MS, containsText = true, containsControls = true) ?: UNDO_MS); if (state.current === item) state.dismiss() } }
     androidx.compose.animation.AnimatedVisibility(
         item != null, modifier,
         enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180)) + androidx.compose.animation.slideInVertically(androidx.compose.animation.core.spring(0.85f, 450f)) { it / 2 },
@@ -441,9 +455,9 @@ fun UndoBar(state: UndoState, modifier: Modifier = Modifier) {
                 .background(p.snack).padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(text, Modifier.weight(1f).padding(vertical = 10.dp), color = Color.White, fontSize = 13.sp, maxLines = 2)
+            Text(text, Modifier.weight(1f).padding(vertical = 10.dp).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }, color = Color.White, fontSize = 13.sp, maxLines = 2)
             Text(
-                S(R.string.undo), Modifier.clip(RoundedCornerShape(10.dp)).clickable { undo(); state.dismiss() }.padding(horizontal = 12.dp, vertical = 10.dp),
+                S(R.string.undo), Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) { undo(); state.dismiss() }.padding(horizontal = 12.dp, vertical = 10.dp),
                 color = p.snackAction, fontSize = 13.sp, fontWeight = FontWeight.Bold,
             )
         }

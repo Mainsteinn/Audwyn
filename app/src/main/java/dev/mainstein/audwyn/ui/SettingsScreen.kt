@@ -1,5 +1,6 @@
 package dev.mainstein.audwyn.ui
 
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import dev.mainstein.audwyn.S
 import androidx.compose.foundation.verticalScroll
@@ -95,6 +96,7 @@ fun SettingsScreen(core: Core, open: SettingsPage?, onOpen: (SettingsPage?) -> U
 
         }
         SettingsPage.NOTIFICATIONS -> SubPage(S(R.string.notifications), back, R.drawable.ic_bell, ToolColors.indigo) {
+            NotificationsOff(state.lowBatteryAlert)
             Card(padding = 0.dp) {
                 ListRow(S(R.string.low_battery_alert), S(R.string.notify_when_an_earbud_or_the, state.lowBatteryLevel)) {
                     Toggle(state.lowBatteryAlert, { on -> core.store.update { it.copy(lowBatteryAlert = on) } })
@@ -238,6 +240,28 @@ fun SettingsScreen(core: Core, open: SettingsPage?, onOpen: (SettingsPage?) -> U
 
 }
 
+/** Alerts that Android holds back look switched on here: say so, and where to change it. */
+@Composable
+private fun NotificationsOff(wanted: Boolean) {
+    val context = LocalContext.current
+    fun allowed() = runCatching { androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled() }.getOrDefault(true)
+    var ok by remember { mutableStateOf(allowed()) }
+    // Looked at again on the way back from Android's settings.
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { ok = allowed(); onPauseOrDispose {} }
+    if (ok || !wanted) return
+    Card {
+        Title(S(R.string.notifications_off))
+        Spacer(Modifier.height(4.dp))
+        Sub(S(R.string.notifications_off_text))
+        Spacer(Modifier.height(12.dp))
+        SecondaryButton(S(R.string.app_settings)) {
+            runCatching {
+                context.startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName))
+            }.onFailure { openAppSettings(context) }
+        }
+    }
+}
+
 @Composable
 private fun GroupRow(icon: Int, tint: androidx.compose.ui.graphics.Color, title: String, subtitle: String, onClick: () -> Unit) {
     val p = LocalPalette.current
@@ -306,7 +330,7 @@ internal fun HeadsetReportCard(core: Core) {
     if (h == null) Card { Sub(S(R.string.connect_a_headset_to_make_a_report)) }
     if (h != null) {
         val details = buildString {
-            append(dev.mainstein.audwyn.bt.LinkLog.withoutAddresses(h.name)).append('\n')
+            append(dev.mainstein.audwyn.bt.LinkLog.withoutAddresses(h.model)).append('\n')
             append("Control: ").append(h.brand?.protocol ?: h.link ?: "none").append('\n')
             h.brand?.firmware?.let { append("Firmware: ").append(it).append('\n') }
             h.codec?.let { append("Codec: ").append(it.label).append('\n') }
@@ -317,7 +341,7 @@ internal fun HeadsetReportCard(core: Core) {
         NoteCard(R.drawable.ic_info, ToolColors.sky, null, S(R.string.if_noise_control_or_the_case))
         Card {
             Title(S(R.string.headset_details))
-            Sub(Labels.of(h.name), maxLines = 1)
+            Sub(Labels.of(h.model), maxLines = 1)
             Spacer(Modifier.height(8.dp))
             MetaRow(S(R.string.report_control), h.brand?.protocol ?: h.link ?: "—")
             MetaRow(S(R.string.report_codec), h.codec?.label ?: "—")
@@ -357,7 +381,7 @@ internal fun HeadsetReportCard(core: Core) {
             Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PrimaryButton(S(R.string.share_report), Modifier.weight(1f).fillMaxHeight()) {
                     val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-                        .putExtra(Intent.EXTRA_SUBJECT, "Audwyn headset report: ${dev.mainstein.audwyn.bt.LinkLog.withoutAddresses(h.name)}")
+                        .putExtra(Intent.EXTRA_SUBJECT, "Audwyn headset report: ${dev.mainstein.audwyn.bt.LinkLog.withoutAddresses(h.model)}")
                         .putExtra(Intent.EXTRA_TEXT, report())
                     runCatching { context.startActivity(Intent.createChooser(send, S(R.string.share_report))) }
                 }
@@ -395,10 +419,10 @@ internal fun BackupCard(core: Core) {
     var found by remember { mutableStateOf<dev.mainstein.audwyn.data.AppState?>(null) }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        val text = Backup.export(core.store.state.value)
+        val now = core.store.state.value
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
-                runCatching { context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.encodeToByteArray()) } != null }.getOrDefault(false)
+                runCatching { context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(Backup.export(now).encodeToByteArray()) } != null }.getOrDefault(false)
             }
             if (ok) core.store.update { it.copy(lastBackup = System.currentTimeMillis()) }
             saved = (if (ok) S(R.string.settings_saved) else S(R.string.couldn_t_save_the_file)) to ok
@@ -510,7 +534,7 @@ private fun Banner(message: Pair<String, Boolean>?) = Expand(message != null) {
     val p = LocalPalette.current
     val (text, ok) = lastOf(message, "" to true)
     val tint = if (ok) p.primary else p.danger
-    Row(Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(tint.copy(alpha = 0.12f)).padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+    Row(Modifier.semantics(mergeDescendants = true) { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(tint.copy(alpha = 0.12f)).padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         Icon(if (ok) R.drawable.ic_check else R.drawable.ic_info, tint, 18.dp)
         Text(text, Modifier.padding(start = 10.dp), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = p.text)
     }

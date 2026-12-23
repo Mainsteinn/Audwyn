@@ -439,6 +439,7 @@
     <string name="eq_explained">Un égaliseur monte ou baisse certaines fréquences : les basses à gauche du graphique, les voix au milieu, les cymbales et l\'air à droite. Recommandé utilise une mesure de votre modèle pour rapprocher le son d\'un rendu neutre. Choisissez un modèle pour un changement rapide, ou faites glisser les bandes vous-même. Maintenez A/B pour entendre la différence.</string>
     <string name="media_volume_n">Volume multimédia %1$d %%</string>
     <string name="volume_changed_set_back">Modifié depuis le début du test. Remettez-le à %1$d %% pour que chaque son soit comparé au même volume.</string>
+    <string name="test_waits_for_headset">Le casque n\'est plus connecté. Le test reprendra dès sa reconnexion.</string>
     <string name="keep_the_volume_during_the_test">Ne touchez pas au volume avant la fin du test : chaque son est comparé à ce niveau.</string>
     <string name="what_is_this">Qu\'est-ce que c\'est ?</string>
     <string name="mono_audio">Audio mono</string>
@@ -490,6 +491,8 @@
     <string name="noise_when_it_connects_text">Réglé une fois par connexion, sur les casques dont Audwyn peut changer le contrôle du bruit.</string>
     <string name="airpods_battery">Batterie des AirPods et Beats</string>
     <string name="airpods_battery_text">Les AirPods et de nombreux Beats annoncent leur batterie en Bluetooth. Avec l’autorisation Appareils à proximité, Audwyn peut la lire. Votre position n’est jamais utilisée.</string>
+    <string name="notifications_off">Android retient ces notifications</string>
+    <string name="notifications_off_text">Les notifications sont désactivées pour Audwyn : l\'alerte de batterie faible ne peut pas s\'afficher.</string>
     <string name="app_settings">Réglages de l\'appli</string>
     <string name="wn_dynamics">Le mode nuit équilibre passages forts et faibles, et le limiteur se règle (Son › Tonalité).</string>
     <string name="wn_tilt">Curseur de pente : du chaud au brillant d\'un seul geste.</string>
@@ -582,5 +585,8 @@
     <string name="wn_typed">Les valeurs saisies dans l\'égaliseur restent telles quelles ; Effacer et la suppression fonctionnent aussi pendant la saisie.</string>
     <string name="wn_history">Le graphique de batterie et le temps restant ne s\'arrêtent plus quand le niveau reste longtemps stable.</string>
     <string name="wn_allow">Le bouton Autoriser ouvre les réglages de l\'appli quand Android ne demande plus.</string>
+    <string name="wn_renamed">Les casques renommés dans Android sont reconnus, avec leurs commandes et leur égaliseur.</string>
+    <string name="wn_test_stops">Le test d\'audition et le contrôle du son se taisent quand le casque se déconnecte ou que vous quittez l\'appli.</string>
+    <string name="wn_reader">Les lecteurs d\'écran annoncent à quoi sert chaque interrupteur, curseur et choix.</string>
     <string name="wn_font">Les textes ne sont plus coupés avec une grande police système.</string>
 </resources>

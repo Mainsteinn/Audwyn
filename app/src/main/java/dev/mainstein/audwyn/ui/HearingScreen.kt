@@ -27,7 +27,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -42,10 +41,15 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.mainstein.audwyn.Core
 import dev.mainstein.audwyn.audio.ToneSynth
 import dev.mainstein.audwyn.data.HearingProfile
@@ -68,10 +72,11 @@ fun HearingTestPage(core: Core, onBack: () -> Unit) {
     SubPage(S(R.string.hearing_test), onBack = { if (testing) testing = false else onBack() }, R.drawable.ic_ear, ToolColors.blue, S(R.string.left_and_right_ear)) {
         androidx.compose.animation.AnimatedContent(testing, transitionSpec = { sideMotion(targetState, 5, 220) }, label = "test") { asked -> Page { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (asked) {
-            Test(core, state.pulsedTone, onCancel = { testing = false }) { result ->
+            Test(core, state.pulsedTone, onCancel = { testing = false }) { result, takenOn ->
                 core.store.update { it.copy(hearing = result) }
-                // Each headset sounds different at the same level: keep the result with the headset it was taken on too.
-                core.target.value?.key?.let { a -> core.store.updateDevice(a) { it.copy(hearingCorrection = true, hearing = result) } }
+                // Each headset sounds different at the same level: keep the result with the headset it was taken on too,
+                // even if that one is gone by now.
+                takenOn?.let { a -> core.store.updateDevice(a) { it.copy(hearingCorrection = true, hearing = result) } }
                 testing = false
             }
             return@Column
@@ -130,8 +135,10 @@ internal fun MicTestCard(connected: Boolean) {
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { job?.cancel(); test.clear() } }
     // The run before gives the call route back when it ends: it has to be through with that before the next one asks for it.
     fun start() { val old = job; job = scope.launch { old?.cancelAndJoin(); test.run() } }
-    val active = LocalPageActive.current
+    // Not without the headset either: the phone's own microphone and speaker would take over.
+    val active = LocalPageActive.current && connected
     LaunchedEffect(active) { if (!active) job?.cancel() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { job?.cancel() }
     val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) start()
     }
@@ -231,7 +238,7 @@ private fun LoudWarning(volume: Float, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Test(core: Core, pulsed: Boolean, onCancel: () -> Unit, onDone: (HearingProfile) -> Unit) {
+private fun Test(core: Core, pulsed: Boolean, onCancel: () -> Unit, onDone: (HearingProfile, String?) -> Unit) {
     val p = LocalPalette.current
     val freqs = ToneSynth.TEST_FREQS
     val synth = remember { ToneSynth() }
@@ -258,32 +265,33 @@ private fun Test(core: Core, pulsed: Boolean, onCancel: () -> Unit, onDone: (Hea
 
     // The tone, and the pause of the user's EQ, last only while there is something to answer: not behind the result,
     // and not for the moment in which the page still slides away.
-    val asking = result == null && LocalPageActive.current
-    DisposableEffect(asking) {
-        if (asking) { core.hearingTest.value = true; synth.pulsed = pulsed; synth.start() }
-        onDispose { if (asking) { synth.stop(); core.hearingTest.value = false } }
-    }
+    // Without the headset it began with, the tone would come out of the phone and the answers would mean nothing.
+    val target by core.target.collectAsState()
+    val takenOn = rememberSaveable { core.target.value?.key.orEmpty() }
+    val away = takenOn.isNotEmpty() && target?.key != takenOn
+    val asking = result == null && LocalPageActive.current && !away
+    WhileOnScreen(asking, { core.hearingTest.value = true; synth.pulsed = pulsed; synth.start() }) { synth.stop(); core.hearingTest.value = false }
     LaunchedEffect(step, asking) {
         if (asking) { synth.leftEar = left; synth.freq = freq.toDouble(); level = MIN_DB; synth.levelDb = MIN_DB.toDouble() }
     }
 
     androidx.compose.animation.AnimatedContent(result, transitionSpec = { sideMotion(true, 5, 220) }, contentKey = { it != null }, label = "result") { hp -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     if (hp != null) {
-        TestResult(core, hp, onCancel, onDone)
+        TestResult(core, hp, onCancel) { onDone(it, takenOn.ifEmpty { target?.key }) }
         return@Column
     }
     // Every tone is compared at one media volume: changing it mid-test shifts the later answers.
     val volume by core.volume.level.collectAsState()
     // Until the first answer the volume can still be set freely: that is when the warning asks for it.
     var startVolume by rememberSaveable { mutableFloatStateOf(volume) }
-    LaunchedEffect(volume, heard.isEmpty()) { if (heard.isEmpty()) startVolume = volume }
+    LaunchedEffect(volume, heard.isEmpty(), away) { if (heard.isEmpty() && !away) startVolume = volume }
     val pct = { v: Float -> (v * 100).roundToInt() }
-    val moved = heard.isNotEmpty() && kotlin.math.abs(pct(volume) - pct(startVolume)) >= 3
+    val moved = !away && heard.isNotEmpty() && kotlin.math.abs(pct(volume) - pct(startVolume)) >= 3
     Card(padding = 0.dp) {
         ListRow(
             S(R.string.media_volume_n, pct(volume)),
-            if (moved) S(R.string.volume_changed_set_back, pct(startVolume)) else S(R.string.keep_the_volume_during_the_test),
-        ) { if (moved) Icon(R.drawable.ic_info, p.danger, 20.dp) }
+            if (away) S(R.string.test_waits_for_headset) else if (moved) S(R.string.volume_changed_set_back, pct(startVolume)) else S(R.string.keep_the_volume_during_the_test),
+        ) { if (moved || away) Icon(R.drawable.ic_info, p.danger, 20.dp) }
         if (heard.isEmpty()) LoudWarning(volume, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
     }
     Card {
@@ -294,11 +302,12 @@ private fun Test(core: Core, pulsed: Boolean, onCancel: () -> Unit, onDone: (Hea
             Text(hz(freqs[s % freqs.size]), Modifier.fillMaxWidth(), fontSize = 32.sp, fontWeight = FontWeight.Bold, color = p.text, style = tabular())
         }
         Spacer(Modifier.height(16.dp))
-        Sub(S(R.string.raise_until_you_can_just_hear))
+        val raise = S(R.string.raise_until_you_can_just_hear)
+        Sub(raise)
         Slider(
             (level - MIN_DB) / (MAX_DB - MIN_DB),
             { v -> level = MIN_DB + v * (MAX_DB - MIN_DB); synth.levelDb = level.toDouble() },
-            Modifier.fillMaxWidth(),
+            Modifier.fillMaxWidth().semantics { contentDescription = raise },
             colors = SliderDefaults.colors(thumbColor = p.primary, activeTrackColor = p.primary, inactiveTrackColor = p.line),
         )
         Spacer(Modifier.height(8.dp))
@@ -306,7 +315,7 @@ private fun Test(core: Core, pulsed: Boolean, onCancel: () -> Unit, onDone: (Hea
             SecondaryButton(S(R.string.cancel), Modifier.weight(1f), onClick = onCancel)
             // Back undoes the last answer, for a tap that came too early.
             SecondaryButton(S(R.string.back), Modifier.weight(1f), enabled = step > 0) { heard = heard.copyOf((heard.size - 1).coerceAtLeast(0)); level = MIN_DB; synth.levelDb = MIN_DB.toDouble() }
-            PrimaryButton(S(R.string.i_hear_it), Modifier.weight(1.4f), enabled = level > MIN_DB) {
+            PrimaryButton(S(R.string.i_hear_it), Modifier.weight(1.4f), enabled = level > MIN_DB && !away) {
                 // Checked again here: a second tap can land before the screen redraws.
                 if (level > MIN_DB && heard.size < total) {
                     heard += level
@@ -448,11 +457,11 @@ internal fun SoundCheckCard(core: Core) {
     }
     // Silent as soon as the page starts to leave.
     val audible = check != null && LocalPageActive.current
-    DisposableEffect(audible) {
-        // Tuned before it starts, or a restart would begin on the ear chosen last time.
-        if (audible) check?.let { tune(it); core.soundCheck.value = true; synth.start() }
-        onDispose { synth.stop(); core.soundCheck.value = false }
-    }
+    // Tuned before it starts, or a restart would begin on the ear chosen last time.
+    WhileOnScreen(audible, { check?.let { tune(it); core.soundCheck.value = true; synth.start() } }) { synth.stop(); core.soundCheck.value = false }
+    // It doesn't come back by itself, neither with the app nor on what is connected next.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { check = null }
+    LaunchedEffect(target?.key) { check = null }
     LaunchedEffect(check, sweep) { check?.let(::tune) }
     val playing = check
     Card {
@@ -468,7 +477,8 @@ internal fun SoundCheckCard(core: Core) {
         Expand(playing == Check.SWEEP) {
             Spacer(Modifier.height(10.dp))
             Slider(
-                sweep, { sweep = it; added = null }, Modifier.fillMaxWidth(),
+                sweep, { sweep = it; added = null },
+                Modifier.fillMaxWidth().semantics { contentDescription = S(Check.SWEEP.label); stateDescription = hz(freqOf(sweep)) },
                 colors = SliderDefaults.colors(thumbColor = p.primary, activeTrackColor = p.primary, inactiveTrackColor = p.line),
             )
             FrequencyAxis()

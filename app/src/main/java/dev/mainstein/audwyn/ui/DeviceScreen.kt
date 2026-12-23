@@ -10,6 +10,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.semantics.clearAndSetSemantics
 
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 
 import androidx.compose.foundation.layout.imePadding
 import android.content.Intent
@@ -95,7 +96,7 @@ fun Header(over: String, title: String, trailing: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Sub(over, maxLines = 1)
-            Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, Modifier.semantics { heading() }, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         trailing()
     }
@@ -398,7 +399,7 @@ private fun AirPodsCard(core: Core, h: Headset) {
         asked = true
         core.monitor.updateScan()
     }
-    val offer = !allowed && h.headphones && h.link != dev.mainstein.audwyn.bt.HeadsetMonitor.HELD && dev.mainstein.audwyn.bt.AirPodsParser.matches(h.name)
+    val offer = !allowed && h.headphones && h.link != dev.mainstein.audwyn.bt.HeadsetMonitor.HELD && dev.mainstein.audwyn.bt.AirPodsParser.matches(h.model)
     Expand(offer) { Spacer(Modifier.height(12.dp)); Card {
         Title(S(R.string.airpods_battery))
         Spacer(Modifier.height(4.dp))
@@ -492,7 +493,7 @@ private fun SpatialCard(address: String) {
 @Composable
 private fun ShareCard(core: Core, h: dev.mainstein.audwyn.bt.Headset, profile: DeviceProfile) {
     val context = LocalContext.current
-    val galaxy = h.name.contains("galaxy", ignoreCase = true)
+    val galaxy = h.model.contains("galaxy", ignoreCase = true)
     if (!galaxy && !profile.shareLink) return
     val wearable = remember { runCatching { context.packageManager.getPackageInfo(WEARABLE, 0); true }.getOrDefault(false) }
     Card(padding = 0.dp) {
@@ -546,7 +547,7 @@ private fun EqCard(core: Core, address: String, profile: DeviceProfile, onOpen: 
                 val preset = if (profile.eqEnabled) presetLabel(profile.preset, profile) + (profile.model?.let { " · $it" } ?: "") else S(R.string.off)
                 Sub(listOfNotNull(output, preset).joinToString(" · "), maxLines = 2)
             }
-            Toggle(profile.eqEnabled, { on -> core.store.updateDevice(address) { it.copy(eqEnabled = on) } })
+            Toggle(profile.eqEnabled, { on -> core.store.updateDevice(address) { it.copy(eqEnabled = on) } }, label = S(R.string.tile_eq))
         }
         CurveGraph(if (profile.eqEnabled) curve else dev.mainstein.audwyn.audio.EqCurve.FLAT, Modifier.fillMaxWidth().height(84.dp).padding(vertical = 8.dp))
         PresetChips(profile, compact = true, saved = saved) { ref -> core.store.updateDevice(address) { it.copy(preset = ref, eqEnabled = true) } }
@@ -576,7 +577,7 @@ fun PrimaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean 
     val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Box(
         modifier.pressScale(press, enabled).clip(RoundedCornerShape(16.dp)).background(if (enabled) color else p.track)
-            .clickable(press, androidx.compose.foundation.LocalIndication.current, enabled = enabled, onClick = onClick).padding(horizontal = 20.dp, vertical = 13.dp),
+            .clickable(press, androidx.compose.foundation.LocalIndication.current, enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).padding(horizontal = 20.dp, vertical = 13.dp),
         contentAlignment = Alignment.Center,
     ) { Text(text, color = p.onPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
 }
@@ -586,7 +587,7 @@ fun SecondaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolea
     val p = LocalPalette.current
     val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Box(
-        modifier.pressScale(press, enabled).clip(RoundedCornerShape(16.dp)).background(p.soft).clickable(press, androidx.compose.foundation.LocalIndication.current, enabled = enabled, onClick = onClick).padding(horizontal = 18.dp, vertical = 13.dp),
+        modifier.pressScale(press, enabled).clip(RoundedCornerShape(16.dp)).background(p.soft).clickable(press, androidx.compose.foundation.LocalIndication.current, enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).padding(horizontal = 18.dp, vertical = 13.dp),
         contentAlignment = Alignment.Center,
     ) { Text(text, color = if (enabled) p.primary else p.muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
 }

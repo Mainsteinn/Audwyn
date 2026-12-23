@@ -42,6 +42,8 @@ class EqEngine {
     private class Attached(val pkg: String?, val dp: DynamicsProcessing) {
         /** Night mode, limiter and threshold as last sent, so moving an EQ slider doesn't restart them. */
         var dynamics: Triple<Boolean, Boolean, Float>? = null
+        /** It took settings at least once. */
+        var worked = false
     }
 
     private val thread = HandlerThread("eq-engine").apply { start() }
@@ -74,14 +76,17 @@ class EqEngine {
 
     fun close(session: Int) = handler.post { release(session) }
 
-    private val refreshTask = Runnable {
+    private val refreshTask: Runnable = Runnable {
         val dead = ArrayList<Int>()
         val mix = mix()
         for ((id, a) in sessions) {
             val own = resolver(a.pkg)
             if (!apply(a, if (mix == null || id == MIX) own else own.over(mix, MIX_GOES_ON))) dead += id
         }
+        // Lost with Android's audio service. Players announce themselves again after that, but nobody announces the mix.
+        val again = sessions[MIX]?.worked == true && MIX in dead
         dead.forEach(::release)
+        if (again) open(MIX, null)
     }
 
     /** What the output mix plays, or null when nothing is attached to it. */
@@ -119,6 +124,7 @@ class EqEngine {
             }
         }
         if (dp.enabled != out.enabled) dp.enabled = out.enabled
+        a.worked = true
         true
     } catch (e: Exception) {
         Log.i(TAG, "Effect lost: ${e.message}")

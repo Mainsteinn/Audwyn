@@ -293,7 +293,7 @@ internal fun FilterList(
                         Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                             Sub(if (f.type == FilterType.PEAK) S(R.string.about_octaves_wide, "%.2f".format(Locale.ROOT, EqEdit.octaves(f.q))) else S(R.string.shelf_slope_from_q), Modifier.weight(1f))
                             Sub(S(R.string.on), Modifier.padding(end = 8.dp))
-                            Toggle(f.on, { on -> set { it.copy(on = on) } })
+                            Toggle(f.on, { on -> set { it.copy(on = on) } }, label = "${hz(f.freq)}, ${S(R.string.on)}")
                         }
                     }
                 }
@@ -342,7 +342,7 @@ private fun FineControl(
             StepButton("+", S(R.string.increase_1, label)) { onStep(1) }
         }
         Slider(
-            fraction.coerceIn(0f, 1f), onSlide, Modifier.fillMaxWidth().height(30.dp),
+            fraction.coerceIn(0f, 1f), onSlide, Modifier.fillMaxWidth().height(30.dp).semantics { contentDescription = label; stateDescription = "$text $unit".trim() },
             colors = SliderDefaults.colors(thumbColor = p.primary, activeTrackColor = p.primary, inactiveTrackColor = p.line),
         )
     }

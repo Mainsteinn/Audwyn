@@ -36,7 +36,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -170,8 +172,9 @@ internal fun ModelSearch(core: Core, name: String, onDismiss: () -> Unit, onPick
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.bg).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(R.drawable.ic_search, p.muted, 18.dp)
                 Spacer(Modifier.width(8.dp))
+                val hint = S(R.string.find_your_headphones)
                 BasicTextField(
-                    query, { query = it.take(80) }, Modifier.weight(1f), singleLine = true,
+                    query, { query = it.take(80) }, Modifier.weight(1f).semantics { contentDescription = hint }, singleLine = true,
                     textStyle = TextStyle(color = p.text, fontSize = 15.sp), cursorBrush = SolidColor(p.primary),
                 )
             }

@@ -82,7 +82,7 @@ class AudwynService : Service() {
                     core.sleepTimer.remainingMin,
                 ) { h, lock, history, t, sleep ->
                     // The history counts too: the time-left estimate appears once enough samples exist.
-                    listOf(t, sleep, h?.let { Triple(it.name, it.brand?.let { b -> listOf(b.left, b.right, b.case, b.single) }, it.battery) }, lock, h?.let { history[it.address]?.size })
+                    listOf(t, sleep, h?.let { Triple(it.name, it.brand?.let { b -> listOf(b.left, b.right, b.case, b.single) }, it.battery) }, lock, h?.let { history[it.address]?.lastOrNull() })
                 }.distinctUntilChanged()
                     .collect { getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification()) }
             }

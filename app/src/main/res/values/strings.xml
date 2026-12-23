@@ -439,6 +439,7 @@
     <string name="eq_explained">An equalizer turns some frequencies up or down: bass on the left of the graph, voices in the middle, cymbals and air on the right. Recommended uses a measurement of your headphone model to bring it closer to a neutral sound. Pick a template for a quick change, or drag the bands yourself. Hold A/B to hear the difference.</string>
     <string name="media_volume_n">Media volume %1$d%%</string>
     <string name="volume_changed_set_back">Changed since the test began. Set it back to %1$d%% so every tone is compared at the same volume.</string>
+    <string name="test_waits_for_headset">The headset is gone. The test goes on when it is connected again.</string>
     <string name="keep_the_volume_during_the_test">Leave the volume where it is until the test ends: every tone is compared at this level.</string>
     <string name="what_is_this">What is this?</string>
     <string name="mono_audio">Mono audio</string>
@@ -490,6 +491,8 @@
     <string name="noise_when_it_connects_text">Set once per connection, on headsets whose noise control Audwyn can change.</string>
     <string name="airpods_battery">AirPods and Beats battery</string>
     <string name="airpods_battery_text">AirPods and many Beats announce their battery over Bluetooth. With the Nearby devices permission Audwyn can read it. Your location is never used.</string>
+    <string name="notifications_off">Android holds these notifications back</string>
+    <string name="notifications_off_text">Notifications are turned off for Audwyn, so the low battery alert can\'t show.</string>
     <string name="app_settings">App settings</string>
     <string name="wn_dynamics">Night mode evens out loud and quiet parts, and the limiter can be set (Sound › Tone).</string>
     <string name="wn_tilt">Tilt slider: one move from warm to bright.</string>
@@ -582,5 +585,8 @@
     <string name="wn_typed">Values typed into the EQ stay as you enter them, and Clear and delete work while you type.</string>
     <string name="wn_history">The battery graph and the time left no longer stop when the level holds for a long time.</string>
     <string name="wn_allow">The Allow button opens the app\'s settings when Android no longer asks.</string>
+    <string name="wn_renamed">Headsets you gave another name in Android are recognised, with their controls and EQ.</string>
+    <string name="wn_test_stops">The hearing test and the sound check go quiet when the headset disconnects or you leave the app.</string>
+    <string name="wn_reader">Screen readers say what each switch, slider and choice is for.</string>
     <string name="wn_font">Texts are no longer cut off with a large system font.</string>
 </resources>

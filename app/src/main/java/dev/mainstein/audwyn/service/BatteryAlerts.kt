@@ -16,16 +16,20 @@ import dev.mainstein.audwyn.ui.MainActivity
  * 10 %, again only after it has charged well above the level. Pure, so it can be tested without Android.
  */
 class LowBatteryWatch {
-    private val alerted = HashMap<String, Int>()
-    private var address: String? = null
+    /** What was warned about, per headset: going back and forth between two of them must not warn twice. */
+    private val seen = HashMap<String, HashMap<String, Int>>()
 
-    fun reset() = alerted.clear()
+    fun reset() = seen.clear()
 
     /** Returns the parts to warn about now, as (label string id, level), e.g. (R.string.left_earbud, 18). */
     fun check(h: Headset?, threshold: Int, case: Boolean = false): List<Pair<Int, Int>> {
         if (h == null) return emptyList()
-        if (h.address != address) { address = h.address; alerted.clear() }
+        val alerted = seen.getOrPut(h.address) { HashMap() }
         val b = h.brand
+        // Android knows one level at first, the earbuds report theirs later and stop when the link drops:
+        // the same low battery under another name is no news.
+        if (b?.left != null || b?.right != null) alerted.remove("main")?.let { s -> for (k in BUDS) alerted[k] = maxOf(s, alerted[k] ?: 0) }
+        else if (b?.single != null || h.battery != null) BUDS.mapNotNull(alerted::remove).maxOrNull()?.let { alerted["main"] = maxOf(it, alerted["main"] ?: 0) }
         val parts = buildList {
             if (b?.left != null || b?.right != null) {
                 b.left?.let { add(Triple("left", R.string.left_earbud, it to b.leftCharging)) }
@@ -52,7 +56,10 @@ class LowBatteryWatch {
         return out
     }
 
-    companion object { const val CRITICAL = 10 }
+    companion object {
+        const val CRITICAL = 10
+        private val BUDS = listOf("left", "right")
+    }
 }
 
 object BatteryAlerts {

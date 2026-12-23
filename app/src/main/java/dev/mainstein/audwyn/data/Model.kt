@@ -175,12 +175,13 @@ data class AppState(
     /** Layout version of this file, for upgrades of older settings and backups. Files from before 1.10 have none. */
     val schema: Int = 1,
 ) {
-    /** Brings settings written by an older version up to date. Every step is safe to run on newer files too. */
+    /**
+     * Brings settings written by an older version up to date. Those of a newer one become this version's: with their
+     * number kept, the step to that version would be left out later.
+     */
     fun upgraded(): AppState {
-        var s = this
         // 1 -> 2: saved curves, balance and per-headset hearing tests arrived; all default to "none", nothing to move.
-        if (s.schema < 2) s = s.copy(schema = 2)
-        return s
+        return copy(schema = SCHEMA)
     }
 
     companion object {

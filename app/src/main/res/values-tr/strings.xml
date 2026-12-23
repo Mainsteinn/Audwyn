@@ -439,6 +439,7 @@
     <string name="eq_explained">Ekolayzır bazı frekansları yükseltir ya da alçaltır: grafiğin solunda bas, ortasında sesler, sağında zil ve parlaklık. Önerilen, kulaklık modelinin ölçümünü kullanarak sesi daha dengeli hale getirir. Hızlı değişiklik için bir şablon seç ya da bantları kendin kaydır. Farkı duymak için A/B\'yi basılı tut.</string>
     <string name="media_volume_n">Medya sesi %%%1$d</string>
     <string name="volume_changed_set_back">Test başladığından beri değişti. Tüm tonların aynı seste karşılaştırılması için %%%1$d\'e geri al.</string>
+    <string name="test_waits_for_headset">Kulaklık bağlı değil. Yeniden bağlanınca test kaldığı yerden sürer.</string>
     <string name="keep_the_volume_during_the_test">Test bitene kadar sesi değiştirme: tüm tonlar bu seviyede karşılaştırılır.</string>
     <string name="what_is_this">Bu nedir?</string>
     <string name="mono_audio">Mono ses</string>
@@ -490,6 +491,8 @@
     <string name="noise_when_it_connects_text">Her bağlantıda bir kez ayarlanır; gürültü kontrolü Audwyn\'den değiştirilebilen kulaklıklarda çalışır.</string>
     <string name="airpods_battery">AirPods ve Beats pili</string>
     <string name="airpods_battery_text">AirPods ve birçok Beats kulaklık pilini Bluetooth ile duyurur. Yakındaki cihazlar izniyle Audwyn bunu okuyabilir. Konumun hiçbir zaman kullanılmaz.</string>
+    <string name="notifications_off">Bu bildirimleri Android engelliyor</string>
+    <string name="notifications_off_text">Audwyn için bildirimler kapalı olduğundan düşük pil uyarısı gösterilemiyor.</string>
     <string name="app_settings">Uygulama ayarları</string>
     <string name="wn_dynamics">Gece modu yüksek ve kısık bölümleri dengeler, limiter ayarlanabilir (Ses › Ton).</string>
     <string name="wn_tilt">Eğim kaydırıcısı: sıcaktan parlağa tek hareket.</string>
@@ -582,5 +585,8 @@
     <string name="wn_typed">EQ\'ya yazılan değerler girdiğin gibi kalıyor; yazarken Temizle ve silme de çalışıyor.</string>
     <string name="wn_history">Şarj uzun süre aynı kaldığında pil grafiği ve kalan süre artık durmuyor.</string>
     <string name="wn_allow">Android artık sormuyorsa İzin ver düğmesi uygulama ayarlarını açıyor.</string>
+    <string name="wn_renamed">Android\'de adını değiştirdiğin kulaklıklar da tanınıyor; kontrolleri ve EQ\'su çalışıyor.</string>
+    <string name="wn_test_stops">Kulaklık bağlantısı kesilince veya uygulamadan çıkınca işitme testi ve ses kontrolü susuyor.</string>
+    <string name="wn_reader">Ekran okuyucular her anahtarın, kaydırıcının ve seçeneğin ne işe yaradığını söylüyor.</string>
     <string name="wn_font">Büyük yazı boyutunda metinler artık kesilmiyor.</string>
 </resources>

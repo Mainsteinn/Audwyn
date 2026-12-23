@@ -56,7 +56,7 @@ class Core private constructor(val context: Context) {
     )
 
     private fun pick(h: Headset?, w: dev.mainstein.audwyn.audio.Target?, route: dev.mainstein.audwyn.audio.Route) =
-        route.pick(h?.let { dev.mainstein.audwyn.audio.Target(it.address, it.name, false) }, w)
+        route.pick(h?.let { dev.mainstein.audwyn.audio.Target(it.address, it.name, false, it.model) }, w)
 
     private val _db = MutableStateFlow<AutoEqDb?>(null)
     val db: StateFlow<AutoEqDb?> = _db.asStateFlow()
@@ -124,7 +124,8 @@ class Core private constructor(val context: Context) {
                 .distinctUntilChanged()
                 .collect { (s, t, d) ->
                     // No name means a switch in the widget or a tile created the profile before the presets were read.
-                    if (t != null && d != null && s.devices[t.key]?.name.isNullOrEmpty()) adopt(t, d)
+                    // Until Android knows a headset's name, its address stands in for it: too early to look for the model.
+                    if (t != null && d != null && t.name != t.key && s.devices[t.key]?.name.let { it.isNullOrEmpty() || it == t.key }) adopt(t, d)
                     engine.refresh()
                 }
         }
@@ -202,9 +203,9 @@ class Core private constructor(val context: Context) {
         // Matching scans every preset: off the main thread. A plain jack has no name to match.
         // A car stereo, radio or speaker isn't a headphone model either: its EQ starts off, so its sound isn't touched.
         val speaker = monitor.headset.value?.let { it.address == t.key && !it.headphones } == true
-        val match = if (t.key == "wired:jack" || speaker) null else withContext(Dispatchers.Default) { runCatching { db.match(t.name) }.getOrNull() }
+        val match = if (t.key == "wired:jack" || speaker) null else withContext(Dispatchers.Default) { runCatching { db.match(t.model) ?: db.match(t.name) }.getOrNull() }
         store.updateDevice(t.key) { p ->
-            if (p.name.isNotEmpty()) p
+            if (p.name.isNotEmpty() && p.name != t.key) p
             // Keep what was already set in the moment before.
             else if (p != DeviceProfile()) p.copy(
                 name = t.name.ifEmpty { t.key },

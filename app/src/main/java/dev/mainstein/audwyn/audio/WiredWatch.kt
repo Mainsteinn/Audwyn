@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /** What the EQ is set up for: a Bluetooth headset (by address) or wired headphones (by a stable key). */
-data class Target(val key: String, val name: String, val wired: Boolean)
+data class Target(val key: String, val name: String, val wired: Boolean, val model: String = name)
 
 /** Where Android sends music: decides between a Bluetooth headset and wired headphones when both are connected. */
 enum class Route {

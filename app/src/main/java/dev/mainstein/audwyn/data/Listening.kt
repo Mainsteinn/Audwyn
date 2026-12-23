@@ -39,7 +39,8 @@ object ListeningMath {
         var sets = old.headsets + (headset to (old.headsets[headset] ?: 0) + seconds)
         if (sets.size > MAX_HEADSETS) sets = sets.entries.sortedByDescending { it.value }.take(MAX_HEADSETS).associate { it.key to it.value }
         val next = old.copy(apps = apps, headsets = sets)
-        return (days.filter { it.day != day } + next).filter { day - it.day < KEEP_DAYS && it.day <= day }.sortedBy { it.day }
+        // Later days stay: they are real when the clock was only set back for a while, as after an empty battery.
+        return (days.filter { it.day != day } + next).filter { day - it.day < KEEP_DAYS }.sortedBy { it.day }.takeLast(KEEP_DAYS * 2)
     }
 
     /** The last [count] days up to [today], zero-filled, oldest first. */
@@ -76,10 +77,9 @@ class ListeningLog internal constructor(dir: File, dispatcher: CoroutineDispatch
     companion object {
         private fun checked(list: List<ListeningDay>): List<ListeningDay> {
             val today = ListeningMath.dayOf(System.currentTimeMillis())
-            return list.take(ListeningMath.KEEP_DAYS * 2)
+            return list.sortedBy { it.day }.takeLast(ListeningMath.KEEP_DAYS * 2)
                 .map { d -> d.copy(apps = d.apps.filterValues { it in 0..86_400 }, headsets = d.headsets.filterValues { it in 0..86_400 }) }
                 .filter { today - it.day < ListeningMath.KEEP_DAYS }
-                .sortedBy { it.day }
         }
 
         @Volatile private var instance: ListeningLog? = null

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,6 +52,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -170,7 +172,7 @@ fun EqScreen(core: Core) {
 
         Header(if (offline) S(R.string.equalizer_not_connected) else S(R.string.tile_eq), hName) {
             InfoButton(S(R.string.tile_eq), S(R.string.eq_explained))
-            Toggle(profile.eqEnabled, { on -> update { it.copy(eqEnabled = on) } })
+            Toggle(profile.eqEnabled, { on -> update { it.copy(eqEnabled = on) } }, label = S(R.string.tile_eq))
         }
         if (offline) Row(verticalAlignment = Alignment.CenterVertically) {
             Sub(S(R.string.changes_apply_when_it_connects), Modifier.weight(1f).padding(start = 4.dp))
@@ -439,7 +441,7 @@ private fun HourBox(label: String, hour: Int, taken: Int, modifier: Modifier, on
                             Text(
                                 clock(h),
                                 Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (on) p.primary else p.soft)
-                                    .clickable(enabled = h != taken, role = Role.RadioButton) { open = false; onPick(h) }.padding(vertical = 11.dp),
+                                    .selectable(on, enabled = h != taken, role = Role.RadioButton) { open = false; onPick(h) }.padding(vertical = 11.dp),
                                 fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                 color = if (on) p.onPrimary else if (h == taken) p.track else p.text,
                             )
@@ -477,7 +479,7 @@ fun LabeledSlider(label: String, value: String, fraction: Float, onChange: (Floa
     Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Sub(label, Modifier.width(76.dp), maxLines = 1)
         Slider(
-            fraction.coerceIn(0f, 1f), onChange, Modifier.weight(1f).height(32.dp),
+            fraction.coerceIn(0f, 1f), onChange, Modifier.weight(1f).height(32.dp).semantics { contentDescription = label; stateDescription = value },
             colors = SliderDefaults.colors(thumbColor = p.primary, activeTrackColor = p.primary, inactiveTrackColor = p.line),
         )
         Text(value, Modifier.width(84.dp).padding(start = 8.dp), fontSize = 12.sp, color = p.text)

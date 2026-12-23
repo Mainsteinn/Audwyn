@@ -47,6 +47,8 @@ class MicTest(context: Context) {
     suspend fun run() = withContext(Dispatchers.IO) {
         var routed = false
         try {
+            // Somebody is on the phone: the test would take the call off the headset.
+            if (am.mode != AudioManager.MODE_NORMAL) { _step.value = Step.Failed(S(R.string.the_microphone_is_busy)); return@withContext }
             _step.value = Step.Connecting
             // Set first: cancelling while the route opens must still give it back.
             routed = true

@@ -10,4 +10,13 @@ Fixes found while going through 1.20.0 again.
 - When another app holds the headset's control channel, Audwyn tries a few times and then leaves it alone instead of connecting again every few seconds. Retry on the headset's page starts over.
 - Turning Bluetooth off clears the headset from the app right away.
 - With a large system font, on a narrow phone or in a longer language, explanations are no longer cut off and buttons no longer run out of the page.
+- A headset renamed in Android's Bluetooth settings is recognised by its own name, so its controls and its EQ correction are found.
+- One low battery warns once. Before, the warning could come again a moment later, when the earbuds reported their own levels.
+- The hearing test and the sound check stop when the headset disconnects or you leave the app, instead of playing on from the phone. The hearing test goes on with the same headset.
+- The microphone test doesn't start during a call.
+- EQ files with decimal commas ("-3,5 dB"), with "2,310 Hz" or saved by a Windows editor are read whole.
+- Listening time survives a phone clock that was wrong for a while, settings survive an interrupted save on Android 9 and 10, and a backup keeps the settings of USB headphones with a long name.
+- Global mode comes back by itself after Android's audio service restarts, with the next change to the EQ.
+- Screen readers say what each switch, slider and choice is for and which one is chosen, and Undo waits as long as Android's accessibility settings ask.
+- Settings say so when Android holds the battery warnings back, and link to the place to change it.
 - Changing the language also changes the notification, the widget and the tile. The widget names wired headphones as well.

@@ -1,6 +1,8 @@
 package dev.mainstein.audwyn.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -41,7 +43,7 @@ fun SubPage(
             Spacer(Modifier.width(4.dp))
             if (icon != null && tint != null) { IconBadge(icon, tint, 36.dp); Spacer(Modifier.width(12.dp)) }
             androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
-                Text(title, fontSize = if (icon != null) 20.sp else 22.sp, fontWeight = FontWeight.Bold, color = p.text)
+                Text(title, Modifier.semantics { heading() }, fontSize = if (icon != null) 20.sp else 22.sp, fontWeight = FontWeight.Bold, color = p.text)
                 if (subtitle != null) Sub(subtitle)
             }
             trailing()

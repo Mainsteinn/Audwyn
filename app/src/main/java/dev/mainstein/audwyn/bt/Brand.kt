@@ -178,6 +178,14 @@ object Brands {
     fun mayUseGatt(name: String): Boolean = prefersGatt(name) || QualcommGaia.likelyByName(name.lowercase())
 
     /**
+     * The name to recognise a model by. [own] is the headset's, [shown] may be one the user typed in Android's Bluetooth
+     * settings ("My earbuds"), which only counts when it is the one of the two that says something.
+     */
+    fun modelName(own: String?, shown: String): String = if (own.isNullOrBlank() || own != shown && knows(shown) && !knows(own)) shown else own
+
+    private fun knows(name: String) = mayUseGatt(name) || AirPodsParser.matches(name) || candidates(name, emptyList()).isNotEmpty()
+
+    /**
      * Whether a device says it is something worn on the head. Car stereos, radios, speakers, TVs and receivers get no
      * control link at all, so nothing but Android itself talks to them. An unset class still counts: some earbuds
      * leave it empty, and they need a known name or service before anything is opened.
