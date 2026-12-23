@@ -21,11 +21,13 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import dev.mainstein.audwyn.Core
 import dev.mainstein.audwyn.R
+import dev.mainstein.audwyn.Strings
 import dev.mainstein.audwyn.audio.SleepTimer
 import dev.mainstein.audwyn.ui.MainActivity
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -76,7 +78,7 @@ class AudwynService : Service() {
                     core.monitor.headset,
                     core.store.state.map { it.lockScreenBattery }.distinctUntilChanged(),
                     core.batteryHistory.all,
-                    combine(core.target, core.store.state.map { s -> s.devices.mapValues { it.value.nickname } }.distinctUntilChanged()) { t, names -> t to names },
+                    combine(core.target, core.store.state.map { s -> s.devices.mapValues { it.value.nickname } }.distinctUntilChanged(), Strings.language) { t, names, l -> Triple(t, names, l) },
                     core.sleepTimer.remainingMin,
                 ) { h, lock, history, t, sleep ->
                     // The history counts too: the time-left estimate appears once enough samples exist.
@@ -84,6 +86,8 @@ class AudwynService : Service() {
                 }.distinctUntilChanged()
                     .collect { getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification()) }
             }
+            // The channels' names stand in Android's settings.
+            launch { Strings.language.drop(1).collect { createChannel() } }
             launch {
                 val settings = core.store.state.map { Triple(it.lowBatteryAlert, it.lowBatteryLevel, it.caseAlert) }.distinctUntilChanged()
                 combine(core.monitor.headset, settings) { h, s -> h to s }.collect { (h, s) ->
@@ -122,11 +126,11 @@ class AudwynService : Service() {
 
     private fun createChannel() {
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.channel_name), NotificationManager.IMPORTANCE_MIN).apply {
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, S(R.string.channel_name), NotificationManager.IMPORTANCE_MIN).apply {
             setShowBadge(false)
         })
         // Channel importance can't change after creation, so the visible variant is its own channel.
-        nm.createNotificationChannel(NotificationChannel(CHANNEL_VISIBLE, getString(R.string.channel_battery_status), NotificationManager.IMPORTANCE_LOW).apply {
+        nm.createNotificationChannel(NotificationChannel(CHANNEL_VISIBLE, S(R.string.channel_battery_status), NotificationManager.IMPORTANCE_LOW).apply {
             setShowBadge(false)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         })
@@ -134,7 +138,7 @@ class AudwynService : Service() {
     }
 
     private fun nameOf(key: String, name: String) =
-        core.store.state.value.devices[key]?.let { dev.mainstein.audwyn.ui.Labels.of(it, name) } ?: dev.mainstein.audwyn.ui.Labels.of(name)
+        dev.mainstein.audwyn.ui.Labels.of(core.store.state.value.devices, key, name)
 
     private fun notification(): Notification {
         val h = core.monitor.headset.value
@@ -143,7 +147,7 @@ class AudwynService : Service() {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val status = when {
             h == null && t != null -> nameOf(t.key, t.name)
-            h == null -> getString(if (sleep == null) R.string.no_headset else R.string.no_headset_2)
+            h == null -> S(if (sleep == null) R.string.no_headset else R.string.no_headset_2)
             else -> {
                 val b = h.brand
                 val parts = listOfNotNull(
@@ -161,7 +165,7 @@ class AudwynService : Service() {
         return NotificationCompat.Builder(this, if (visible) CHANNEL_VISIBLE else CHANNEL)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle(getString(R.string.app_name))
+            .setContentTitle(S(R.string.app_name))
             .setContentText(text)
             // Battery, time left and timer can be more than one line holds: opened up, all of it shows.
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))

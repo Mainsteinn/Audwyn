@@ -20,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.mainstein.audwyn.R
@@ -42,7 +41,7 @@ fun SubPage(
             Spacer(Modifier.width(4.dp))
             if (icon != null && tint != null) { IconBadge(icon, tint, 36.dp); Spacer(Modifier.width(12.dp)) }
             androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
-                Text(title, fontSize = if (icon != null) 20.sp else 22.sp, fontWeight = FontWeight.Bold, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, fontSize = if (icon != null) 20.sp else 22.sp, fontWeight = FontWeight.Bold, color = p.text)
                 if (subtitle != null) Sub(subtitle)
             }
             trailing()
@@ -59,11 +58,14 @@ fun IconBadge(icon: Int, tint: Color, size: androidx.compose.ui.unit.Dp = 40.dp)
     }
 }
 
+/** [text] in capitals. Turkish has a dotted İ of its own; the other languages here, English on a phone set to something else included, don't. */
+internal fun capitals(text: String, locale: java.util.Locale): String = text.uppercase(if (locale.language == "tr") locale else java.util.Locale.ROOT)
+
 /** A section label above a group of cards. */
 @Composable
 fun SectionLabel(text: String) {
     Text(
-        text.uppercase(), Modifier.padding(start = 6.dp, top = 6.dp), fontSize = 12.sp, letterSpacing = 0.6.sp,
+        capitals(text, androidx.compose.ui.platform.LocalConfiguration.current.locales[0]), Modifier.padding(start = 6.dp, top = 6.dp), fontSize = 12.sp, letterSpacing = 0.6.sp,
         fontWeight = FontWeight.Bold, color = LocalPalette.current.muted,
     )
 }

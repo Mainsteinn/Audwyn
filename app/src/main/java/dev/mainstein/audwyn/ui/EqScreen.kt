@@ -137,7 +137,7 @@ fun EqScreen(core: Core) {
         if (editing == null || profile == null || view == null) {
             Header(S(R.string.tile_eq), S(R.string.no_headset_2))
             Card {
-                Sub(S(R.string.connect_a_headset_or_plug_in), maxLines = 3)
+                Sub(S(R.string.connect_a_headset_or_plug_in))
                 if (state.devices.isNotEmpty()) {
                     Spacer(Modifier.height(10.dp))
                     Sub(S(R.string.or_edit_a_saved_one_now))
@@ -217,7 +217,7 @@ fun EqScreen(core: Core) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Title(presetLabel(profile.preset, profile), Modifier.weight(1f))
                 // The preamp that actually plays: it follows strength, tone, loudness and A/B.
-                Sub(S(R.string.preamp_db, fmt(preamp)))
+                Sub(S(R.string.preamp_db, fmt(preamp)), maxLines = 1)
             }
             Spacer(Modifier.height(8.dp))
             EditableGraph(
@@ -261,7 +261,7 @@ fun EqScreen(core: Core) {
                 (profile.preset.kind != PresetKind.FLAT && profile.strength < 1f) || (!profile.limiter && !profile.nightMode) ||
                 (state.perAppEq && profile.appPresets.isNotEmpty()) || shown.split
             if (hidden) Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Sub(S(R.string.view_hidden_active), Modifier.weight(1f).padding(end = 8.dp), maxLines = 3)
+                Sub(S(R.string.view_hidden_active), Modifier.weight(1f).padding(end = 8.dp))
                 Chip(S(R.string.view_show), false) { core.store.update { it.copy(basic = false) } }
             }
             ToneCard(profile, basic = true, onLoudness = {}, onBalance = {}, onTilt = {}) { bass, treble -> update { it.copy(bass = bass, treble = treble) } }
@@ -277,11 +277,12 @@ fun EqScreen(core: Core) {
 
         androidx.compose.animation.AnimatedContent(section, transitionSpec = { sideMotion(targetState > initialState, 5, 180) }, label = "section") { s -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { when (s) {
             0 -> {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
-                    Sub(if (view.advanced) S(R.string.parametric_filters) else S(R.string.n_10_bands), Modifier.weight(1f))
-                    Chip(S(R.string.simple), !view.advanced) { view.advanced = false; selected = -1 }
-                    Spacer(Modifier.width(6.dp))
-                    Chip(S(R.string.advanced), view.advanced) { view.advanced = true; selected = -1 }
+                Wrap(Modifier.fillMaxWidth().padding(horizontal = 4.dp), gap = 0.dp, apart = true) {
+                    Sub(if (view.advanced) S(R.string.parametric_filters) else S(R.string.n_10_bands), Modifier.padding(end = 8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Chip(S(R.string.simple), !view.advanced) { view.advanced = false; selected = -1 }
+                        Chip(S(R.string.advanced), view.advanced) { view.advanced = true; selected = -1 }
+                    }
                 }
                 androidx.compose.animation.AnimatedContent(view.advanced, transitionSpec = { swapMotion() }, label = "editor") { full -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { if (!full) {
                     BandsCard(shown, exact = GraphicEq.exact(shown) != null, canUndo = history.isNotEmpty(), onUndo = undo) { gains ->
@@ -289,11 +290,11 @@ fun EqScreen(core: Core) {
                     }
                 } else {
                     Card {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Sub(S(R.string.graph_scale), Modifier.weight(1f))
-                            RANGES.forEach { r -> Chip("±${r.toInt()} dB", view.range == r) { view.range = r } }
+                        Wrap(Modifier.fillMaxWidth(), gap = 0.dp, apart = true) {
+                            Sub(S(R.string.graph_scale), Modifier.padding(end = 8.dp))
+                            Wrap(gap = 6.dp) { RANGES.forEach { r -> Chip("±${r.toInt()} dB", view.range == r) { view.range = r } } }
                         }
-                        Sub(S(R.string.drag_a_point_on_the_graph), Modifier.padding(top = 8.dp), maxLines = 2)
+                        Sub(S(R.string.drag_a_point_on_the_graph), Modifier.padding(top = 8.dp))
                     }
                     FilterList(
                         curve = shown,
@@ -423,7 +424,7 @@ private fun HourBox(label: String, hour: Int, taken: Int, modifier: Modifier, on
     val p = LocalPalette.current
     var open by rememberSaveable { mutableStateOf(false) }
     Column(modifier.clip(RoundedCornerShape(14.dp)).background(p.soft).clickable(role = Role.Button) { open = true }.padding(horizontal = 14.dp, vertical = 10.dp)) {
-        Sub(label)
+        Sub(label, maxLines = 1)
         Text(clock(hour), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = p.text)
     }
     if (open) androidx.compose.material3.AlertDialog(
@@ -474,7 +475,7 @@ private fun ConnectNoiseCard(core: Core, address: String, chosen: NoiseMode?, on
 fun LabeledSlider(label: String, value: String, fraction: Float, onChange: (Float) -> Unit) {
     val p = LocalPalette.current
     Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Sub(label, Modifier.width(76.dp))
+        Sub(label, Modifier.width(76.dp), maxLines = 1)
         Slider(
             fraction.coerceIn(0f, 1f), onChange, Modifier.weight(1f).height(32.dp),
             colors = SliderDefaults.colors(thumbColor = p.primary, activeTrackColor = p.primary, inactiveTrackColor = p.line),
@@ -493,7 +494,7 @@ private fun CompareRow(core: Core, enabled: Boolean, onHeld: (Boolean) -> Unit) 
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     var held by remember { mutableStateOf(false) }
     DisposableEffect(Unit) { onDispose { core.bypass = false } }
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    val button = @Composable {
         Box(
             Modifier.clip(RoundedCornerShape(12.dp)).background(if (held) p.primary else p.soft)
                 .semantics { contentDescription = S(R.string.hold_to_hear_without_eq); role = Role.Button }
@@ -507,10 +508,12 @@ private fun CompareRow(core: Core, enabled: Boolean, onHeld: (Boolean) -> Unit) 
                 }
                 .padding(horizontal = 14.dp, vertical = 9.dp),
         ) { Text(if (held) S(R.string.eq_off) else S(R.string.hold_a_b), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (held) p.onPrimary else p.primary) }
-        Sub(
-            S(R.string.the_eq_turns_the_volume_down),
-            Modifier.padding(start = 10.dp).weight(1f), maxLines = 4,
-        )
+    }
+    // Where the font leaves too little room beside the button, the hint gets the whole width below it.
+    val hint = S(R.string.the_eq_turns_the_volume_down)
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth < 280.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale) Column { button(); Sub(hint, Modifier.padding(top = 6.dp)) }
+        else Row(verticalAlignment = Alignment.CenterVertically) { button(); Sub(hint, Modifier.padding(start = 10.dp).weight(1f)) }
     }
 }
 
@@ -543,14 +546,15 @@ private fun ActiveLine(core: Core, enabled: Boolean) {
             }
         },
     )
-    Row(
-        Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = S(R.string.eq_help)) { help = true }.padding(horizontal = 4.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(if (enabled && names.isNotEmpty()) p.accent else p.line))
-        Sub(text, Modifier.weight(1f).padding(start = 8.dp, end = 8.dp), maxLines = 2)
-        // Spelled out only while nothing plays through the EQ; otherwise the icon is enough.
-        if (names.isEmpty()) Sub(S(R.string.eq_help), Modifier.padding(end = 6.dp), maxLines = 1)
+    val dot = @Composable { Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(if (enabled && names.isNotEmpty()) p.accent else p.line)) }
+    val line = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = S(R.string.eq_help)) { help = true }.padding(horizontal = 4.dp, vertical = 8.dp)
+    // Spelled out only while nothing plays through the EQ; otherwise the icon is enough.
+    if (names.isEmpty()) Wrap(line, gap = 0.dp, apart = true) {
+        Row(verticalAlignment = Alignment.CenterVertically) { dot(); Sub(text, Modifier.padding(horizontal = 8.dp)) }
+        Row(verticalAlignment = Alignment.CenterVertically) { Sub(S(R.string.eq_help), Modifier.padding(end = 6.dp)); Icon(R.drawable.ic_info, p.muted, 18.dp) }
+    } else Row(line, verticalAlignment = Alignment.CenterVertically) {
+        dot()
+        Sub(text, Modifier.weight(1f).padding(horizontal = 8.dp), maxLines = 2)
         Icon(R.drawable.ic_info, p.muted, 18.dp)
     }
 }

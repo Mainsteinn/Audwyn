@@ -104,7 +104,8 @@ class Release1181Test {
         val status = ArrayList<String>()
         val link = gattLink(status)
         val thread = field(link, "thread").get(link) as HandlerThread
-        field(link, "retry").setInt(link, 3)
+        val retry = field(link, "retry").get(link) as dev.mainstein.audwyn.bt.RetryPlan
+        while (retry.next(0) != null) Unit // the last try has been used
         link.javaClass.getDeclaredMethod("drop").apply { isAccessible = true }.invoke(link)
         thread.join(2_000)
         assertFalse(thread.isAlive)

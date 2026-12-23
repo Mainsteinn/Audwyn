@@ -67,7 +67,7 @@ internal fun CopyCard(core: Core, address: String, profile: DeviceProfile) {
     Card(padding = 0.dp) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp)) {
             Title(S(R.string.copy_from_another))
-            Sub(S(R.string.copy_from_another_text), maxLines = 3)
+            Sub(S(R.string.copy_from_another_text))
         }
         others.entries.forEachIndexed { i, (_, other) ->
             if (i > 0) androidx.compose.material3.HorizontalDivider(color = p.line)
@@ -112,7 +112,7 @@ internal fun ShareCard(name: String, curve: EqCurve, profileText: () -> String, 
     }
     Card {
         Title(S(R.string.import_and_export))
-        Sub(S(R.string.parametric_eq_text_works_with_equalizer), maxLines = 3)
+        Sub(S(R.string.parametric_eq_text_works_with_equalizer))
         Spacer(Modifier.height(10.dp))
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SecondaryButton(S(R.string.parametric)) { share(S(R.string.eq_parametric, name), EqText.toParametric(curve)) }
@@ -120,18 +120,26 @@ internal fun ShareCard(name: String, curve: EqCurve, profileText: () -> String, 
             SecondaryButton(S(R.string.profile)) { share(S(R.string.sound_profile, name), profileText()) }
         }
         Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Wrap {
             PrimaryButton(S(R.string.import_file)) { runCatching { open.launch(arrayOf("text/*", "application/json", "application/octet-stream")) } }
             SecondaryButton(S(R.string.paste)) {
                 val clip = context.getSystemService(android.content.ClipboardManager::class.java)?.primaryClip
                 import(clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()?.take(EqText.MAX_CHARS + 1))
             }
         }
-        Expand(message != null) { Sub(lastOf(message, ""), Modifier.padding(top = 8.dp), maxLines = 2) }
+        Expand(message != null) { Sub(lastOf(message, ""), Modifier.padding(top = 8.dp)) }
     }
 }
 
 /** What a search found, with the brand it was for: the results stay up a moment while the next name is typed. */
+/** How it is worn, or null when that isn't known. */
+internal fun formLabel(f: dev.mainstein.audwyn.data.Form): Int? = when (f) {
+    dev.mainstein.audwyn.data.Form.IN_EAR -> R.string.in_ear
+    dev.mainstein.audwyn.data.Form.EARBUD -> R.string.earbud
+    dev.mainstein.audwyn.data.Form.OVER_EAR -> R.string.over_ear
+    dev.mainstein.audwyn.data.Form.OTHER -> null
+}
+
 private class ModelHits(val exact: List<AutoEqEntry>, val ofBrand: List<AutoEqEntry>, val brand: String)
 
 @Composable
@@ -170,18 +178,18 @@ internal fun ModelSearch(core: Core, name: String, onDismiss: () -> Unit, onPick
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Chip(S(R.string.all), form == null) { form = null }
-                listOf(dev.mainstein.audwyn.data.Form.IN_EAR to S(R.string.in_ear), dev.mainstein.audwyn.data.Form.EARBUD to S(R.string.earbud), dev.mainstein.audwyn.data.Form.OVER_EAR to S(R.string.over_ear))
-                    .forEach { (f, label) -> Chip(label, form == f) { form = f } }
+                listOf(dev.mainstein.audwyn.data.Form.IN_EAR, dev.mainstein.audwyn.data.Form.EARBUD, dev.mainstein.audwyn.data.Form.OVER_EAR)
+                    .forEach { f -> Chip(S(formLabel(f)!!), form == f) { form = f } }
             }
             val shownList = results.ifEmpty { fallback }
             if (results.isEmpty() && fallback.isNotEmpty()) Sub(S(R.string.no_exact_match_models_from, found?.brand.orEmpty()), Modifier.padding(start = 8.dp, top = 8.dp))
-            if (shownList.size >= 60) Sub(S(R.string.showing_the_first_type_more_of), Modifier.padding(start = 8.dp, top = 6.dp), maxLines = 2)
+            if (shownList.size >= 60) Sub(S(R.string.showing_the_first_type_more_of), Modifier.padding(start = 8.dp, top = 6.dp))
             Spacer(Modifier.height(4.dp))
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
                 items(shownList, key = { it.name }) { e ->
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onPick(e) }.padding(horizontal = 8.dp, vertical = 10.dp)) {
                         Text(e.name, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = p.text)
-                        Sub("${e.source} · ${e.form.name.lowercase().replace('_', '-')}")
+                        Sub(listOfNotNull(e.source, formLabel(e.form)?.let { S(it) }).joinToString(" · "), maxLines = 1)
                     }
                 }
             }
@@ -201,7 +209,7 @@ internal fun TemplatesCard(model: Entry?, onPick: (EqCurve) -> Unit) {
     Card(padding = 0.dp) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp)) {
             Title(S(R.string.templates))
-            Sub(S(R.string.start_from_one_then_adjust_the), maxLines = 2)
+            Sub(S(R.string.start_from_one_then_adjust_the))
         }
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 12.dp),
@@ -231,54 +239,56 @@ internal fun SavedCard(core: Core, address: String, profile: DeviceProfile, curr
     val chosen = profile.preset.takeIf { it.kind == PresetKind.SAVED }?.name
     val undoBar = LocalUndo.current
     Card {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Title(S(R.string.my_presets), Modifier.weight(1f))
-            if (chosen != null) SmallAction(S(R.string.delete), true) {
-                val before = core.store.state.value
-                undoBar.show(S(R.string.deleted_1, chosen)) {
-                    // Puts back the preset and what pointed at it; anything changed since stays.
+        Wrap(Modifier.fillMaxWidth(), gap = 0.dp, apart = true) {
+            Title(S(R.string.my_presets), Modifier.padding(end = 8.dp))
+            Row {
+                if (chosen != null) SmallAction(S(R.string.delete), true) {
+                    val before = core.store.state.value
+                    undoBar.show(S(R.string.deleted_1, chosen)) {
+                        // Puts back the preset and what pointed at it; anything changed since stays.
+                        core.store.update { s ->
+                            val gone = PresetRef(PresetKind.SAVED, chosen)
+                            val curve = before.saved[chosen] ?: return@update s
+                            s.copy(
+                                saved = if (chosen in s.saved) s.saved else s.saved + (chosen to curve),
+                                devices = s.devices.mapValues { (k, d) ->
+                                    val old = before.devices[k] ?: return@mapValues d
+                                    val back = old.preset == gone && d.preset == PresetRef(PresetKind.CUSTOM) && d.custom == curve
+                                    d.copy(
+                                        preset = if (back) gone else d.preset,
+                                        custom = if (back) old.custom else d.custom,
+                                        appPresets = d.appPresets.mapValues { (app, r) -> if (old.appPresets[app] == gone && r == PresetRef(PresetKind.CUSTOM)) gone else r },
+                                    )
+                                },
+                            )
+                        }
+                    }
+                    // Every headset or app still pointing at it keeps the sound, as its custom curve.
                     core.store.update { s ->
+                        val curve = s.saved[chosen] ?: current
                         val gone = PresetRef(PresetKind.SAVED, chosen)
-                        val curve = before.saved[chosen] ?: return@update s
                         s.copy(
-                            saved = if (chosen in s.saved) s.saved else s.saved + (chosen to curve),
-                            devices = s.devices.mapValues { (k, d) ->
-                                val old = before.devices[k] ?: return@mapValues d
-                                val back = old.preset == gone && d.preset == PresetRef(PresetKind.CUSTOM) && d.custom == curve
+                            saved = s.saved - chosen,
+                            devices = s.devices.mapValues { (_, d) ->
                                 d.copy(
-                                    preset = if (back) gone else d.preset,
-                                    custom = if (back) old.custom else d.custom,
-                                    appPresets = d.appPresets.mapValues { (app, r) -> if (old.appPresets[app] == gone && r == PresetRef(PresetKind.CUSTOM)) gone else r },
+                                    preset = if (d.preset == gone) PresetRef(PresetKind.CUSTOM) else d.preset,
+                                    custom = if (d.preset == gone) curve else d.custom,
+                                    appPresets = d.appPresets.mapValues { (_, r) -> if (r == gone) PresetRef(PresetKind.CUSTOM) else r },
                                 )
                             },
                         )
                     }
                 }
-                // Every headset or app still pointing at it keeps the sound, as its custom curve.
-                core.store.update { s ->
-                    val curve = s.saved[chosen] ?: current
-                    val gone = PresetRef(PresetKind.SAVED, chosen)
-                    s.copy(
-                        saved = s.saved - chosen,
-                        devices = s.devices.mapValues { (_, d) ->
-                            d.copy(
-                                preset = if (d.preset == gone) PresetRef(PresetKind.CUSTOM) else d.preset,
-                                custom = if (d.preset == gone) curve else d.custom,
-                                appPresets = d.appPresets.mapValues { (_, r) -> if (r == gone) PresetRef(PresetKind.CUSTOM) else r },
-                            )
-                        },
-                    )
-                }
+                // When the list is full, a new name can't be added but an existing one can still be replaced.
+                SmallAction(if (naming) S(R.string.cancel) else S(R.string.save_current), true) { naming = !naming; name = chosen.orEmpty() }
             }
-            // When the list is full, a new name can't be added but an existing one can still be replaced.
-            SmallAction(if (naming) S(R.string.cancel) else S(R.string.save_current), true) { naming = !naming; name = chosen.orEmpty() }
         }
-        if (state.saved.isEmpty()) Sub(S(R.string.save_the_sound_you_hear_now), maxLines = 3)
+        if (state.saved.isEmpty()) Sub(S(R.string.save_the_sound_you_hear_now))
         else Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             state.saved.keys.forEach { n -> Chip(n, chosen == n) { onPick(PresetRef(PresetKind.SAVED, n)) } }
         }
         Expand(naming) {
-            if (state.saved.size >= AppState.MAX_SAVED) Sub(S(R.string.presets_is_the_limit_type_an, AppState.MAX_SAVED), Modifier.padding(top = 8.dp), maxLines = 2)
+            if (state.saved.size >= AppState.MAX_SAVED) Sub(S(R.string.presets_is_the_limit_type_an, AppState.MAX_SAVED), Modifier.padding(top = 8.dp))
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 androidx.compose.material3.OutlinedTextField(

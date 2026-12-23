@@ -579,7 +579,8 @@
     <string name="backup_stays">Not in the file</string>
     <string name="backup_stays_text">Listening time and battery history stay on this phone.</string>
     <string name="wn_once">Global mode no longer applies the EQ twice to apps that announce their audio.</string>
-    <string name="wn_typed">Values typed into the EQ stay as you enter them.</string>
+    <string name="wn_typed">Values typed into the EQ stay as you enter them, and Clear and delete work while you type.</string>
     <string name="wn_history">The battery graph and the time left no longer stop when the level holds for a long time.</string>
     <string name="wn_allow">The Allow button opens the app\'s settings when Android no longer asks.</string>
+    <string name="wn_font">Texts are no longer cut off with a large system font.</string>
 </resources>

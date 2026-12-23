@@ -81,7 +81,8 @@ fun PerAppSection(core: Core) {
                 }
                 .filter { it.pkg != context.packageName }
                 .distinctBy { it.pkg }
-                .sortedWith(compareBy({ !it.media }, { it.label.lowercase() }))
+                // The alphabet of the phone's language: Ç after C and not after Z.
+                .sortedWith(compareBy<AppInfo> { !it.media }.thenBy(java.text.Collator.getInstance()) { it.label })
         }
     }
     val label = { pkg: String -> apps.firstOrNull { it.pkg == pkg }?.label ?: pkg }
@@ -113,7 +114,7 @@ fun PerAppSection(core: Core) {
                     ListRow(S(R.string.add_an_app), onClick = { picking = true }) { Icon(R.drawable.ic_add, p.primary) }
                     Sub(
                         S(R.string.works_with_players_that_announce_their),
-                        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), maxLines = 3,
+                        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
                     )
                 }
             }

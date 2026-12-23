@@ -94,7 +94,7 @@ fun Header(over: String, title: String, trailing: @Composable () -> Unit = {}) {
     val p = LocalPalette.current
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Sub(over)
+            Sub(over, maxLines = 1)
             Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         trailing()
@@ -134,9 +134,9 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit, 
             Card {
                 Title(S(R.string.audwyn_closed_unexpectedly))
                 Spacer(Modifier.height(4.dp))
-                Sub(S(R.string.a_crash_report_was_saved_on), maxLines = 3)
+                Sub(S(R.string.a_crash_report_was_saved_on))
                 Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Wrap(gap = 10.dp) {
                     PrimaryButton(S(R.string.copy_report)) {
                         copyText(context, S(R.string.audwyn_crash_report), report)
                     }
@@ -152,7 +152,7 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit, 
             Card {
                 Title(S(R.string.allow_bluetooth_access))
                 Spacer(Modifier.height(4.dp))
-                Sub(S(R.string.needed_to_see_your_headset_its), maxLines = 3)
+                Sub(S(R.string.needed_to_see_your_headset_its))
                 Spacer(Modifier.height(12.dp))
                 PrimaryButton(S(R.string.allow), onClick = askPermissions)
             }
@@ -172,7 +172,7 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit, 
             if (state.devices.isNotEmpty()) Card(onClick = { onOpen(Tab.SOUND) }) {
                 Title(S(R.string.saved_headsets))
                 Sub(state.devices.values.joinToString(" · ") { Labels.of(it, S(R.string.headset)) }, maxLines = 2)
-                Sub(S(R.string.tap_to_look_at_or_change), maxLines = 2)
+                Sub(S(R.string.tap_to_look_at_or_change))
             }
             Card(padding = 20.dp) {
                 Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
@@ -183,7 +183,7 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit, 
                 Spacer(Modifier.height(8.dp))
                 Text(S(R.string.connect_your_headphones), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = p.text)
                 Spacer(Modifier.height(4.dp))
-                Sub(S(R.string.pair_or_connect_them_in_bluetooth), maxLines = 3)
+                Sub(S(R.string.pair_or_connect_them_in_bluetooth))
                 Spacer(Modifier.height(16.dp))
                 PrimaryButton(S(R.string.bluetooth_settings), Modifier.fillMaxWidth()) { runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) } }
             }
@@ -199,7 +199,7 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit, 
                     Column(
                         Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = S(R.string.about_this_codec)) { codecInfo = true },
                         horizontalAlignment = Alignment.End,
-                    ) { Tag(c.label); if (c.detail.isNotEmpty()) Sub(c.detail) }
+                    ) { Tag(c.label); if (c.detail.isNotEmpty()) Sub(c.detail, maxLines = 1) }
                 }
             }
         }
@@ -239,7 +239,7 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit, 
                 IconBadge(R.drawable.ic_search, ToolColors.blue, 36.dp)
                 Spacer(Modifier.height(12.dp))
                 Sub(S(R.string.model_2))
-                Text(eqProfile.model ?: S(R.string.not_matched), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = p.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(eqProfile.model ?: S(R.string.not_matched), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = p.text, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
             Card(Modifier.weight(1f).fillMaxHeight(), padding = 16.dp, onClick = { onTool(Tool.HEARING) }) {
                 IconBadge(R.drawable.ic_ear, ToolColors.blue, 36.dp)
@@ -291,8 +291,8 @@ private fun BatteryCard(core: Core, h: Headset) {
         val recent = samples.filter { now - it.t <= 24 * 3600 }
         if (recent.size >= 2) {
             Spacer(Modifier.height(14.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(S(R.string.last_hours), fontSize = 12.sp, color = p.muted, modifier = Modifier.weight(1f))
+            Wrap(Modifier.fillMaxWidth(), gap = 0.dp, apart = true) {
+                Text(S(R.string.last_hours), fontSize = 12.sp, color = p.muted, modifier = Modifier.padding(end = 8.dp))
                 dev.mainstein.audwyn.data.BatteryMath.minutesLeft(samples, now)?.let { m ->
                     Text(S(R.string.about_left, formatDuration(m)), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.text)
                 }
@@ -341,7 +341,7 @@ internal fun BatteryGraph(samples: List<dev.mainstein.audwyn.data.BatterySample>
 internal fun RetryRow(core: Core, h: Headset) {
     if (!h.canRetry) return
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Sub(S(R.string.controls_not_connected), Modifier.weight(1f).padding(end = 8.dp), maxLines = 2)
+        Sub(S(R.string.controls_not_connected), Modifier.weight(1f).padding(end = 8.dp))
         Chip(S(R.string.retry), false) { core.monitor.reconnect() }
     }
 }
@@ -384,7 +384,7 @@ internal fun NicknameForm(text: String, onText: (String) -> Unit, hardware: Stri
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { onSave() }),
     )
-    Sub(S(R.string.nickname_text), Modifier.padding(top = 8.dp), maxLines = 3)
+    Sub(S(R.string.nickname_text), Modifier.padding(top = 8.dp))
 }
 
 /** Only for AirPods and Beats: offers the optional permission their battery levels need. Nobody else is ever asked for it. */
@@ -402,7 +402,7 @@ private fun AirPodsCard(core: Core, h: Headset) {
     Expand(offer) { Spacer(Modifier.height(12.dp)); Card {
         Title(S(R.string.airpods_battery))
         Spacer(Modifier.height(4.dp))
-        Sub(S(R.string.airpods_battery_text), maxLines = 5)
+        Sub(S(R.string.airpods_battery_text))
         Spacer(Modifier.height(12.dp))
         // After a refusal Android may not ask again: the app's settings page always works.
         if (asked) SecondaryButton(S(R.string.app_settings)) { openAppSettings(context) }
@@ -424,7 +424,6 @@ private fun NoiseCard(core: Core, h: Headset) {
                     h.linking -> S(R.string.connecting_controls)
                     else -> S(R.string.not_available_for_this_model_yet)
                 },
-                maxLines = 3,
             )
         } else Column {
             val all = listOf(
@@ -440,7 +439,7 @@ private fun NoiseCard(core: Core, h: Headset) {
             }
             if (!settable) {
                 Spacer(Modifier.height(8.dp))
-                Sub(S(R.string.shown_from_the_headset_switch_it), maxLines = 2)
+                Sub(S(R.string.shown_from_the_headset_switch_it))
             }
         } }
         RetryRow(core, h)
@@ -551,7 +550,7 @@ private fun EqCard(core: Core, address: String, profile: DeviceProfile, onOpen: 
         }
         CurveGraph(if (profile.eqEnabled) curve else dev.mainstein.audwyn.audio.EqCurve.FLAT, Modifier.fillMaxWidth().height(84.dp).padding(vertical = 8.dp))
         PresetChips(profile, compact = true, saved = saved) { ref -> core.store.updateDevice(address) { it.copy(preset = ref, eqEnabled = true) } }
-        if (saved.isEmpty()) Sub(S(R.string.save_your_own_presets_in_equalizer), Modifier.padding(top = 6.dp), maxLines = 2)
+        if (saved.isEmpty()) Sub(S(R.string.save_your_own_presets_in_equalizer), Modifier.padding(top = 6.dp))
     }
 }
 
@@ -579,7 +578,7 @@ fun PrimaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean 
         modifier.pressScale(press, enabled).clip(RoundedCornerShape(16.dp)).background(if (enabled) color else p.track)
             .clickable(press, androidx.compose.foundation.LocalIndication.current, enabled = enabled, onClick = onClick).padding(horizontal = 20.dp, vertical = 13.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(text, color = p.onPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+    ) { Text(text, color = p.onPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
 }
 
 @Composable
@@ -589,7 +588,7 @@ fun SecondaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolea
     Box(
         modifier.pressScale(press, enabled).clip(RoundedCornerShape(16.dp)).background(p.soft).clickable(press, androidx.compose.foundation.LocalIndication.current, enabled = enabled, onClick = onClick).padding(horizontal = 18.dp, vertical = 13.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(text, color = if (enabled) p.primary else p.muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+    ) { Text(text, color = if (enabled) p.primary else p.muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
 }
 
 /**
@@ -606,10 +605,9 @@ private fun WelcomeCard(core: Core) {
         Sub(
             S(R.string.audwyn_keeps_a_small_notification_so) +
                 if (free) "" else " " + S(R.string.some_phones_stop_background_apps_to),
-            maxLines = 6,
         )
         Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Wrap {
             if (!free) SecondaryButton(S(R.string.app_battery_settings)) {
                 openAppSettings(context)
             }

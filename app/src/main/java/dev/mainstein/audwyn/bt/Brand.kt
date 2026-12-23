@@ -84,6 +84,25 @@ interface BrandProtocol {
 internal const val MAX_REPLIES = 32
 internal fun List<ByteArray>.capped(): List<ByteArray> = take(MAX_REPLIES)
 
+/**
+ * How long to wait before each new try for a control link that dropped. One that held for a while starts the count over;
+ * one that keeps dropping right after it answered, because another app wants it, is left alone after a few tries.
+ */
+internal class RetryPlan {
+    private var tries = 0
+
+    /** The pause before the next try, after a link that was up for [heldMs], or 0 if it never came up. Null: no more tries. */
+    fun next(heldMs: Long): Long? {
+        if (heldMs >= STEADY_MS) tries = 0
+        return DELAYS_MS.getOrNull(tries)?.also { tries++ }
+    }
+
+    companion object {
+        const val STEADY_MS = 60_000L
+        private val DELAYS_MS = longArrayOf(2_000, 5_000, 15_000)
+    }
+}
+
 /** Milliseconds that only ever move forward, for timeouts: the wall clock jumps when the phone syncs its time. */
 internal fun monotonicMs(): Long = System.nanoTime() / 1_000_000
 

@@ -79,9 +79,21 @@ fun Card(modifier: Modifier = Modifier, padding: Dp = 16.dp, onClick: (() -> Uni
 fun Title(text: String, modifier: Modifier = Modifier) =
     Text(text, modifier, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = LocalPalette.current.text)
 
+/** Small grey text. Explanations show every line, however large the font or long the language; names set a limit. */
 @Composable
-fun Sub(text: String, modifier: Modifier = Modifier, maxLines: Int = 1) =
+fun Sub(text: String, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) =
     Text(text, modifier, fontSize = 12.sp, color = LocalPalette.current.muted, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+
+/** What fits stands side by side and the rest goes below, so a large font never squeezes a button or a title away. */
+@Composable
+fun Wrap(modifier: Modifier = Modifier, gap: Dp = 8.dp, apart: Boolean = false, content: @Composable () -> Unit) =
+    androidx.compose.foundation.layout.FlowRow(
+        modifier, horizontalArrangement = if (apart) Arrangement.SpaceBetween else Arrangement.spacedBy(gap),
+        verticalArrangement = Arrangement.spacedBy(gap), itemVerticalAlignment = Alignment.CenterVertically,
+    ) { content() }
+
+/** A single word in a narrow place: it gets smaller before it is cut. */
+private val shrink = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 12.sp, stepSize = 0.5.sp)
 
 @Composable
 fun Tag(text: String) {
@@ -132,13 +144,16 @@ fun PillButton(text: String, modifier: Modifier = Modifier, selected: Boolean? =
     ) { Text(text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
 }
 
-/** One number with its name, in a soft tile inside a card. */
+/** Numbers with their names, in soft tiles inside a card: side by side, or a list where a large font leaves no room. */
 @Composable
-fun StatPill(label: String, value: String, modifier: Modifier = Modifier) {
+fun StatPills(vararg stats: Pair<String, String>) = androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
     val p = LocalPalette.current
-    Column(modifier.clip(RoundedCornerShape(14.dp)).background(p.bg).semantics(mergeDescendants = true) {}.padding(horizontal = 12.dp, vertical = 10.dp)) {
-        Text(value, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis, style = tabular())
-        Sub(label)
+    val tile = Modifier.clip(RoundedCornerShape(14.dp)).background(p.bg).semantics(mergeDescendants = true) {}.padding(horizontal = 12.dp, vertical = 10.dp)
+    val number: @Composable (String) -> Unit = { Text(it, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = p.text, style = tabular()) }
+    if (maxWidth < 270.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        stats.forEach { (label, value) -> Row(Modifier.fillMaxWidth().then(tile), verticalAlignment = Alignment.CenterVertically) { Sub(label, Modifier.weight(1f).padding(end = 8.dp)); number(value) } }
+    } else Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        stats.forEach { (label, value) -> Column(Modifier.weight(1f).fillMaxHeight().then(tile)) { number(value); Sub(label) } }
     }
 }
 
@@ -150,8 +165,10 @@ fun Axis(vararg marks: Pair<Float, String>, modifier: Modifier = Modifier) =
         val w = limits.maxWidth
         layout(w, shown.maxOfOrNull { it.height } ?: 0) {
             val at = shown.mapIndexed { i, m -> (marks[i].first * w - m.width / 2f).toInt().coerceIn(0, (w - m.width).coerceAtLeast(0)) }
-            // With large system fonts a label that would run into the last one gives way.
-            shown.forEachIndexed { i, m -> if (i == shown.lastIndex || at[i] + m.width + 2.dp.roundToPx() <= at.last()) m.place(at[i], 0) }
+            // With large system fonts a label that would run into its neighbour or the last one gives way.
+            val gap = 4.dp.roundToPx()
+            var end = 0
+            shown.forEachIndexed { i, m -> if (i == shown.lastIndex || (at[i] >= end && at[i] + m.width + gap <= at.last())) { m.place(at[i], 0); end = at[i] + m.width + gap } }
         }
     }
 
@@ -174,7 +191,7 @@ fun NoteCard(icon: Int, tint: Color, title: String?, text: String) = Card {
         IconBadge(icon, tint, 34.dp)
         Column(Modifier.padding(start = 12.dp)) {
             if (title != null) { Title(title); Spacer(Modifier.height(3.dp)) }
-            Sub(text, maxLines = 8)
+            Sub(text)
         }
     }
 }
@@ -200,18 +217,18 @@ fun Segmented(items: List<Segment>, selected: Any?, enabled: Boolean = true, onS
             val at = androidx.compose.animation.core.animateFloatAsState(index.toFloat(), androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 500f), label = "seg")
             Box(Modifier.offset { androidx.compose.ui.unit.IntOffset(((w + gap).toPx() * at.value).toInt(), 0) }.width(w).fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(p.primary))
         }
-        Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
             items.forEach { s ->
                 val on = s.key == selected
                 val fg by animateColorAsState(if (on) p.onPrimary else if (enabled) p.muted else p.track, androidx.compose.animation.core.tween(180), label = "segText")
                 Column(
-                    Modifier.weight(1f).fillMaxHeight().heightIn(min = if (s.icon != null) 62.dp else 36.dp).clip(RoundedCornerShape(10.dp))
-                        .clickable(enabled = enabled, role = Role.RadioButton) { onSelect(s.key) },
+                    Modifier.weight(1f).heightIn(min = if (s.icon != null) 62.dp else 36.dp).clip(RoundedCornerShape(10.dp))
+                        .clickable(enabled = enabled, role = Role.RadioButton) { onSelect(s.key) }.padding(vertical = if (s.icon != null) 5.dp else 0.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
                     if (s.icon != null) { Icon(s.icon, fg, 24.dp); Spacer(Modifier.height(4.dp)) }
-                    Text(s.label, Modifier.padding(horizontal = 4.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text(s.label, Modifier.padding(horizontal = 4.dp), autoSize = shrink, letterSpacing = 0.2.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -240,7 +257,7 @@ fun ListRow(title: String, subtitle: String? = null, onClick: (() -> Unit)? = nu
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = LocalPalette.current.text)
-            if (subtitle != null) Sub(subtitle, maxLines = 4)
+            if (subtitle != null) Sub(subtitle)
         }
         Spacer(Modifier.width(8.dp))
         trailing()

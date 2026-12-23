@@ -156,7 +156,7 @@ private fun SleepCard(core: Core, onClick: () -> Unit) {
             IconBadge(R.drawable.ic_moon, ToolColors.indigo, 38.dp)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text(S(R.string.sleep_timer), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = p.text)
-                Sub(left?.let { S(R.string.sleep_ends, endTime(core)) } ?: S(R.string.sleep_card_text), maxLines = 2)
+                Sub(left?.let { S(R.string.sleep_ends, endTime(core)) } ?: S(R.string.sleep_card_text))
             }
             left?.let {
                 Text(
@@ -218,7 +218,7 @@ private fun SleepChoice(onStart: (Int) -> Unit) = Column(Modifier.fillMaxWidth()
     val context = androidx.compose.ui.platform.LocalContext.current
     Text(
         S(R.string.sleep_ends, android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(now + chosen * 60_000L))),
-        Modifier.graphicsLayer { alpha = if (chosen > 0) 1f else 0f }, fontSize = 13.sp, color = p.muted, style = tabular(),
+        fontSize = 13.sp, color = if (chosen > 0) p.muted else Color.Transparent, textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = tabular(),
     )
     Spacer(Modifier.height(16.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -332,18 +332,20 @@ private fun androidx.compose.foundation.layout.RowScope.ToolTile(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconBadge(icon, tint)
-            Spacer(Modifier.weight(1f))
-            badge?.let {
-                Text(
-                    it, Modifier.clip(RoundedCornerShape(9.dp)).background(tint.copy(alpha = 0.14f)).padding(horizontal = 8.dp, vertical = 3.dp),
-                    color = tint, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-                )
+            // Never taller than the icon beside it, so that the tile's height doesn't depend on it.
+            if (badge != null) Box(Modifier.weight(1f).padding(start = 8.dp), contentAlignment = Alignment.CenterEnd) {
+                Box(Modifier.heightIn(min = 30.dp).clip(RoundedCornerShape(9.dp)).background(tint.copy(alpha = 0.14f)).padding(horizontal = 8.dp, vertical = 3.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        badge, color = tint, fontWeight = FontWeight.Bold, lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 7.5.sp, maxFontSize = 11.sp, stepSize = 0.5.sp),
+                    )
+                }
             }
         }
         Box(Modifier.fillMaxWidth().padding(vertical = 10.dp)) { picture() }
         Column {
             Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = p.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Sub(subtitle, maxLines = 2)
+            Sub(subtitle)
         }
     }
 }
@@ -355,7 +357,7 @@ private fun ToolRow(icon: Int, tint: Color, title: String, subtitle: String, onC
         IconBadge(icon, tint, 38.dp)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = p.text)
-            Sub(subtitle, maxLines = 2)
+            Sub(subtitle)
         }
         Icon(R.drawable.ic_chevron, p.muted, 18.dp)
     }
@@ -476,11 +478,11 @@ private fun BatteryHistoryPage(core: Core, onBack: () -> Unit) {
                 BatteryGraph(samples, now, Modifier.fillMaxWidth().height(120.dp), hours = 48)
                 Spacer(Modifier.height(12.dp))
                 val recent = samples.filter { it.t >= now - 48 * 3600L }.ifEmpty { samples.takeLast(1) }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatPill(S(R.string.stat_now), samples.lastOrNull()?.let { "${it.level}%" } ?: "—", Modifier.weight(1f))
-                    StatPill(S(R.string.stat_range), range(recent.map { it.level }), Modifier.weight(1.15f))
-                    StatPill(S(R.string.stat_left), BatteryMath.minutesLeft(samples, now)?.let { formatDuration(it) } ?: "—", Modifier.weight(1.15f))
-                }
+                StatPills(
+                    S(R.string.stat_now) to (samples.lastOrNull()?.let { "${it.level}%" } ?: "—"),
+                    S(R.string.stat_range) to range(recent.map { it.level }),
+                    S(R.string.stat_left) to (BatteryMath.minutesLeft(samples, now)?.let { formatDuration(it) } ?: "—"),
+                )
             }
         }
     }

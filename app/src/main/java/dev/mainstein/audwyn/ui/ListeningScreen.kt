@@ -55,17 +55,17 @@ fun ListeningPage(core: Core, onBack: () -> Unit) {
             Sub(if (shown == 7) S(R.string.this_week) else S(R.string.last_30_days))
             Text(listenDuration(total), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = p.text)
             Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatPill(S(R.string.stat_day_avg), formatDuration((total / 60 / shown).toInt()), Modifier.weight(1f))
-                StatPill(S(R.string.stat_active_days), "${days.count { it.total > 0 }} / $shown", Modifier.weight(1f))
-                StatPill(S(R.string.stat_best_day), formatDuration(((days.maxOfOrNull { it.total } ?: 0L) / 60).toInt()), Modifier.weight(1f))
-            }
+            StatPills(
+                S(R.string.stat_day_avg) to formatDuration((total / 60 / shown).toInt()),
+                S(R.string.stat_active_days) to "${days.count { it.total > 0 }} / $shown",
+                S(R.string.stat_best_day) to formatDuration(((days.maxOfOrNull { it.total } ?: 0L) / 60).toInt()),
+            )
             Spacer(Modifier.height(16.dp))
             DayBars(days.map { it.total }, days.map { it.day }, p.primary, p.muted, today, Modifier.fillMaxWidth().height(150.dp))
         }
         val apps = ListeningMath.byApp(days)
         if (apps.isEmpty()) {
-            Card { Sub(S(R.string.nothing_counted_yet), maxLines = 3) }
+            Card { Sub(S(R.string.nothing_counted_yet)) }
         } else {
             Card {
                 Title(S(R.string.apps))
@@ -109,7 +109,7 @@ fun ListeningSetupCard(core: Core) {
     Card {
         Title(S(R.string.see_how_long_you_listen))
         Spacer(Modifier.height(6.dp))
-        Sub(S(R.string.listening_privacy), maxLines = 8)
+        Sub(S(R.string.listening_privacy))
         Spacer(Modifier.height(14.dp))
         PrimaryButton(S(R.string.turn_on), Modifier.fillMaxWidth()) { core.store.update { it.copy(listeningTime = true) } }
     }

@@ -117,7 +117,7 @@ fun ViewDialog(onChoose: (Boolean) -> Unit) {
         Spacer(Modifier.height(18.dp))
         PrimaryButton(S(R.string.view_continue), Modifier.fillMaxWidth()) { onChoose(basic) }
         Spacer(Modifier.height(10.dp))
-        Sub(S(R.string.view_later), maxLines = 2)
+        Sub(S(R.string.view_later))
     }
 }
 

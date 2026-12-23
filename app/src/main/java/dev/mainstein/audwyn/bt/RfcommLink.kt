@@ -106,7 +106,7 @@ class RfcommLink(
             log.event("RFCOMM: trying ${probe.name}")
             var first = true
             var everConfirmed = false
-            var retry = 0
+            val retry = RetryPlan()
             while (!closed) {
                 val p = if (first) probe else runCatching { factory() }.getOrNull() ?: break
                 first = false
@@ -124,9 +124,10 @@ class RfcommLink(
                 runCatching { socket?.close() }
                 if (closed) return
                 if (!ok && !everConfirmed) break // never answered: try the next candidate
-                if (ok) { everConfirmed = true; retry = 0 }
-                if (retry >= RETRY_DELAYS_MS.size) { onStatus("${p.name}: ${Headset.LOST}", false); return }
-                if (!pause(RETRY_DELAYS_MS[retry++])) return
+                if (ok) everConfirmed = true
+                val wait = retry.next(if (ok) monotonicMs() - openedAt else 0L)
+                if (wait == null) { onStatus("${p.name}: ${Headset.LOST}", false); return }
+                if (!pause(wait)) return
             }
             if (i == candidates.lastIndex) {
                 onStatus("No control protocol answered", false)
@@ -216,6 +217,5 @@ class RfcommLink(
         const val TAG = "RfcommLink"
         const val HOLD_MS = 2_500L
         const val PROBE_MS = 6_000L
-        val RETRY_DELAYS_MS = longArrayOf(2_000, 5_000, 15_000)
     }
 }

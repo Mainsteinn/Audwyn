@@ -2,6 +2,7 @@ package dev.mainstein.audwyn
 
 import android.app.Application
 import android.content.Context
+import android.content.res.Configuration
 import dev.mainstein.audwyn.service.Tiles
 import dev.mainstein.audwyn.widget.AudwynWidget
 import kotlinx.coroutines.launch
@@ -23,5 +24,10 @@ class AudwynApp : Application() {
             runCatching { Tiles.refresh(this) }
         }
         core.monitor.start()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        Strings.changed(newConfig)
     }
 }

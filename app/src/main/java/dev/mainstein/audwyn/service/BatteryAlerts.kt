@@ -61,7 +61,7 @@ object BatteryAlerts {
 
     fun createChannel(context: Context) {
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, context.getString(R.string.channel_low_battery), NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel(CHANNEL, S(R.string.channel_low_battery), NotificationManager.IMPORTANCE_DEFAULT),
         )
     }
 

@@ -130,7 +130,7 @@ class Core private constructor(val context: Context) {
         }
         scope.launch {
             // The tiles and widget show the headset and the EQ of whatever plays now, wired included, in the app's theme.
-            combine(monitor.headset, target, store.state) { h, t, s -> listOf(h, t, t?.let { k -> s.devices[k.key]?.let { listOf(it.eqEnabled, it.nightMode, it.nickname) } }, s.theme, s.dynamicColor) }
+            combine(monitor.headset, target, store.state, Strings.language) { h, t, s, l -> listOf(h, t, t?.let { k -> s.devices[k.key]?.let { listOf(it.eqEnabled, it.nightMode, it.nickname) } }, s.theme, s.dynamicColor, l) }
                 .distinctUntilChanged()
                 .debounce(400)
                 .collect { runCatching { onSurfacesChanged?.invoke() } }

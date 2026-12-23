@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -75,11 +76,11 @@ fun SettingsScreen(core: Core, open: SettingsPage?, onOpen: (SettingsPage?) -> U
     val kept = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     PageHost(open, back, "settings") { page -> when (page) {
         SettingsPage.HEADSETS -> SubPage(S(R.string.headsets), back, R.drawable.ic_device, ToolColors.blue) {
-            if (state.devices.isEmpty()) Card { Sub(S(R.string.no_saved_headsets_yet), maxLines = 3) }
+            if (state.devices.isEmpty()) Card { Sub(S(R.string.no_saved_headsets_yet)) }
             if (state.devices.isNotEmpty()) {
                 Card(padding = 0.dp) {
                     Title(S(R.string.headsets), Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp))
-                    Sub(S(R.string.each_keeps_its_own_eq_and), Modifier.padding(horizontal = 16.dp), maxLines = 2)
+                    Sub(S(R.string.each_keeps_its_own_eq_and), Modifier.padding(horizontal = 16.dp))
                     state.devices.forEach { (address, d) ->
                         HorizontalDivider(color = p.line, modifier = Modifier.padding(top = 8.dp))
                         ListRow(Labels.of(d, S(R.string.headset)), listOfNotNull(Labels.of(d.name).takeIf { d.nickname.isNotBlank() && it.isNotEmpty() }, d.model ?: S(R.string.no_model)).distinct().joinToString(" · "), onClick = { naming = address }) {
@@ -99,7 +100,7 @@ fun SettingsScreen(core: Core, open: SettingsPage?, onOpen: (SettingsPage?) -> U
                     Toggle(state.lowBatteryAlert, { on -> core.store.update { it.copy(lowBatteryAlert = on) } })
                 }
                 Expand(state.lowBatteryAlert) {
-                    Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Wrap(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), gap = 6.dp) {
                         listOf(10, 15, 20, 30).forEach { v ->
                             Chip("$v%", state.lowBatteryLevel == v) { core.store.update { it.copy(lowBatteryLevel = v) } }
                         }
@@ -164,10 +165,10 @@ fun SettingsScreen(core: Core, open: SettingsPage?, onOpen: (SettingsPage?) -> U
             Card {
                 Title(S(R.string.about))
                 Spacer(Modifier.height(6.dp))
-                Sub("Audwyn ${BuildConfig.VERSION_NAME} · GPL-3.0-or-later", maxLines = 2)
-                Sub(S(R.string.presets_autoeq_by_jaakko_pasanen_mit), maxLines = 3)
-                Sub(S(R.string.headset_protocols_implemented_from_public_docume), maxLines = 6)
-                Sub(S(R.string.works_offline_no_internet_permission_no), maxLines = 2)
+                Sub("Audwyn ${BuildConfig.VERSION_NAME} · GPL-3.0-or-later")
+                Sub(S(R.string.presets_autoeq_by_jaakko_pasanen_mit))
+                Sub(S(R.string.headset_protocols_implemented_from_public_docume))
+                Sub(S(R.string.works_offline_no_internet_permission_no))
                 Spacer(Modifier.height(10.dp))
                 ListRow(S(R.string.what_s_new), S(R.string.changes_in_the_latest_versions), onClick = { notice = 1 }, padding = 0.dp)
                 ListRow(S(R.string.feature_tour), S(R.string.what_audwyn_can_do_one_screen), onClick = { notice = 2 }, padding = 0.dp)
@@ -187,7 +188,7 @@ fun SettingsScreen(core: Core, open: SettingsPage?, onOpen: (SettingsPage?) -> U
             Header(S(R.string.app_name), S(R.string.settings))
             Card {
                 Title(S(R.string.view_level))
-                Sub(S(R.string.view_level_text), maxLines = 3)
+                Sub(S(R.string.view_level_text))
                 Spacer(Modifier.height(10.dp))
                 Segmented(listOf(Segment(S(R.string.view_basic), null, true), Segment(S(R.string.advanced), null, false)), state.basic) { v -> core.store.update { it.copy(basic = v as Boolean) } }
             }
@@ -244,7 +245,7 @@ private fun GroupRow(icon: Int, tint: androidx.compose.ui.graphics.Color, title:
         IconBadge(icon, tint, 40.dp)
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
             Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = p.text)
-            Sub(subtitle, maxLines = 2)
+            Sub(subtitle)
         }
         Icon(R.drawable.ic_chevron, p.muted, 18.dp)
     }
@@ -273,7 +274,7 @@ private fun PrivacyPage(core: Core) {
     Card {
         Title(S(R.string.on_this_phone_only))
         Spacer(Modifier.height(6.dp))
-        Sub(S(R.string.works_offline_no_internet_permission_no), maxLines = 3)
+        Sub(S(R.string.works_offline_no_internet_permission_no))
     }
     Card(padding = 0.dp) {
         ListRow(S(R.string.listening_time), S(R.string.listening_privacy)) {
@@ -302,7 +303,7 @@ internal fun HeadsetReportCard(core: Core) {
     val context = LocalContext.current
     val headset by core.monitor.headset.collectAsState()
     val h = headset
-    if (h == null) Card { Sub(S(R.string.connect_a_headset_to_make_a_report), maxLines = 3) }
+    if (h == null) Card { Sub(S(R.string.connect_a_headset_to_make_a_report)) }
     if (h != null) {
         val details = buildString {
             append(dev.mainstein.audwyn.bt.LinkLog.withoutAddresses(h.name)).append('\n')
@@ -316,7 +317,7 @@ internal fun HeadsetReportCard(core: Core) {
         NoteCard(R.drawable.ic_info, ToolColors.sky, null, S(R.string.if_noise_control_or_the_case))
         Card {
             Title(S(R.string.headset_details))
-            Sub(Labels.of(h.name))
+            Sub(Labels.of(h.name), maxLines = 1)
             Spacer(Modifier.height(8.dp))
             MetaRow(S(R.string.report_control), h.brand?.protocol ?: h.link ?: "—")
             MetaRow(S(R.string.report_codec), h.codec?.label ?: "—")
@@ -336,7 +337,7 @@ internal fun HeadsetReportCard(core: Core) {
         Card {
             Title(S(R.string.report_capture))
             Spacer(Modifier.height(4.dp))
-            Sub(S(R.string.do_something_on_the_headset_then), maxLines = 3)
+            Sub(S(R.string.do_something_on_the_headset_then))
             Spacer(Modifier.height(6.dp))
             var marked by remember { mutableStateOf<String?>(null) }
             Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -353,14 +354,14 @@ internal fun HeadsetReportCard(core: Core) {
                 append(details).append("\n\nTraffic (oldest first):\n")
                 core.monitor.log.snapshot().forEach { append(it).append('\n') }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PrimaryButton(S(R.string.share_report), Modifier.weight(1f)) {
+            Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PrimaryButton(S(R.string.share_report), Modifier.weight(1f).fillMaxHeight()) {
                     val send = Intent(Intent.ACTION_SEND).setType("text/plain")
                         .putExtra(Intent.EXTRA_SUBJECT, "Audwyn headset report: ${dev.mainstein.audwyn.bt.LinkLog.withoutAddresses(h.name)}")
                         .putExtra(Intent.EXTRA_TEXT, report())
                     runCatching { context.startActivity(Intent.createChooser(send, S(R.string.share_report))) }
                 }
-                SecondaryButton(S(R.string.copy), Modifier.weight(1f)) {
+                SecondaryButton(S(R.string.copy), Modifier.weight(1f).fillMaxHeight()) {
                     copyText(context, "Headset report", report())
                 }
             }

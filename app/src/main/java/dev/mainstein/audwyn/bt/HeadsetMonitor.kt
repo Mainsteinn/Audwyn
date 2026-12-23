@@ -192,6 +192,8 @@ class HeadsetMonitor(private val context: Context) {
         override fun onServiceDisconnected(profile: Int) {
             if (profile == BluetoothProfile.LE_AUDIO) leAudio = null else a2dp = null
             live.keys.toList().forEach { gone(it, profile) }
+            // Bluetooth stopped or crashed: no headset says goodbye then, so what is left is counted here.
+            if (started) refresh()
         }
     }
 

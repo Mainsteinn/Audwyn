@@ -88,7 +88,7 @@ fun HearingTestPage(core: Core, onBack: () -> Unit) {
                     Legend(LocalPalette.current.primary, S(R.string.left))
                     Legend(LocalPalette.current.accent, S(R.string.right))
                 }
-                Sub(S(R.string.lower_on_the_graph_means_a), Modifier.padding(top = 6.dp), maxLines = 4)
+                Sub(S(R.string.lower_on_the_graph_means_a), Modifier.padding(top = 6.dp))
             }
             target?.let { h ->
                 val on = state.devices[h.key]?.hearingCorrection == true
@@ -105,7 +105,6 @@ fun HearingTestPage(core: Core, onBack: () -> Unit) {
             Sub(
                 S(R.string.about_three_minutes_sit_somewhere_quiet) + " " +
                     S(R.string.for_each_tone_raise_the_slider),
-                maxLines = 6,
             )
             Spacer(Modifier.height(4.dp))
             ListRow(S(R.string.beeping_tone), S(R.string.short_beeps_are_easier_to_tell), padding = 0.dp) {
@@ -495,7 +494,7 @@ internal fun SoundCheckCard(core: Core) {
                 SecondaryButton(S(R.string.stop), Modifier.weight(1f)) { check = null }
             }
         }
-        Expand(added != null) { Sub(lastOf(added, ""), Modifier.padding(top = 8.dp), maxLines = 2) }
+        Expand(added != null) { Sub(lastOf(added, ""), Modifier.padding(top = 8.dp)) }
     }
     NoteCard(R.drawable.ic_info, ToolColors.sky, null, S(R.string.turn_the_volume_down_first_left))
 }

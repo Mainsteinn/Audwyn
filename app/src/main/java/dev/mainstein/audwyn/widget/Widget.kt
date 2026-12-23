@@ -62,6 +62,10 @@ private fun oledPal(context: Context, dynamic: Boolean): Pal {
     return Pal(fixed(p.primary), fixed(p.bg), fixed(p.onPrimary), fixed(p.muted), fixed(p.soft))
 }
 
+/** The headset's name, or that of the wired headphones the EQ button is for. */
+internal fun shownName(h: Headset?, target: dev.mainstein.audwyn.audio.Target?, devices: Map<String, dev.mainstein.audwyn.data.DeviceProfile>): String? =
+    h?.let { dev.mainstein.audwyn.ui.Labels.of(devices, it.address, it.name) } ?: target?.let { dev.mainstein.audwyn.ui.Labels.of(devices, it.key, it.name) }
+
 class AudwynWidget : GlanceAppWidget() {
     // One row when the widget is resized low; the full card otherwise.
     override val sizeMode = androidx.glance.appwidget.SizeMode.Responsive(setOf(androidx.compose.ui.unit.DpSize(180.dp, 48.dp), androidx.compose.ui.unit.DpSize(180.dp, 120.dp), androidx.compose.ui.unit.DpSize(180.dp, 210.dp)))
@@ -74,7 +78,9 @@ class AudwynWidget : GlanceAppWidget() {
             val target by core.target.collectAsState()
             val eq = target?.let { state.devices[it.key]?.eqEnabled ?: true }
             val profile = target?.let { state.devices[it.key] ?: dev.mainstein.audwyn.data.DeviceProfile(name = it.name) }
-            androidx.glance.GlanceTheme {
+            // Texts aren't state: another language writes all of them again.
+            val language by dev.mainstein.audwyn.Strings.language.collectAsState()
+            androidx.compose.runtime.key(language) { androidx.glance.GlanceTheme {
                 val c = androidx.glance.GlanceTheme.colors
                 val pal = if (state.theme == dev.mainstein.audwyn.ui.AppTheme.OLED) {
                     oledPal(context, state.dynamicColor)
@@ -82,9 +88,9 @@ class AudwynWidget : GlanceAppWidget() {
                     Pal(c.primary, c.widgetBackground, c.onPrimary, c.onSurfaceVariant, c.secondaryContainer)
                 } else NavyPal
                 val height = androidx.glance.LocalSize.current.height
-                val name = h?.let { headset -> state.devices[headset.address]?.let { dev.mainstein.audwyn.ui.Labels.of(it, headset.name) } ?: headset.name }
+                val name = shownName(h, target, state.devices)
                 if (height < 100.dp) Compact(h, name, pal) else Content(h, name, pal, eq, if (height >= 200.dp) profile else null, state.saved.keys.take(2))
-            }
+            } }
         }
     }
 

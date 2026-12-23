@@ -51,7 +51,9 @@ class GattLink(
     private var confirmed = false
     private var everConfirmed = false
     private var openedAt = 0L
-    private var retry = 0
+    private val retry = RetryPlan()
+    /** The very first connection may fail once without a word: it is tried a second time. */
+    private var triedTwice = false
     private var chosen: NoiseMode? = null
     private var chosenAt = 0L
 
@@ -154,7 +156,7 @@ class GattLink(
                     if (!g.requestMtu(WANTED_MTU)) g.discoverServices()
                 } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                     log.event("LE: disconnected ($status)")
-                    if (!everConfirmed && protocol == null && retry == 0) { retry++; reconnectLater(2_000); return }
+                    if (!everConfirmed && protocol == null && !triedTwice) { triedTwice = true; reconnectLater(2_000); return }
                     if (!everConfirmed) { giveUpLocked("LE: disconnected before answering"); return }
                     drop()
                 }
@@ -173,7 +175,8 @@ class GattLink(
 
         override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
             synchronized(lock) {
-                if (closed || g != gatt) return
+                // Asked for twice, when the size of messages was settled twice: the first answer is in use.
+                if (closed || g != gatt || protocol != null) return
                 if (status != BluetoothGatt.GATT_SUCCESS) { giveUpLocked("LE: service discovery failed ($status)"); return }
                 log.event("LE services: " + g.services.joinToString { it.uuid.toString() })
                 for (f in candidates) {
@@ -240,7 +243,7 @@ class GattLink(
             send(reply)
             if (next == null) return
             if (!confirmed) {
-                confirmed = true; everConfirmed = true; retry = 0
+                confirmed = true; everConfirmed = true
                 onStatus(p.name, false)
             }
             val pick = chosen
@@ -295,6 +298,9 @@ class GattLink(
 
     /** Closes this connection and reconnects later, keeping the protocol that worked. */
     private fun drop() {
+        val held = if (confirmed && openedAt != 0L) monotonicMs() - openedAt else 0L
+        // The next connection has to answer for itself, or one that stays silent would never be noticed.
+        confirmed = false
         val g = gatt
         gatt = null
         protocol = null
@@ -304,7 +310,8 @@ class GattLink(
         openedAt = 0L
         runCatching { g?.close() }
         if (closed) return
-        if (retry >= RETRY_DELAYS_MS.size) {
+        val wait = retry.next(held)
+        if (wait == null) {
             // Out of retries: the link is over, so its thread and its once-a-second check end too.
             closed = true
             worker.removeCallbacksAndMessages(null)
@@ -312,7 +319,7 @@ class GattLink(
             onStatus("Bluetooth LE: ${Headset.LOST}", false)
             return
         }
-        reconnectLater(RETRY_DELAYS_MS[retry++])
+        reconnectLater(wait)
     }
 
     private fun reconnectLater(ms: Long) {
@@ -346,6 +353,5 @@ class GattLink(
         const val OP_TIMEOUT_MS = 2_000L
         const val HOLD_MS = 2_500L
         const val MAX_QUEUE = 64
-        val RETRY_DELAYS_MS = longArrayOf(2_000, 5_000, 15_000)
     }
 }

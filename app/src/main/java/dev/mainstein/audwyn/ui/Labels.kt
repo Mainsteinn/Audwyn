@@ -46,4 +46,7 @@ object Labels {
 
     /** What to call a headset: the user's own name for it as typed, or the one it came with. */
     fun of(p: dev.mainstein.audwyn.data.DeviceProfile, fallback: String = ""): String = p.nickname.ifBlank { of(p.displayName(fallback)) }
+
+    /** The same for the one stored under [key], also before anything is stored for it. */
+    fun of(devices: Map<String, dev.mainstein.audwyn.data.DeviceProfile>, key: String, name: String): String = devices[key]?.let { of(it, name) } ?: of(name)
 }
