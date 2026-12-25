@@ -2,6 +2,16 @@ package dev.mainstein.audwyn.bt
 
 import android.os.SystemClock
 
+/** What a control link is doing. */
+data class LinkStatus(
+    /** In English, for the headset report. */
+    val text: String,
+    /** Whether it is still trying to connect. */
+    val trying: Boolean = false,
+    /** The headset has its maker's control service, but it couldn't be opened: most likely another app holds it. */
+    val busy: Boolean = false,
+)
+
 /** A control connection to a headset, over RFCOMM or Bluetooth LE. */
 interface ControlLink {
     fun start()

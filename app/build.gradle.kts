@@ -22,8 +22,8 @@ android {
         minSdk = 28
         targetSdk = 36
         // versionCode = major * 10000 + minor * 100 + patch; CI checks that the two agree.
-        versionCode = 12001
-        versionName = "1.20.1"
+        versionCode = 12002
+        versionName = "1.20.2"
     }
 
     signingConfigs {
@@ -62,6 +62,8 @@ android {
         unitTests.isIncludeAndroidResources = true
         // -PfuzzSeconds=N runs the Jazzer fuzz test for N seconds; without it the test is skipped.
         unitTests.all {
+            // -Pmonkey=SEED lets MonkeyTest tap around at random; without it it is skipped.
+            it.systemProperty("monkey.seed", providers.gradleProperty("monkey").getOrElse("0"))
             it.systemProperty("fuzz.seconds", providers.gradleProperty("fuzzSeconds").getOrElse("0"))
             it.systemProperty("fuzz.dir", layout.buildDirectory.dir("fuzz").get().asFile.path)
         }

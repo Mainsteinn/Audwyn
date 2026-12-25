@@ -97,7 +97,7 @@ class Release1181Test {
 
     private fun gattLink(status: MutableList<String> = ArrayList()): GattLink {
         val device = BluetoothAdapter.getDefaultAdapter().getRemoteDevice("AA:BB:CC:DD:EE:FF")
-        return GattLink(RuntimeEnvironment.getApplication(), device, emptyList(), { text, _ -> status += text }, {}, LinkLog())
+        return GattLink(RuntimeEnvironment.getApplication(), device, emptyList(), { status += it.text }, {}, LinkLog())
     }
 
     @Test fun lostLinkEndsItsThread() {

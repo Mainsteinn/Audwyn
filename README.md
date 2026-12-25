@@ -68,7 +68,7 @@ Audwyn recognises your headphones when they connect, loads a measured EQ for tha
 | **Hearing test** | A three-minute test plays tones (steady or beeping) in each ear and adds a gentle correction for what you hear less well, compared with normal hearing. Each headset keeps its own result; you can step back a tone and preview the corrected EQ before saving. A sound check plays left, right, in-phase and out-of-phase tones and a 20 Hz–20 kHz sweep that can drop a cut on a harsh peak. |
 | **Battery** | Headset battery on every model that reports it, and each earbud plus the case on supported brands, each in its own ring that also shows whether the earbud is in your ear, on headsets that report it reliably. AirPods and Beats with Apple's chip show their battery on Android 12 and newer, once you allow the optional Nearby devices permission. A 24-hour graph, an estimate of the time left, low battery alerts (for the case too, if you like), colour-coded levels and, if you like, the battery on the lock screen. |
 | **Noise control** | Off, Transparency and ANC with one tap, with the familiar Android icons, from the app, the widget or a Quick Settings tile, over classic Bluetooth or Bluetooth LE. |
-| **Codec** | Shows the Bluetooth codec, sample rate and bit rate in use: SBC, AAC, aptX, aptX HD, LDAC, LC3. Headsets on Bluetooth LE Audio are recognised on Android 13 and newer. |
+| **Codec** | Shows the Bluetooth codec, sample rate and bit rate in use: SBC, AAC, aptX, aptX HD, LDAC, LC3, or what the phone calls its own, such as LHDC. Headsets on Bluetooth LE Audio are recognised on Android 13 and newer. |
 | **A profile per headset** | Every headset keeps its own EQ and switches automatically when it connects. Give each a name of your own, or copy the sound of one to another. With two headsets connected, pick which one to control. Wired headphones and USB-C DACs get profiles too, and saved headsets can be edited while they're away. With a Bluetooth device and wired headphones both connected, the EQ follows the one that plays (Android 13 and newer). Each can set the media volume and, on Bluetooth headsets that allow it, noise control when it connects. |
 | **Per app** | Different presets and noise control for your music player, podcasts and video; the noise mode goes back when the app stops. |
 | **Headset controls** | Extra settings where the headset offers them: find my earbuds, the earbuds' own EQ and touch lock on Galaxy Buds, standard, adaptive or wind ANC on Qualcomm based earbuds. Firmware version and Android's spatial audio state are shown too. |
@@ -80,7 +80,7 @@ Audwyn recognises your headphones when they connect, loads a measured EQ for tha
 | **Microphone test** | Records five seconds through the headset microphone and plays them back, as often as you like, so you hear what callers hear. Nothing is saved. |
 | **Your language** | English, German, Turkish and French. Audwyn follows the phone's language, and on Android 13 and newer you can pick its language separately in Settings › Appearance › Language. |
 | **Widget and tiles** | Battery, charging, noise control and an EQ switch on the home screen in light, dark, OLED black or your wallpaper colours; the larger size adds one-tap presets, and there is a one-row size too. EQ, night mode and noise control in Quick Settings. |
-| **Works with the maker's app** | Only one app can use the earbud controls at a time. Turn on *Share with the headset's own app* and Audwyn uses them only while it is open, so Galaxy Wearable and other makers' apps can connect the rest of the time. |
+| **Works with the maker's app** | Only one app can use a headset's controls at a time. Turn on *Share with the headset's own app* and Audwyn uses them only while it is open, so the maker's app or the phone's own earbud settings can connect the rest of the time. On OnePlus, OPPO and realme phones, which have such settings, it is on from the start for their earbuds. |
 
 </details>
 
@@ -96,7 +96,7 @@ Audwyn recognises your headphones when they connect, loads a measured EQ for tha
 | JBL (Tune, Live, Vibe, Wave, Tour and Endurance models from 2023 on), over Bluetooth LE | ✓ | ✓ | earbuds | ✓ |
 | Bose (QC35, NC 700), Jabra, Ugreen, Baseus, 1MORE | ✓ | ✓ | when reported | ✓ |
 
-Support depends on each model's firmware. If something is missing for yours, Tools › Headset report › Share report sends the messages the headset exchanged (never its address), so support can be added. Open a [headset report](../../issues/new?template=headset-report.yml) issue with it; `tools/log_diff.py` shows which bytes changed around each step you marked.
+Support depends on each model's firmware. If something is missing or doesn't work for yours, Tools › Headset report › Share report sends the messages the headset exchanged (never its address) and the phone's model, so it can be fixed. Open a [headset report](../../issues/new?template=headset-report.yml) issue with it; `tools/log_diff.py` shows which bytes changed around each step you marked.
 
 Brand protocols come from open documentation and open-source projects, and more brands are added over time.
 

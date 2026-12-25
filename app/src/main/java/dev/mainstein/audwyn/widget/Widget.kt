@@ -128,8 +128,8 @@ class AudwynWidget : GlanceAppWidget() {
                         ) {
                             Box(
                                 GlanceModifier.fillMaxSize().cornerRadius(12.dp).background(if (on) pal.accent else pal.soft).let {
-                                    // Headsets that only report their mode get a display, not buttons that do nothing.
-                                    if (b.noiseSettable) it.clickable(actionRunCallback<SetNoise>(actionParametersOf(ModeKey to m.name))) else it
+                                    // Headsets that only report their mode, or aren't reached now, get a display, not buttons that do nothing.
+                                    if (h.switchable != null) it.clickable(actionRunCallback<SetNoise>(actionParametersOf(ModeKey to m.name))) else it
                                 },
                                 contentAlignment = Alignment.Center,
                             ) {

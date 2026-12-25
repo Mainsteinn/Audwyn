@@ -27,8 +27,10 @@
         <intent>
             <action android:name="android.media.browse.MediaBrowserService"/>
         </intent>
-        <!-- Galaxy Wearable, to suggest sharing the headset link with it. -->
+        <!-- Headset makers' apps, to share the headset's controls with them. The last two are part of the phone and have no launcher icon. -->
         <package android:name="com.samsung.android.app.watchmanager"/>
+        <package android:name="com.oplus.melody"/>
+        <package android:name="com.oneplus.twspods"/>
     </queries>
 
     <application

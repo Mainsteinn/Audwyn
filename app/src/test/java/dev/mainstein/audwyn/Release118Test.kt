@@ -43,8 +43,8 @@ class Release118Test {
         assertTrue(db.search("my xm5").any { it.name.contains("XM5") })
     }
 
-    @Test fun shareSettingIsOffByDefaultAndSurvivesBackup() {
-        assertEquals(false, DeviceProfile().shareLink)
+    @Test fun shareSettingFollowsThePhoneByDefaultAndSurvivesBackup() {
+        assertEquals(null, DeviceProfile().shareLink)
         val text = Backup.export(AppState(devices = mapOf("AA:BB:CC:DD:EE:FF" to DeviceProfile(name = "Galaxy Buds2", shareLink = true))))
         assertEquals(true, Backup.restore(text, AppState())!!.devices["AA:BB:CC:DD:EE:FF"]?.shareLink)
     }

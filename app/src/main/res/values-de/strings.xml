@@ -5,6 +5,7 @@
     <string name="no_headset">Kein Kopfhörer verbunden</string>
     <string name="tile_eq">Equalizer</string>
     <string name="tile_noise">Geräuschsteuerung</string>
+    <string name="open_audwyn">Audwyn öffnen</string>
     <string name="transparency">Transparenz</string>
     <string name="off">Aus</string>
     <string name="widget_description">Akku und Geräuschsteuerung deines Kopfhörers</string>
@@ -141,7 +142,7 @@
     <string name="no_model">Kein Modell</string>
     <string name="forget">Vergessen</string>
     <string name="headset_details">Kopfhörerdetails</string>
-    <string name="if_noise_control_or_the_case">Falls Geräuschsteuerung oder Case-Akku für dein Modell fehlen, teile einen Bericht, damit die Unterstützung ergänzt werden kann. Er enthält die Nachrichten, die der Kopfhörer bei geöffneter App gesendet hat, ohne seine Adresse, und geht nur dorthin, wohin du ihn schickst.</string>
+    <string name="if_noise_control_or_the_case">Falls Geräuschsteuerung oder Case-Akku für dein Modell fehlen oder nicht funktionieren, teile einen Bericht, damit sich das beheben lässt. Er enthält die Nachrichten, die der Kopfhörer bei geöffneter App gesendet hat, ohne seine Adresse, sowie das Modell deines Telefons, und geht nur dorthin, wohin du ihn schickst.</string>
     <string name="do_something_on_the_headset_then">Mach etwas am Kopfhörer und tippe dann, was du getan hast. Das markiert den Moment im Bericht.</string>
     <string name="opened_the_case">Case geöffnet</string>
     <string name="closed_the_case">Case geschlossen</string>
@@ -215,6 +216,7 @@
     <string name="the_headset_hasn_t_reported_noise">Der Kopfhörer hat keine Geräuschsteuerung gemeldet. Wenn er ANC hat, nutze seine Tasten oder die App des Herstellers.</string>
     <string name="not_available_for_this_model_yet">Für dieses Modell noch nicht verfügbar. Equalizer, Akku und Codec funktionieren trotzdem. Werkzeuge › Kopfhörerbericht zeigt, was er bietet.</string>
     <string name="shown_from_the_headset_switch_it">Vom Kopfhörer angezeigt. Umschalten per Berührung an den Ohrhörern.</string>
+    <string name="noise_kept">Der Kopfhörer ist in diesem Modus geblieben. Viele schalten nur um, während du sie trägst.</string>
     <string name="spatial_audio">Raumklang</string>
     <string name="not_offered_for_this_headset_by">Für diesen Kopfhörer von deinem Handy nicht angeboten</string>
     <string name="on_with_head_tracking_available_change">An, mit Head-Tracking verfügbar. Ändern in den Bluetooth-Einstellungen des Kopfhörers.</string>
@@ -447,9 +449,10 @@
     <string name="music_and_video">Musik und Video</string>
     <string name="share_with_the_headsets_own_app">Mit der Hersteller-App teilen</string>
     <string name="share_on_hint">Audwyn nutzt die Steuerung nur, solange es geöffnet ist</string>
-    <string name="share_off_hint">Einschalten, wenn Galaxy Wearable die Earbuds nicht erreicht</string>
-    <string name="galaxy_wearable_found">Galaxy Wearable ist installiert. Einschalten, damit beide Apps funktionieren</string>
-    <string name="share_explained">Mit der Steuerung der Earbuds kann immer nur eine App gleichzeitig sprechen. Ist dies an, verbindet sich Audwyn nur, solange sein Bildschirm offen ist, und gibt sie ein paar Sekunden nach dem Verlassen frei. So kann Galaxy Wearable oder die App des Herstellers den Akku lesen, die Firmware aktualisieren und Einstellungen ändern. Equalizer, Klang pro App und der Akkustand von Android funktionieren weiterhin immer.</string>
+    <string name="share_auto_hint">Dieses Telefon hat eigene Ohrhörer-Einstellungen, daher nutzt Audwyn die Steuerung nur, solange es geöffnet ist</string>
+    <string name="share_off_hint">Einschalten, wenn die App des Herstellers oder die Einstellungen des Telefons den Kopfhörer nicht erreichen</string>
+    <string name="maker_app_found">%1$s ist installiert. Einschalten, damit beide Apps funktionieren</string>
+    <string name="share_explained">Mit der Steuerung des Kopfhörers kann immer nur eine App gleichzeitig sprechen. Ist dies an, verbindet sich Audwyn nur, solange sein Bildschirm offen ist, und gibt sie ein paar Sekunden nach dem Verlassen frei. So können die App des Herstellers oder die in manchen Telefonen eingebauten Ohrhörer-Einstellungen den Akku lesen, die Firmware aktualisieren und Einstellungen ändern. Equalizer, Klang pro App und der Akkustand von Android funktionieren weiterhin immer. Um die Geräuschsteuerung per Kachel, mit einer App oder beim Verbinden umzuschalten, muss Audwyn geöffnet sein.</string>
     <string name="wn_share_link">Galaxy Wearable und andere Hersteller-Apps funktionieren jetzt neben Audwyn: Schalte auf dem Gerät-Bildschirm Mit der Hersteller-App teilen ein.</string>
     <string name="wn_widget_more">Das große Widget zeigt Presets zum Umschalten mit einem Tippen und den laufenden Song.</string>
     <string name="wn_model_search_owner">Die Modellsuche ignoriert Besitzernamen wie „Galaxy Buds2 von Alex“.</string>
@@ -465,6 +468,9 @@
     <string name="reset_explained">Sein EQ, App-Regeln, Hörtest und übrige Einstellungen werden gelöscht. Da er verbunden ist, beginnt er sofort wieder mit den Standardwerten. Das kann nicht rückgängig gemacht werden.</string>
     <string name="retry">Erneut versuchen</string>
     <string name="controls_not_connected">Die Steuerung des Kopfhörers ist nicht verbunden.</string>
+    <string name="controls_busy">Gerade nutzt eine andere App oder die Ohrhörer-Einstellung des Telefons die Steuerung des Kopfhörers. Schließe sie dort und versuche es erneut.</string>
+    <string name="controls_busy_app">Wahrscheinlich nutzt gerade %1$s die Steuerung des Kopfhörers. Schließe die App oder beende sie in ihrer App-Info und versuche es dann erneut.</string>
+    <string name="app_info">App-Info</string>
     <string name="wn_real_output">Sind ein Bluetooth-Gerät und Kabelkopfhörer zugleich verbunden, folgt der EQ dem, das wirklich spielt (ab Android 13).</string>
     <string name="wn_retry_reset">Erneut versuchen verbindet die Steuerung des Kopfhörers wieder, und der verbundene Kopfhörer lässt sich in den Einstellungen auf Standard zurücksetzen.</string>
     <string name="wn_loud_warning">Der Hörtest warnt bei hoher Lautstärke. Die App tut beim Start weniger.</string>
@@ -489,6 +495,7 @@
     <string name="limiter_night">Im Nachtmodus immer an, um Verzerrungen zu vermeiden.</string>
     <string name="noise_when_it_connects">Geräuschsteuerung beim Verbinden</string>
     <string name="noise_when_it_connects_text">Wird einmal pro Verbindung gesetzt, bei Kopfhörern, deren Geräuschsteuerung Audwyn ändern kann.</string>
+    <string name="needs_audwyn_open">Die Steuerung des Kopfhörers wird geteilt, daher funktioniert das nur, solange Audwyn geöffnet ist.</string>
     <string name="airpods_battery">Akku von AirPods und Beats</string>
     <string name="airpods_battery_text">AirPods und viele Beats senden ihren Akkustand über Bluetooth. Mit der Berechtigung „Geräte in der Nähe“ kann Audwyn ihn lesen. Dein Standort wird nie verwendet.</string>
     <string name="notifications_off">Android hält diese Benachrichtigungen zurück</string>
@@ -592,4 +599,11 @@
     <string name="wn_renamed">Kopfhörer, denen du in Android einen anderen Namen gegeben hast, werden erkannt, mit Steuerung und EQ.</string>
     <string name="wn_test_stops">Hörtest und Klangprüfung verstummen, wenn die Verbindung zum Kopfhörer endet oder du die App verlässt.</string>
     <string name="wn_font">Texte werden bei großer Systemschrift nicht mehr abgeschnitten, und Screenreader sagen, wofür jedes Bedienelement da ist.</string>
+    <string name="wn_oneplus">Bei Ohrhörern von OnePlus und OPPO schalten ANC, Transparenz und Aus jetzt den Modus ein, der draufsteht.</string>
+    <string name="wn_share_all">Die App des Herstellers und die Ohrhörer-Einstellungen des Telefons können jetzt bei jeder Marke neben Audwyn laufen. Auf Telefonen von OnePlus, OPPO und realme ist das von Anfang an eingeschaltet.</string>
+    <string name="wn_says_why">Audwyn sagt dir, wenn eine andere App die Steuerung des Kopfhörers hat oder der Kopfhörer in seinem Modus geblieben ist.</string>
+    <string name="wn_when_worn">Der Modus fürs Verbinden wartet bei Ohrhörern, die nur im Ohr umschalten, bis du sie trägst.</string>
+    <string name="wn_reconnect">Während sich die Steuerung des Kopfhörers neu verbindet, zeigen die Tasten das an, und der Modus einer App folgt, sobald sie zurück ist.</string>
+    <string name="wn_codec_names">Codecs, die nur manche Telefone haben, etwa LHDC, zeigen ihren Namen.</string>
+    <string name="wn_link_crash">Ein seltener Absturz beim Verbinden mit der Steuerung des Kopfhörers ist behoben.</string>
 </resources>

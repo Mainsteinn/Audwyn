@@ -28,6 +28,7 @@ import dev.mainstein.audwyn.data.DeviceProfile
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -331,7 +332,7 @@ class Release119Test {
     @Test fun noiseIsSetOnceWhenTheControlsAnswer() = runBlocking {
         val headset = MutableStateFlow<Headset?>(Headset("AA", "Buds"))
         val set = ArrayList<NoiseMode>()
-        val done = async(Dispatchers.Unconfined, CoroutineStart.UNDISPATCHED) { ConnectNoise.apply("AA", NoiseMode.ANC, headset, 5_000) { set += it } }
+        val done = async(Dispatchers.Unconfined, CoroutineStart.UNDISPATCHED) { ConnectNoise.apply("AA", NoiseMode.ANC, headset, 5_000, 100) { set += it } }
         // Another headset, one that can't be set and one without the mode don't count.
         val ready = BrandState(noise = NoiseMode.OFF, noiseModes = NoiseMode.entries)
         headset.value = Headset("BB", "Other", brand = ready)
@@ -346,6 +347,31 @@ class Release119Test {
         headset.value = Headset("AA", "Buds")
         assertFalse(ConnectNoise.apply("AA", NoiseMode.ANC, headset, 50) { set += it })
         assertEquals(1, set.size)
+    }
+
+    @Test fun noiseTurnedDownInTheHandIsSetOnceWorn() = runBlocking {
+        val open = BrandState(noise = NoiseMode.OFF, noiseModes = NoiseMode.entries, leftInEar = false, rightInEar = false)
+        val refused = open.copy(noiseKept = true)
+        fun buds(b: BrandState) = Headset("AA", "Buds", brand = b)
+        /** What is set while the headset goes through [states]. */
+        suspend fun set(vararg states: Headset?): List<NoiseMode> {
+            val headset = MutableStateFlow<Headset?>(buds(open))
+            val set = ArrayList<NoiseMode>()
+            val done = async(Dispatchers.Unconfined, CoroutineStart.UNDISPATCHED) { ConnectNoise.apply("AA", NoiseMode.ANC, headset, 5_000, 100) { set += it } }
+            for (s in states) headset.value = s
+            delay(200); done.cancel()
+            return set
+        }
+        val twice = listOf(NoiseMode.ANC, NoiseMode.ANC)
+        assertEquals(twice, set(buds(refused), buds(refused.copy(left = 80)), buds(refused.copy(rightInEar = true))))
+        // Some only learn that they have a sensor when it first says yes.
+        assertEquals(twice, set(buds(refused.copy(leftInEar = null, rightInEar = null)), buds(refused.copy(leftInEar = true, rightInEar = null))))
+        val once = listOf(NoiseMode.ANC)
+        assertEquals("never put in", once, set(buds(refused)))
+        assertEquals("worn all along: it had another reason", once, set(buds(refused.copy(leftInEar = true)), buds(refused.copy(leftInEar = true, rightInEar = true))))
+        assertEquals("switched by hand meanwhile", once, set(buds(refused), buds(open.copy(noise = NoiseMode.TRANSPARENCY)), buds(open.copy(noise = NoiseMode.TRANSPARENCY, leftInEar = true))))
+        assertEquals("another headset", once, set(buds(refused), Headset("BB", "Other", brand = refused.copy(leftInEar = true))))
+        assertEquals("gone", once, set(buds(refused), null, buds(refused.copy(leftInEar = true))))
     }
 
     // Listening time

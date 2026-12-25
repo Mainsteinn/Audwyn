@@ -180,6 +180,9 @@ fun PerAppSection(core: Core) {
                         Chip(noiseLabel(m), current == m) { core.store.updateDevice(t.key) { it.copy(appNoise = it.appNoise + (pkg to m)) } }
                     }
                 }
+                Expand(current != null && sharesControls(core, headset, t.key, profile)) {
+                    Sub(S(R.string.needs_audwyn_open), Modifier.padding(top = 6.dp))
+                }
                 Spacer(Modifier.height(10.dp))
             }
             Sub(S(R.string.preset))

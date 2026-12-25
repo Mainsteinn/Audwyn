@@ -1,0 +1,6 @@
+- OnePlus ve OPPO kulaklıklarda ANC, Ortam sesi ve Kapalı doğru modu açıyor
+- Kontroller her markada üreticinin uygulamasıyla paylaşılabiliyor; OnePlus, OPPO ve realme telefonlarda baştan açık
+- Kontroller başka uygulamadaysa ya da kulaklık modunda kaldıysa Audwyn söylüyor
+- Bağlanınca açılacak gürültü modu, kulaklığı takmanı bekliyor
+- LHDC gibi kodekler adıyla görünüyor
+- Bağlanırken seyrek görülen bir çökme giderildi

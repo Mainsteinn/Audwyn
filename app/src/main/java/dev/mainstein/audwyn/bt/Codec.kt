@@ -3,12 +3,16 @@ package dev.mainstein.audwyn.bt
 import dev.mainstein.audwyn.R
 
 /** The A2DP codec in use, read from the platform's BluetoothCodecStatus. */
-data class CodecInfo(val type: Int, val sampleRate: Int, val bits: Int, val specific1: Long) {
-
-    val name: String get() = when (type) {
-        0 -> "SBC"; 1 -> "AAC"; 2 -> "aptX"; 3 -> "aptX HD"; 4 -> "LDAC"; 5 -> "LC3"; 6 -> "Opus"
-        else -> dev.mainstein.audwyn.S(R.string.codec_unknown, type)
-    }
+data class CodecInfo(
+    /** Android's number for it: the place in [NAMES], or another one for a codec that only some phones have. */
+    val type: Int,
+    val sampleRate: Int,
+    val bits: Int,
+    val specific1: Long,
+    /** What the phone calls a codec that isn't in [NAMES], such as LHDC. */
+    val title: String? = null,
+) {
+    val name: String get() = title ?: NAMES.getOrNull(type) ?: dev.mainstein.audwyn.S(R.string.codec_unknown, type)
 
     val sampleRateHz: Int get() = when (sampleRate) {
         0x1 -> 44100; 0x2 -> 48000; 0x4 -> 88200; 0x8 -> 96000; 0x10 -> 176400; 0x20 -> 192000; else -> 0
@@ -57,17 +61,34 @@ data class CodecInfo(val type: Int, val sampleRate: Int, val bits: Int, val spec
     }.replace(".0 kHz", " kHz")
 
     companion object {
+        private val NAMES = listOf("SBC", "AAC", "aptX", "aptX HD", "LDAC", "LC3", "Opus")
+        /** For a codec the phone names but Android has no number for. */
+        private const val OTHER = -1
+
         /** Reads a BluetoothCodecStatus (hidden before API 33, public since) without linking against it. */
         fun from(status: Any?): CodecInfo? = runCatching {
             if (status == null) return null
             val cfg = status.javaClass.getMethod("getCodecConfig").invoke(status) ?: return null
             val c = cfg.javaClass
+            val number = (c.getMethod("getCodecType").invoke(cfg) as Number).toInt()
+            // Phone makers count their own codecs as they like, even with numbers Android has since given to others: the name decides.
+            val title = nameOf(cfg)
+            val known = NAMES.indexOfFirst { plain(it) == title?.let(::plain) }
             CodecInfo(
-                (c.getMethod("getCodecType").invoke(cfg) as Number).toInt(),
+                if (known >= 0) known else if (title != null) OTHER else number,
                 (c.getMethod("getSampleRate").invoke(cfg) as Number).toInt(),
                 (c.getMethod("getBitsPerSample").invoke(cfg) as Number).toInt(),
                 (c.getMethod("getCodecSpecific1").invoke(cfg) as Number).toLong(),
+                title.takeIf { known < 0 },
             )
         }.getOrNull()
+
+        /** The phone's name for the codec of [config]: asked for on Android 15 and newer, read from its description before. */
+        private fun nameOf(config: Any): String? = (
+            runCatching { config.javaClass.getMethod("getExtendedCodecType").invoke(config)!!.let { it.javaClass.getMethod("getCodecName").invoke(it) as String } }.getOrNull()
+                ?: Regex("codecName:([^,}]+)").find(config.toString())?.groupValues?.get(1)
+            )?.trim()?.take(24)?.takeIf { plain(it).isNotEmpty() && !it.contains("unknown", ignoreCase = true) && !it.contains("invalid", ignoreCase = true) }
+
+        private fun plain(name: String) = name.lowercase().filter { it.isLetterOrDigit() }
     }
 }

@@ -198,7 +198,7 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit, 
             Header(S(R.string.connected), Labels.of(profile, h.name)) {
                 h.codec?.let { c ->
                     Column(
-                        Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = S(R.string.about_this_codec)) { codecInfo = true },
+                        Modifier.padding(start = 8.dp).clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = S(R.string.about_this_codec)) { codecInfo = true },
                         horizontalAlignment = Alignment.End,
                     ) { Tag(c.label); if (c.detail.isNotEmpty()) Sub(c.detail, maxLines = 1) }
                 }
@@ -225,7 +225,8 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit, 
         }
         Column {
             NoiseCard(core, h)
-            val extras = h.brand?.extras?.takeIf { it.isNotEmpty() }
+            // Gone while the headset can't be reached: these would do nothing.
+            val extras = h.brand?.extras?.takeIf { it.isNotEmpty() && !h.linking && !h.lost }
             Expand(extras != null) { Spacer(Modifier.height(12.dp)); ControlsCard(core, lastOf(extras, emptyList())) }
         }
         if (android.os.Build.VERSION.SDK_INT >= 33) SpatialCard(h.address)
@@ -290,7 +291,8 @@ private fun BatteryCard(core: Core, h: Headset) {
             while (true) { kotlinx.coroutines.delay(60_000); value = System.currentTimeMillis() / 1000 }
         }
         val recent = samples.filter { now - it.t <= 24 * 3600 }
-        if (recent.size >= 2) {
+        // In the first half hour there is nothing to see but an empty box with a line at its edge.
+        if (recent.size >= 2 && now - recent.first().t >= 1800) {
             Spacer(Modifier.height(14.dp))
             Wrap(Modifier.fillMaxWidth(), gap = 0.dp, apart = true) {
                 Text(S(R.string.last_hours), fontSize = 12.sp, color = p.muted, modifier = Modifier.padding(end = 8.dp))
@@ -337,12 +339,21 @@ internal fun BatteryGraph(samples: List<dev.mainstein.audwyn.data.BatterySample>
 }
 
 
-/** Offers another try when the headset's controls were lost or never answered. */
+/** Offers another try when the headset's controls were lost, never answered or belong to another app right now. */
 @Composable
 internal fun RetryRow(core: Core, h: Headset) {
     if (!h.canRetry) return
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Sub(S(R.string.controls_not_connected), Modifier.weight(1f).padding(end = 8.dp))
+    val context = LocalContext.current
+    // Most likely the maker's app has them, and only its owner can stop it.
+    val app = remember(h.model, h.services, h.busy) { if (h.busy) dev.mainstein.audwyn.bt.MakerApps.installed(context, h) else null }
+    if (app != null) {
+        Sub(S(R.string.controls_busy_app, app.name), Modifier.padding(top = 8.dp))
+        Wrap(Modifier.padding(top = 8.dp)) {
+            Chip(S(R.string.retry), false) { core.monitor.reconnect() }
+            Chip(S(R.string.app_info), false) { openAppSettings(context, app.pkg) }
+        }
+    } else Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Sub(S(if (h.busy) R.string.controls_busy else R.string.controls_not_connected), Modifier.weight(1f).padding(end = 8.dp))
         Chip(S(R.string.retry), false) { core.monitor.reconnect() }
     }
 }
@@ -419,10 +430,13 @@ private fun NoiseCard(core: Core, h: Headset) {
         Spacer(Modifier.height(12.dp))
         val b = h.brand
         androidx.compose.animation.AnimatedContent(modes, transitionSpec = { swapMotion(220) }, contentKey = { it.isEmpty() }, label = "noise") { modes -> if (modes.isEmpty()) {
-            Sub(
+            // Sharing lets go of the controls while Audwyn is away; back on screen it connects at once.
+            val connecting = h.linking || h.link == dev.mainstein.audwyn.bt.HeadsetMonitor.HELD
+            // While another app has the controls, the line below says so.
+            if (!h.busy) Sub(
                 when {
                     b != null && b.protocol != dev.mainstein.audwyn.bt.AirPodsParser.PROTOCOL -> S(R.string.the_headset_hasn_t_reported_noise)
-                    h.linking -> S(R.string.connecting_controls)
+                    connecting -> S(R.string.connecting_controls)
                     else -> S(R.string.not_available_for_this_model_yet)
                 },
             )
@@ -434,13 +448,23 @@ private fun NoiseCard(core: Core, h: Headset) {
             ).filter { it.key in modes }
             val settable = b?.noiseSettable != false
             val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-            Segmented(all, b?.noise, enabled = settable) {
+            Segmented(all, b?.noise, enabled = h.switchable != null) {
                 haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
                 core.monitor.setNoise(it as NoiseMode)
             }
-            if (!settable) {
+            if (!settable && !h.busy) {
                 Spacer(Modifier.height(8.dp))
                 Sub(S(R.string.shown_from_the_headset_switch_it))
+            }
+            // Why a tap wouldn't switch it, or didn't.
+            val why = when {
+                h.linking -> R.string.connecting_controls
+                b?.noiseKept == true -> R.string.noise_kept
+                else -> null
+            }
+            Expand(why != null) {
+                Spacer(Modifier.height(8.dp))
+                Sub(S(lastOf(why, R.string.noise_kept)))
             }
         } }
         RetryRow(core, h)
@@ -487,27 +511,33 @@ private fun SpatialCard(address: String) {
 }
 
 /**
- * Galaxy Wearable and other makers' apps can't reach the headset's controls while Audwyn holds the link. With sharing on,
- * Audwyn opens the link only while it's on screen. Shown for Galaxy headsets, and for any headset where it's turned on.
+ * The maker's app and the earbud settings built into some phones can't reach the headset's controls while Audwyn holds
+ * the link. With sharing on, Audwyn opens the link only while it's on screen. Every headset with such controls has the
+ * switch.
  */
 @Composable
-private fun ShareCard(core: Core, h: dev.mainstein.audwyn.bt.Headset, profile: DeviceProfile) {
+private fun ShareCard(core: Core, h: Headset, profile: DeviceProfile) {
     val context = LocalContext.current
-    val galaxy = h.model.contains("galaxy", ignoreCase = true)
-    if (!galaxy && !profile.shareLink) return
-    val wearable = remember { runCatching { context.packageManager.getPackageInfo(WEARABLE, 0); true }.getOrDefault(false) }
-    Card(padding = 0.dp) {
-        ListRow(
-            S(R.string.share_with_the_headsets_own_app),
-            if (profile.shareLink) S(R.string.share_on_hint) else if (wearable) S(R.string.galaxy_wearable_found) else S(R.string.share_off_hint),
-        ) {
-            InfoButton(S(R.string.share_with_the_headsets_own_app), S(R.string.share_explained))
-            Toggle(profile.shareLink, { on -> core.store.updateDevice(h.address) { it.copy(shareLink = on) } })
+    val shared = remember(h.model, h.services, profile.shareLink) { core.shares(h, profile) }
+    val app = remember(h.model, h.services) { dev.mainstein.audwyn.bt.MakerApps.installed(context, h) }
+    val controls = h.busy || h.brand != null && h.brand.protocol != dev.mainstein.audwyn.bt.AirPodsParser.PROTOCOL
+    Expand(h.headphones && (shared || app != null || controls)) {
+        Card(padding = 0.dp) {
+            ListRow(
+                S(R.string.share_with_the_headsets_own_app),
+                when {
+                    shared && profile.shareLink == null -> S(R.string.share_auto_hint)
+                    shared -> S(R.string.share_on_hint)
+                    app != null -> S(R.string.maker_app_found, app.name)
+                    else -> S(R.string.share_off_hint)
+                },
+            ) {
+                InfoButton(S(R.string.share_with_the_headsets_own_app), S(R.string.share_explained))
+                Toggle(shared, { on -> core.store.updateDevice(h.address) { it.copy(shareLink = on) } })
+            }
         }
     }
 }
-
-private const val WEARABLE = "com.samsung.android.app.watchmanager"
 
 @Composable
 private fun ControlsCard(core: Core, extras: List<dev.mainstein.audwyn.bt.Extra>) {

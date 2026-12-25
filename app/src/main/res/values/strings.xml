@@ -5,6 +5,7 @@
     <string name="no_headset">No headset connected</string>
     <string name="tile_eq">Equalizer</string>
     <string name="tile_noise">Noise control</string>
+    <string name="open_audwyn">Open Audwyn</string>
     <string name="transparency">Transparency</string>
     <string name="off">Off</string>
     <string name="widget_description">Battery and noise control of your headset</string>
@@ -141,7 +142,7 @@
     <string name="no_model">No model</string>
     <string name="forget">Forget</string>
     <string name="headset_details">Headset details</string>
-    <string name="if_noise_control_or_the_case">If noise control or the case battery is missing for your model, share a report so support can be added. It holds the messages the headset sent while the app was open, without its address, and goes only where you send it.</string>
+    <string name="if_noise_control_or_the_case">If noise control or the case battery is missing for your model or doesn\'t work, share a report so that can be fixed. It holds the messages the headset sent while the app was open, without its address, and your phone\'s model, and goes only where you send it.</string>
     <string name="do_something_on_the_headset_then">Do something on the headset, then tap what you did. It marks the moment in the report.</string>
     <string name="opened_the_case">Opened the case</string>
     <string name="closed_the_case">Closed the case</string>
@@ -215,6 +216,7 @@
     <string name="the_headset_hasn_t_reported_noise">The headset hasn\'t reported noise control. If it has ANC, use its buttons or the maker\'s app.</string>
     <string name="not_available_for_this_model_yet">Not available for this model yet. Equalizer, battery and codec still work. Tools › Headset report shows what it offers.</string>
     <string name="shown_from_the_headset_switch_it">Shown from the headset. Switch it with a touch on the earbuds.</string>
+    <string name="noise_kept">The headset kept this mode. Many only switch while you wear them.</string>
     <string name="spatial_audio">Spatial audio</string>
     <string name="not_offered_for_this_headset_by">Not offered for this headset by your phone</string>
     <string name="on_with_head_tracking_available_change">On, with head tracking available. Change it in the headset\'s Bluetooth settings.</string>
@@ -447,9 +449,10 @@
     <string name="music_and_video">Music and video</string>
     <string name="share_with_the_headsets_own_app">Share with the headset\'s own app</string>
     <string name="share_on_hint">Audwyn uses the controls only while it is open</string>
-    <string name="share_off_hint">Turn on if Galaxy Wearable can\'t reach the earbuds</string>
-    <string name="galaxy_wearable_found">Galaxy Wearable is installed. Turn on so both apps work</string>
-    <string name="share_explained">Only one app at a time can talk to the earbuds\' controls. When this is on, Audwyn connects to them only while its screen is open and lets go a few seconds after you leave, so Galaxy Wearable or the maker\'s app can read the battery, update the firmware and change settings. Equalizer, per-app sound and the battery level from Android keep working all the time.</string>
+    <string name="share_auto_hint">This phone has earbud settings of its own, so Audwyn uses the controls only while it is open</string>
+    <string name="share_off_hint">Turn on if the maker\'s app or the phone\'s own settings can\'t reach the headset</string>
+    <string name="maker_app_found">%1$s is installed. Turn on so both apps work</string>
+    <string name="share_explained">Only one app at a time can talk to the headset\'s controls. When this is on, Audwyn connects to them only while its screen is open and lets go a few seconds after you leave. The maker\'s app, or the earbud settings built into some phones, can then read the battery, update the firmware and change settings. Equalizer, per-app sound and the battery level from Android keep working all the time. Switching noise control from the tile, with an app or on connecting needs Audwyn open.</string>
     <string name="wn_share_link">Galaxy Wearable and other makers\' apps can now work alongside Audwyn: turn on Share with the headset\'s own app on the Device screen.</string>
     <string name="wn_widget_more">The larger widget shows presets to switch with one tap and the song that is playing.</string>
     <string name="wn_model_search_owner">Model search ignores owner names such as “Alex\'s Galaxy Buds2”.</string>
@@ -465,6 +468,9 @@
     <string name="reset_explained">Its EQ, app rules, hearing test and other settings are cleared. It is connected, so it starts over with the defaults right away. This can\'t be undone.</string>
     <string name="retry">Try again</string>
     <string name="controls_not_connected">The headset\'s controls aren\'t connected.</string>
+    <string name="controls_busy">Another app or the phone\'s own earbud settings have the headset\'s controls right now. Close it there, then try again.</string>
+    <string name="controls_busy_app">%1$s most likely has the headset\'s controls right now. Close it, or force stop it in its app info, then try again.</string>
+    <string name="app_info">App info</string>
     <string name="wn_real_output">With a Bluetooth device and wired headphones both connected, the EQ follows the one that really plays (Android 13 and newer).</string>
     <string name="wn_retry_reset">Try again reconnects the headset\'s controls when they drop, and the connected headset can be reset to defaults in Settings.</string>
     <string name="wn_loud_warning">The hearing test warns you when the volume is high, and the app does less work when it starts.</string>
@@ -489,6 +495,7 @@
     <string name="limiter_night">Always on with night mode, which needs it to avoid distortion.</string>
     <string name="noise_when_it_connects">Noise control when it connects</string>
     <string name="noise_when_it_connects_text">Set once per connection, on headsets whose noise control Audwyn can change.</string>
+    <string name="needs_audwyn_open">The headset\'s controls are shared, so this only works while Audwyn is open.</string>
     <string name="airpods_battery">AirPods and Beats battery</string>
     <string name="airpods_battery_text">AirPods and many Beats announce their battery over Bluetooth. With the Nearby devices permission Audwyn can read it. Your location is never used.</string>
     <string name="notifications_off">Android holds these notifications back</string>
@@ -592,4 +599,11 @@
     <string name="wn_renamed">Headsets you gave another name in Android are recognised, with their controls and EQ.</string>
     <string name="wn_test_stops">The hearing test and the sound check go quiet when the headset disconnects or you leave the app.</string>
     <string name="wn_font">Texts are no longer cut off with a large system font, and screen readers say what each control is for.</string>
+    <string name="wn_oneplus">On OnePlus and OPPO earbuds, ANC, Transparency and Off now switch to the mode they say.</string>
+    <string name="wn_share_all">The maker\'s app and the phone\'s own earbud settings can work alongside Audwyn with every brand. On OnePlus, OPPO and realme phones this is on from the start.</string>
+    <string name="wn_says_why">Audwyn says when another app has the headset\'s controls, and when the headset stayed in its noise mode.</string>
+    <string name="wn_when_worn">The noise mode for connecting waits until you wear earbuds that only switch then.</string>
+    <string name="wn_reconnect">While the headset\'s controls reconnect, the noise buttons say so, and an app\'s noise mode follows once they are back.</string>
+    <string name="wn_codec_names">Codecs that only some phones have, such as LHDC, show their name.</string>
+    <string name="wn_link_crash">A rare crash while connecting to the headset\'s controls is fixed.</string>
 </resources>

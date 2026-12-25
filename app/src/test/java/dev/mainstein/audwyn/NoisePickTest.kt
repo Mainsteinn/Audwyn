@@ -16,44 +16,87 @@ class NoisePickTest {
     private val asks = HuaweiBuds()
     private val mute = SamsungBuds(SamsungBuds.NEWER)
 
+    private fun picked(mode: NoiseMode = NoiseMode.ANC, from: BrandState = off) = NoisePick().apply {
+        assertEquals(from.copy(noise = mode, noiseKept = false), start(mode, from, 1_000))
+    }
+
     @Test fun thePickStaysWhileTheHeadsetSwitches() {
-        val pick = NoisePick().apply { start(NoiseMode.ANC, 1_000) }
+        val pick = picked()
         // The old mode once more, then a battery level, then the new mode.
         assertEquals(NoiseMode.ANC, pick.after(off, 1_100).noise)
         val state = off.copy(noise = NoiseMode.ANC)
         assertEquals(NoiseMode.ANC, pick.after(pick.before(state).copy(left = 50), 1_200).noise)
         assertEquals(NoiseMode.ANC, pick.after(state, 1_300).noise)
         // Confirmed: nothing is asked, and what the wearer changes on the headset shows at once.
-        assertEquals(0, pick.settle(9_000, asks).first.size)
-        assertEquals(NoiseMode.OFF, pick.after(off, 1_400).noise)
+        assertEquals(0, pick.settle(9_000, asks, state).first.size)
+        assertEquals(off, pick.after(off, 1_400))
     }
 
     @Test fun aRefusedPickIsAskedAbout() {
-        val pick = NoisePick().apply { start(NoiseMode.ANC, 1_000) }
+        val pick = picked()
+        val state = off.copy(noise = NoiseMode.ANC)
         pick.after(off, 1_100)
         // Something else the headset says is no confirmation.
-        pick.after(pick.before(off.copy(noise = NoiseMode.ANC)).copy(left = 50), 1_200)
-        assertEquals(0, pick.settle(3_499, asks).first.size)
-        assertEquals(1, pick.settle(3_500, asks).first.size)
-        // Asked once, and the answer is taken as it is.
-        assertEquals(0, pick.settle(4_500, asks).first.size)
-        assertEquals(NoiseMode.OFF, pick.after(off, 3_600).noise)
+        pick.after(pick.before(state).copy(left = 50), 1_200)
+        assertEquals(0, pick.settle(3_499, asks, state).first.size)
+        assertEquals(1, pick.settle(3_500, asks, state).first.size)
+        // Asked once, and the answer is taken as it is, with a word about it.
+        assertEquals(0, pick.settle(4_500, asks, state).first.size)
+        assertEquals(off.copy(noiseKept = true), pick.after(off, 3_600))
+    }
+
+    @Test fun theAnswerCanStillConfirmThePick() {
+        val pick = picked()
+        val state = off.copy(noise = NoiseMode.ANC)
+        pick.after(off, 1_100)
+        pick.settle(3_500, asks, state)
+        assertEquals(state, pick.after(pick.before(state).copy(noise = NoiseMode.ANC), 3_600))
+        assertEquals(off, pick.after(off, 3_700))
+    }
+
+    @Test fun oneThatNeverAnswersKeepsNobodyWaiting() {
+        val pick = picked()
+        val state = off.copy(noise = NoiseMode.ANC)
+        pick.settle(3_500, asks, state)
+        // Only the battery is reported from here on; the pick is all there is to show.
+        assertEquals(state.copy(left = 50), pick.after(pick.before(state).copy(left = 50), 3_600))
+        // A minute later the wearer switches it off on the headset. That is no refusal.
+        assertEquals(off, pick.after(off, 60_000))
+    }
+
+    @Test fun aHeadsetThatSaysNoIsBelievedAtOnce() {
+        val pick = picked()
+        val state = off.copy(noise = NoiseMode.ANC)
+        // "No" alone: back to what was on before.
+        val kept = pick.after(pick.before(state).copy(noiseKept = true), 1_050)
+        assertEquals(off.copy(noiseKept = true), kept)
+        // Its battery changes nothing about that, the mode does, whoever changed it.
+        assertEquals(kept.copy(left = 40), pick.after(pick.before(kept).copy(left = 40), 1_100))
+        assertEquals(state, pick.after(pick.before(kept).copy(noise = NoiseMode.ANC), 9_000))
+        // And the next pick starts with a clean slate.
+        assertEquals(state, pick.start(NoiseMode.ANC, kept, 9_500))
+    }
+
+    @Test fun aQuickSecondPickGoesBackToWhatWasOnBeforeTheFirst() {
+        val pick = picked()
+        val second = pick.start(NoiseMode.TRANSPARENCY, off.copy(noise = NoiseMode.ANC), 1_200)
+        assertEquals(NoiseMode.OFF, pick.after(pick.before(second).copy(noiseKept = true), 1_300).noise)
     }
 
     @Test fun oneThatCantBeAskedShowsWhatItReported() {
-        val refused = NoisePick().apply { start(NoiseMode.ANC, 1_000) }
+        val state = off.copy(noise = NoiseMode.ANC)
+        val refused = picked()
         refused.after(off, 1_100)
-        assertEquals(NoiseMode.OFF, refused.settle(3_500, mute).second)
-        assertNull(refused.settle(4_500, mute).second)
+        assertEquals(off.copy(noiseKept = true), refused.settle(3_500, mute, state).second)
+        assertNull(refused.settle(4_500, mute, state).second)
         // One that says nothing at all is believed to have switched.
-        val silent = NoisePick().apply { start(NoiseMode.ANC, 1_000) }
-        assertNull(silent.settle(3_500, mute).second)
+        assertNull(picked().settle(3_500, mute, state).second)
     }
 
     @Test fun aLateAnswerOrALostModeEndsTheWait() {
-        val late = NoisePick().apply { start(NoiseMode.ANC, 1_000) }
-        assertEquals(NoiseMode.OFF, late.after(off, 3_600).noise)
-        val gone = NoisePick().apply { start(NoiseMode.ANC, 1_000) }
-        assertEquals(NoiseMode.OFF, gone.after(off.copy(noiseModes = listOf(NoiseMode.OFF, NoiseMode.TRANSPARENCY)), 1_100).noise)
+        assertEquals(off.copy(noiseKept = true), picked().after(off, 3_600))
+        assertEquals(NoiseMode.OFF, picked().after(off.copy(noiseModes = listOf(NoiseMode.OFF, NoiseMode.TRANSPARENCY)), 1_100).noise)
+        // A new connection starts over.
+        assertEquals(off, picked().apply { clear() }.after(off, 1_100))
     }
 }

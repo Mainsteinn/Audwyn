@@ -36,7 +36,7 @@ object FuzzTargets {
         { SoundcoreBuds.forName("soundcore life q30", emptyList()) }, { SoundcoreBuds.forName("soundcore new", emptyList()) },
         { OppoBuds() }, { HuaweiBuds() }, { HuaweiBuds(HuaweiBuds.Kind.ONE_BATTERY) }, { SennheiserGaia() }, { BoseBmap() }, { JabraHeadset() },
         { BaseusBuds() }, { OneMoreSonoFlow() }, { UgreenHiTune() }, { LegacyGaia.earfun() }, { LegacyGaia.soundpeats() },
-        { JblProtocol4() }, { QualcommGaia(ble = true) },
+        { JblProtocol4() }, { QualcommGaia(ble = true) }, { OppoBuds("realme buds") },
     )
 
     /** Two more than the protocols: the AirPods broadcast parser, which anyone nearby can feed, and EQ text from files. */

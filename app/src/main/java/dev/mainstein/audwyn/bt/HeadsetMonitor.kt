@@ -35,13 +35,21 @@ data class Headset(
     val link: String? = null,
     /** True while a control link is still being tried, so the UI can say it is connecting. */
     val linking: Boolean = false,
+    /** True when the headset's own controls couldn't be opened although it has them: most likely another app holds them. */
+    val busy: Boolean = false,
     /** False for car stereos, radios, speakers and other devices that aren't worn: they are only shown, never controlled. */
     val headphones: Boolean = true,
     /** What the model is recognised by: the headset's own name, which the user may have replaced in Android's settings. */
     val model: String = name,
 ) {
-    /** Whether trying the control link again makes sense: it was lost, or nothing answered. */
-    val canRetry: Boolean get() = headphones && !linking && link != null && link != HeadsetMonitor.HELD && (brand == null || link.endsWith(LOST))
+    /** Whether trying the control link again makes sense: it was lost, taken by another app, or nothing answered. */
+    val canRetry: Boolean get() = headphones && !linking && link != null && link != HeadsetMonitor.HELD && (brand == null || busy || lost)
+
+    /** Whether a control link that worked is gone for good. */
+    val lost: Boolean get() = link?.endsWith(LOST) == true
+
+    /** The noise modes the headset can be switched to right now, or null: it has none, only shows them, or isn't reached. */
+    val switchable: List<NoiseMode>? get() = brand?.takeIf { it.noiseSettable && !linking && !lost }?.noiseModes?.ifEmpty { null }
 
     companion object { internal const val LOST = "connection lost" }
 }
@@ -87,7 +95,7 @@ class HeadsetMonitor(private val context: Context) {
         if (holdLink == on) return
         holdLink = on
         closeLink()
-        if (on) _headset.update { h -> h?.copy(brand = null, link = HELD, linking = false) }
+        if (on) _headset.update { h -> h?.copy(brand = null, link = HELD, linking = false, busy = false) }
         if (started) refresh()
         updateScan()
     }
@@ -145,13 +153,18 @@ class HeadsetMonitor(private val context: Context) {
                     if (info != null) _headset.update { h -> if (h != null && h.address == device.address) h.copy(codec = info) else h }
                 }
                 BluetoothDevice.ACTION_UUID -> servicesFound(device)
-                BluetoothDevice.ACTION_ALIAS_CHANGED, BluetoothDevice.ACTION_NAME_CHANGED -> {
-                    _headset.update { h -> if (h != null && h.address == device.address) h.copy(name = nameOf(device), model = modelOf(device)) else h }
-                    // The name can arrive after the connection, and only AirPods are listened to.
-                    updateScan()
-                }
+                BluetoothDevice.ACTION_ALIAS_CHANGED, BluetoothDevice.ACTION_NAME_CHANGED -> named(device)
             }
         }
+    }
+
+    /** A name can arrive after the connection. The protocols to try and the listening to AirPods depend on it. */
+    private fun named(device: BluetoothDevice) {
+        val before = _headset.value?.takeIf { it.address == device.address } ?: return
+        val model = modelOf(device)
+        _headset.update { h -> if (h != null && h.address == device.address) h.copy(name = nameOf(device), model = model) else h }
+        // Until a protocol answered, those that were tried, or are about to be, were chosen without the name.
+        if (before.model != model && before.brand == null && before.headphones && before.link != HELD) restart(device) else updateScan()
     }
 
     private fun check() = Build.VERSION.SDK_INT < 31 ||
@@ -236,7 +249,7 @@ class HeadsetMonitor(private val context: Context) {
 
     private fun restart(device: BluetoothDevice) {
         closeLink()
-        _headset.update { h -> if (h != null && h.address == device.address) h.copy(brand = null, link = null, linking = false) else h }
+        _headset.update { h -> if (h != null && h.address == device.address) h.copy(brand = null, link = null, linking = false, busy = false) else h }
         select(device)
         updateScan()
     }
@@ -327,7 +340,7 @@ class HeadsetMonitor(private val context: Context) {
                     sdpWaiting = device.address
                     runCatching { device.fetchUuidsWithSdp() }
                 }
-                startLink(device, order, rfcomm)
+                startLink(device, order, rfcomm, uuids)
             }
             if (wait <= 0) begin()
             else pendingLink = Runnable { pendingLink = null; begin() }.also { main.postDelayed(it, wait) }
@@ -335,21 +348,22 @@ class HeadsetMonitor(private val context: Context) {
     }
 
     /** Starts the first transport in [order]; when it gives up, the next one. */
-    private fun startLink(device: BluetoothDevice, order: List<Int>, rfcomm: List<() -> BrandProtocol>) {
+    private fun startLink(device: BluetoothDevice, order: List<Int>, rfcomm: List<() -> BrandProtocol>, uuids: List<java.util.UUID>, busy: Boolean = false) {
         if (linkAddress != device.address) return
         val kind = order.firstOrNull()
         if (kind == null) {
-            _headset.update { h -> if (h != null && h.address == device.address) h.copy(link = "No control protocol answered", linking = false) else h }
+            _headset.update { h -> if (h != null && h.address == device.address) h.copy(link = "No control protocol answered", linking = false, busy = busy) else h }
             return
         }
         val rest = order.drop(1)
-        if (kind == RFCOMM && rfcomm.isEmpty()) { startLink(device, rest, rfcomm); return }
+        if (kind == RFCOMM && rfcomm.isEmpty()) { startLink(device, rest, rfcomm, uuids, busy); return }
         var self: ControlLink? = null
         // A closed link's reader can still post one last update: only the current link may change the headset.
-        val onStatus: (String, Boolean) -> Unit = { status, trying -> main.post { if (link === self) _headset.update { h -> if (h != null && h.address == device.address) h.copy(link = status, linking = trying) else h } } }
+        val onStatus: (LinkStatus) -> Unit = { s -> main.post { if (link === self) _headset.update { h -> if (h != null && h.address == device.address) h.copy(link = s.text, linking = s.trying, busy = s.busy) else h } } }
         val onState: (BrandState) -> Unit = { state -> main.post { if (link === self) _headset.update { h -> if (h != null && h.address == device.address) h.copy(brand = state) else h } } }
-        val onGiveUp: () -> Unit = { main.post { if (link === self) { self?.close(); link = null; startLink(device, rest, rfcomm) } } }
-        val l = if (kind == RFCOMM) RfcommLink(device, rfcomm, onStatus, onState, log, onGiveUp)
+        // What the next transport can't do better: controls that another app has stay the reason when nothing answers.
+        val onGiveUp: () -> Unit = { main.post { if (link === self) { self?.close(); link = null; startLink(device, rest, rfcomm, uuids, busy || _headset.value?.busy == true) } } }
+        val l = if (kind == RFCOMM) RfcommLink(device, rfcomm, uuids, onStatus, onState, log, onGiveUp)
         else GattLink(context, device, Brands.gattCandidates(), onStatus, onState, log, onGiveUp)
         self = l
         link = l

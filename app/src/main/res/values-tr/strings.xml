@@ -5,6 +5,7 @@
     <string name="no_headset">Bağlı kulaklık yok</string>
     <string name="tile_eq">Ekolayzır</string>
     <string name="tile_noise">Gürültü kontrolü</string>
+    <string name="open_audwyn">Audwyn\'i aç</string>
     <string name="transparency">Ortam sesi</string>
     <string name="off">Kapalı</string>
     <string name="widget_description">Kulaklığının pili ve gürültü kontrolü</string>
@@ -141,7 +142,7 @@
     <string name="no_model">Model yok</string>
     <string name="forget">Unut</string>
     <string name="headset_details">Kulaklık ayrıntıları</string>
-    <string name="if_noise_control_or_the_case">Modelin için gürültü kontrolü ya da kutu pili eksikse, desteğin eklenebilmesi için bir rapor paylaş. Rapor, uygulama açıkken kulaklığın gönderdiği mesajları adresi olmadan içerir ve yalnızca senin gönderdiğin yere gider.</string>
+    <string name="if_noise_control_or_the_case">Modelin için gürültü kontrolü ya da kutu pili eksikse veya çalışmıyorsa, düzeltilebilmesi için bir rapor paylaş. Rapor, uygulama açıkken kulaklığın gönderdiği mesajları adresi olmadan, bir de telefonunun modelini içerir ve yalnızca senin gönderdiğin yere gider.</string>
     <string name="do_something_on_the_headset_then">Kulaklıkta bir şey yap, sonra ne yaptığına dokun. Bu, raporda o anı işaretler.</string>
     <string name="opened_the_case">Kutuyu açtım</string>
     <string name="closed_the_case">Kutuyu kapattım</string>
@@ -215,6 +216,7 @@
     <string name="the_headset_hasn_t_reported_noise">Kulaklık gürültü kontrolünü bildirmedi. ANC varsa tuşlarını ya da üreticinin uygulamasını kullan.</string>
     <string name="not_available_for_this_model_yet">Bu model için henüz yok. Ekolayzır, pil ve kodek yine çalışır. Araçlar › Kulaklık raporu neler sunduğunu gösterir.</string>
     <string name="shown_from_the_headset_switch_it">Kulaklıktan okunuyor. Kulaklığa dokunarak değiştir.</string>
+    <string name="noise_kept">Kulaklık bu modda kaldı. Birçoğu yalnızca kulağındayken mod değiştirir.</string>
     <string name="spatial_audio">Uzamsal ses</string>
     <string name="not_offered_for_this_headset_by">Telefonun bu kulaklık için sunmuyor</string>
     <string name="on_with_head_tracking_available_change">Açık, baş takibi kullanılabilir. Kulaklığın Bluetooth ayarlarından değiştir.</string>
@@ -447,9 +449,10 @@
     <string name="music_and_video">Müzik ve video</string>
     <string name="share_with_the_headsets_own_app">Kulaklığın kendi uygulamasıyla paylaş</string>
     <string name="share_on_hint">Audwyn kontrolleri yalnızca açıkken kullanır</string>
-    <string name="share_off_hint">Galaxy Wearable kulaklığa ulaşamıyorsa aç</string>
-    <string name="galaxy_wearable_found">Galaxy Wearable kurulu. İki uygulama da çalışsın diye aç</string>
-    <string name="share_explained">Kulaklığın kontrollerine aynı anda yalnızca bir uygulama bağlanabilir. Bu açıkken Audwyn kontrollere yalnızca ekranı açıkken bağlanır ve sen çıktıktan birkaç saniye sonra bırakır. Böylece Galaxy Wearable ya da üreticinin uygulaması pili okuyabilir, yazılımı güncelleyebilir ve ayarları değiştirebilir. Ekolayzır, uygulamaya göre ses ve Android\'in gösterdiği pil seviyesi her zaman çalışmaya devam eder.</string>
+    <string name="share_auto_hint">Bu telefonun kendi kulaklık ayarları var, bu yüzden Audwyn kontrolleri yalnızca açıkken kullanır</string>
+    <string name="share_off_hint">Üreticinin uygulaması ya da telefonun kendi ayarları kulaklığa ulaşamıyorsa aç</string>
+    <string name="maker_app_found">%1$s kurulu. İki uygulama da çalışsın diye aç</string>
+    <string name="share_explained">Kulaklığın kontrollerine aynı anda yalnızca bir uygulama bağlanabilir. Bu açıkken Audwyn kontrollere yalnızca ekranı açıkken bağlanır ve sen çıktıktan birkaç saniye sonra bırakır. Böylece üreticinin uygulaması ya da bazı telefonların içindeki kulaklık ayarları pili okuyabilir, yazılımı güncelleyebilir ve ayarları değiştirebilir. Ekolayzır, uygulamaya göre ses ve Android\'in gösterdiği pil seviyesi her zaman çalışmaya devam eder. Gürültü kontrolünün kutucuktan, bir uygulamayla ya da bağlanınca değişmesi içinse Audwyn\'in açık olması gerekir.</string>
     <string name="wn_share_link">Galaxy Wearable ve diğer üretici uygulamaları artık Audwyn ile birlikte çalışabilir: Cihaz ekranında Kulaklığın kendi uygulamasıyla paylaş seçeneğini aç.</string>
     <string name="wn_widget_more">Büyük widget tek dokunuşla geçilen presetleri ve çalan şarkıyı gösterir.</string>
     <string name="wn_model_search_owner">Model arama “Ali adlı kişiye ait Galaxy Buds2” gibi sahip adlarını yok sayar.</string>
@@ -465,6 +468,9 @@
     <string name="reset_explained">EQ\'su, uygulama kuralları, işitme testi ve diğer ayarları silinir. Kulaklık bağlı olduğu için hemen varsayılan ayarlarla yeniden başlar. Bu geri alınamaz.</string>
     <string name="retry">Yeniden dene</string>
     <string name="controls_not_connected">Kulaklığın kontrollerine bağlı değil.</string>
+    <string name="controls_busy">Kulaklığın kontrolleri şu an başka bir uygulamada ya da telefonun kendi kulaklık ayarlarında. Orayı kapat, sonra yeniden dene.</string>
+    <string name="controls_busy_app">Kulaklığın kontrolleri şu an büyük olasılıkla %1$s uygulamasında. Onu kapat ya da uygulama bilgilerinden durmaya zorla, sonra yeniden dene.</string>
+    <string name="app_info">Uygulama bilgileri</string>
     <string name="wn_real_output">Bluetooth cihazı ve kablolu kulaklık birlikte bağlıyken EQ, sesin gerçekten çıktığı cihazı izler (Android 13 ve üstü).</string>
     <string name="wn_retry_reset">Kulaklığın kontrolleri koptuğunda Yeniden dene ile bağlanabilir, bağlı kulaklığı Ayarlar\'dan varsayılana sıfırlayabilirsin.</string>
     <string name="wn_loud_warning">İşitme testi, ses yüksekken seni uyarır. Uygulama açılışta daha az iş yapar.</string>
@@ -489,6 +495,7 @@
     <string name="limiter_night">Gece modunda hep açıktır, bozulmayı önlemek için gereklidir.</string>
     <string name="noise_when_it_connects">Bağlandığında gürültü kontrolü</string>
     <string name="noise_when_it_connects_text">Her bağlantıda bir kez ayarlanır; gürültü kontrolü Audwyn\'den değiştirilebilen kulaklıklarda çalışır.</string>
+    <string name="needs_audwyn_open">Kulaklığın kontrolleri paylaşıldığı için bu yalnızca Audwyn açıkken çalışır.</string>
     <string name="airpods_battery">AirPods ve Beats pili</string>
     <string name="airpods_battery_text">AirPods ve birçok Beats kulaklık pilini Bluetooth ile duyurur. Yakındaki cihazlar izniyle Audwyn bunu okuyabilir. Konumun hiçbir zaman kullanılmaz.</string>
     <string name="notifications_off">Bu bildirimleri Android engelliyor</string>
@@ -592,4 +599,11 @@
     <string name="wn_renamed">Android\'de adını değiştirdiğin kulaklıklar da tanınıyor; kontrolleri ve EQ\'su çalışıyor.</string>
     <string name="wn_test_stops">Kulaklık bağlantısı kesilince veya uygulamadan çıkınca işitme testi ve ses kontrolü susuyor.</string>
     <string name="wn_font">Büyük yazı boyutunda metinler artık kesilmiyor, ekran okuyucular her kontrolün ne işe yaradığını söylüyor.</string>
+    <string name="wn_oneplus">OnePlus ve OPPO kulaklıklarda ANC, Ortam sesi ve Kapalı artık üzerinde yazan modu açıyor.</string>
+    <string name="wn_share_all">Üreticinin uygulaması ve telefonun kendi kulaklık ayarları artık her markada Audwyn ile birlikte çalışabiliyor. OnePlus, OPPO ve realme telefonlarda bu baştan açık.</string>
+    <string name="wn_says_why">Kulaklığın kontrolleri başka bir uygulamadaysa ya da kulaklık modunu değiştirmediyse Audwyn bunu söylüyor.</string>
+    <string name="wn_when_worn">Bağlanınca açılacak gürültü modu, yalnızca kulaktayken mod değiştiren kulaklıklarda takmanı bekliyor.</string>
+    <string name="wn_reconnect">Kulaklığın kontrolleri yeniden bağlanırken gürültü düğmeleri bunu gösteriyor; uygulamaya özel mod da bağlantı gelince uygulanıyor.</string>
+    <string name="wn_codec_names">LHDC gibi yalnızca bazı telefonlarda olan kodekler adıyla görünüyor.</string>
+    <string name="wn_link_crash">Kulaklığın kontrollerine bağlanırken seyrek görülen bir çökme giderildi.</string>
 </resources>

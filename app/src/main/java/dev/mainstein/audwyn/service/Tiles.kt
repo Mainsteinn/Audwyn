@@ -1,13 +1,18 @@
 package dev.mainstein.audwyn.service
 
+import android.annotation.SuppressLint
+import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.graphics.drawable.Icon
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import dev.mainstein.audwyn.Core
 import dev.mainstein.audwyn.R
+import dev.mainstein.audwyn.bt.HeadsetMonitor
 import dev.mainstein.audwyn.bt.NoiseMode
+import dev.mainstein.audwyn.ui.MainActivity
 
 /** Quick Settings tile that turns the EQ on or off for the connected headset. */
 class EqTileService : TileService() {
@@ -57,22 +62,32 @@ class NoiseTileService : TileService() {
 
     override fun onClick() {
         val core = Core.get(this)
-        val b = core.monitor.headset.value?.brand ?: return
-        if (b.noiseModes.isEmpty() || !b.noiseSettable) return
-        val i = b.noiseModes.indexOf(b.noise)
-        val target = b.noiseModes[(i + 1) % b.noiseModes.size]
+        val h = core.monitor.headset.value ?: return
+        if (h.link == HeadsetMonitor.HELD) { openAudwyn(); return }
+        val modes = h.switchable ?: return
+        val target = modes[(modes.indexOf(h.brand?.noise) + 1) % modes.size]
         core.monitor.setNoise(target)
         render(target) // show the pick now; the headset's answer arrives a moment later
     }
 
+    /** While the controls are shared with the headset's own app, Audwyn only has them on screen. */
+    @SuppressLint("StartActivityAndCollapseDeprecated")
+    private fun openAudwyn() {
+        val open = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (android.os.Build.VERSION.SDK_INT >= 34) startActivityAndCollapse(PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE))
+        else @Suppress("DEPRECATION") startActivityAndCollapse(open)
+    }
+
     private fun render(pick: NoiseMode? = null) {
         val tile = qsTile ?: return
-        val b = Core.get(this).monitor.headset.value?.brand
+        val h = Core.get(this).monitor.headset.value
+        val held = h?.link == HeadsetMonitor.HELD
+        val b = h?.brand
         val mode = pick ?: b?.noise
         tile.label = getString(R.string.tile_noise)
-        if (android.os.Build.VERSION.SDK_INT >= 29) tile.subtitle = when (mode) { NoiseMode.ANC -> "ANC"; NoiseMode.TRANSPARENCY -> getString(R.string.transparency); NoiseMode.OFF -> getString(R.string.off); null -> "" }
+        if (android.os.Build.VERSION.SDK_INT >= 29) tile.subtitle = when (mode) { NoiseMode.ANC -> "ANC"; NoiseMode.TRANSPARENCY -> getString(R.string.transparency); NoiseMode.OFF -> getString(R.string.off); null -> if (held) getString(R.string.open_audwyn) else "" }
         tile.icon = Icon.createWithResource(this, when (mode) { NoiseMode.TRANSPARENCY -> R.drawable.ic_transparency; NoiseMode.OFF -> R.drawable.ic_noise_off; else -> R.drawable.ic_anc })
-        tile.state = when { b == null || b.noiseModes.isEmpty() || !b.noiseSettable -> Tile.STATE_UNAVAILABLE; mode == NoiseMode.ANC || mode == NoiseMode.TRANSPARENCY -> Tile.STATE_ACTIVE; else -> Tile.STATE_INACTIVE }
+        tile.state = when { held -> Tile.STATE_INACTIVE; h?.switchable == null -> Tile.STATE_UNAVAILABLE; mode == NoiseMode.ANC || mode == NoiseMode.TRANSPARENCY -> Tile.STATE_ACTIVE; else -> Tile.STATE_INACTIVE }
         tile.updateTile()
     }
 }

@@ -1,0 +1,6 @@
+- OnePlus and OPPO earbuds: ANC, Transparency and Off switch to the right mode
+- Share the controls with the maker's app on every brand; on from the start on OnePlus, OPPO and realme phones
+- Audwyn says when another app has the controls or the headset stayed in its mode
+- The noise mode for connecting waits until you wear the earbuds
+- Codecs such as LHDC show their name
+- A rare crash while connecting is fixed

@@ -337,7 +337,7 @@ fun EqScreen(core: Core) {
                         }
                     }
                 }
-                if (!address.startsWith("wired:")) ConnectNoiseCard(core, address, profile.connectNoise) { m -> update { it.copy(connectNoise = m) } }
+                if (!address.startsWith("wired:")) ConnectNoiseCard(core, address, profile) { m -> update { it.copy(connectNoise = m) } }
             }
             3 -> PerAppSection(core)
             else -> {
@@ -473,8 +473,9 @@ internal fun noiseChoices(headset: Headset?, address: String, chosen: NoiseMode?
 
 /** The noise mode to set once when a Bluetooth headset connects. */
 @Composable
-private fun ConnectNoiseCard(core: Core, address: String, chosen: NoiseMode?, onPick: (NoiseMode?) -> Unit) {
+private fun ConnectNoiseCard(core: Core, address: String, profile: DeviceProfile, onPick: (NoiseMode?) -> Unit) {
     val headset by core.monitor.headset.collectAsState()
+    val chosen = profile.connectNoise
     val modes = noiseChoices(headset, address, chosen)
     if (modes.isEmpty()) return
     Card(padding = 0.dp) {
@@ -483,7 +484,17 @@ private fun ConnectNoiseCard(core: Core, address: String, chosen: NoiseMode?, on
             Chip(S(R.string.leave), chosen == null) { onPick(null) }
             modes.forEach { m -> Chip(noiseLabel(m), chosen == m) { onPick(m) } }
         }
+        Expand(chosen != null && sharesControls(core, headset, address, profile)) {
+            Sub(S(R.string.needs_audwyn_open), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp))
+        }
     }
+}
+
+/** Whether noise control only switches while Audwyn is open, because the controls are shared with the maker's app. */
+@Composable
+internal fun sharesControls(core: Core, headset: Headset?, address: String, profile: DeviceProfile): Boolean {
+    val h = headset?.takeIf { it.address == address } ?: Headset(address, profile.name)
+    return remember(h.model, h.services, profile.shareLink) { core.shares(h, profile) }
 }
 
 @Composable

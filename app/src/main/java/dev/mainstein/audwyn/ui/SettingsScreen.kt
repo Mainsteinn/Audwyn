@@ -374,7 +374,7 @@ internal fun HeadsetReportCard(core: Core) {
             }
             Spacer(Modifier.height(6.dp))
             fun report() = buildString {
-                append("Audwyn ").append(BuildConfig.VERSION_NAME).append(" · Android ").append(android.os.Build.VERSION.RELEASE).append('\n')
+                append("Audwyn ").append(BuildConfig.VERSION_NAME).append(" · Android ").append(android.os.Build.VERSION.RELEASE).append(" · ").append(android.os.Build.MANUFACTURER).append(' ').append(android.os.Build.MODEL).append('\n')
                 append(details).append("\n\nTraffic (oldest first):\n")
                 core.monitor.log.snapshot().forEach { append(it).append('\n') }
             }

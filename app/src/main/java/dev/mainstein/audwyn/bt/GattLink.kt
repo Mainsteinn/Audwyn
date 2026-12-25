@@ -25,8 +25,7 @@ class GattLink(
     private val context: Context,
     private val device: BluetoothDevice,
     private val candidates: List<() -> BrandProtocol>,
-    /** The link status in English (for the headset report), and whether it is still trying to connect. */
-    private val onStatus: (String, Boolean) -> Unit,
+    private val onStatus: (LinkStatus) -> Unit,
     private val onState: (BrandState) -> Unit,
     private val log: LinkLog,
     private val onGiveUp: () -> Unit = {},
@@ -66,7 +65,7 @@ class GattLink(
     }
 
     override fun start() {
-        onStatus("Trying Bluetooth LE…", true)
+        onStatus(LinkStatus("Trying Bluetooth LE…", trying = true))
         log.event("LE: connecting")
         worker.post { connect() }
         worker.postDelayed(ticker, 1_000)
@@ -91,11 +90,8 @@ class GattLink(
         synchronized(lock) {
             val p = protocol ?: return@later
             if (writeChar == null || !state.noiseSettable || mode !in state.noiseModes) return@later
-            val frames = runCatching { p.setNoise(mode, state) }.getOrDefault(emptyList())
-            if (frames.isEmpty()) return@later
-            send(frames)
-            pick.start(mode, monotonicMs())
-            state = state.copy(noise = mode)
+            send(runCatching { p.setNoise(mode, state) }.getOrDefault(emptyList()))
+            state = pick.start(mode, state, monotonicMs())
             onState(state)
         }
     }
@@ -144,9 +140,9 @@ class GattLink(
             val p = protocol ?: return
             if (writeChar == null) return
             send(runCatching { p.tick(now) }.getOrDefault(emptyList()))
-            val (ask, mode) = pick.settle(now, p)
+            val (ask, kept) = pick.settle(now, p, state)
             send(ask)
-            if (mode != null) { state = state.copy(noise = mode); onState(state) }
+            if (kept != null) { state = kept; onState(state) }
         }
     }
 
@@ -216,8 +212,9 @@ class GattLink(
 
     private fun use(g: BluetoothGatt, p: BrandProtocol, spec: GattSpec, notify: List<BluetoothGattCharacteristic>, w: BluetoothGattCharacteristic) {
         log.event("LE: using ${p.name}")
-        onStatus("Trying ${p.name}…", true)
+        onStatus(LinkStatus("Trying ${p.name}…", trying = true))
         protocol = p
+        pick.clear()
         writeChar = w
         confirmed = false
         openedAt = monotonicMs()
@@ -247,7 +244,7 @@ class GattLink(
             if (next == null) return
             if (!confirmed) {
                 confirmed = true; everConfirmed = true
-                onStatus(p.name, false)
+                onStatus(LinkStatus(p.name))
             }
             state = pick.after(next, monotonicMs()).present()
             onState(state)
@@ -315,9 +312,10 @@ class GattLink(
             closed = true
             worker.removeCallbacksAndMessages(null)
             thread.quitSafely()
-            onStatus("Bluetooth LE: ${Headset.LOST}", false)
+            onStatus(LinkStatus("Bluetooth LE: ${Headset.LOST}"))
             return
         }
+        onStatus(LinkStatus("Bluetooth LE: reconnecting…", trying = true))
         reconnectLater(wait)
     }
 

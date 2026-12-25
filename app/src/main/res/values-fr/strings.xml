@@ -5,6 +5,7 @@
     <string name="no_headset">Aucun casque connecté</string>
     <string name="tile_eq">Égaliseur</string>
     <string name="tile_noise">Contrôle du bruit</string>
+    <string name="open_audwyn">Ouvrir Audwyn</string>
     <string name="transparency">Transparence</string>
     <string name="off">Désactivé</string>
     <string name="widget_description">Batterie et contrôle du bruit de votre casque</string>
@@ -141,7 +142,7 @@
     <string name="no_model">Aucun modèle</string>
     <string name="forget">Oublier</string>
     <string name="headset_details">Détails du casque</string>
-    <string name="if_noise_control_or_the_case">Si le contrôle du bruit ou la batterie du boîtier manque pour votre modèle, partagez un rapport pour que la prise en charge puisse être ajoutée. Il contient les messages envoyés par le casque pendant que l\'appli était ouverte, sans son adresse, et ne va que là où vous l\'envoyez.</string>
+    <string name="if_noise_control_or_the_case">Si le contrôle du bruit ou la batterie du boîtier manque ou ne fonctionne pas pour votre modèle, partagez un rapport pour que cela puisse être corrigé. Il contient les messages envoyés par le casque pendant que l\'appli était ouverte, sans son adresse, et le modèle de votre téléphone, et ne va que là où vous l\'envoyez.</string>
     <string name="do_something_on_the_headset_then">Faites une action sur le casque, puis touchez ce que vous avez fait. Cela marque l\'instant dans le rapport.</string>
     <string name="opened_the_case">Boîtier ouvert</string>
     <string name="closed_the_case">Boîtier fermé</string>
@@ -215,6 +216,7 @@
     <string name="the_headset_hasn_t_reported_noise">Le casque n\'a pas indiqué de contrôle du bruit. S\'il a l\'ANC, utilisez ses boutons ou l\'appli du fabricant.</string>
     <string name="not_available_for_this_model_yet">Pas encore disponible pour ce modèle. L\'égaliseur, la batterie et le codec fonctionnent quand même. Outils › Rapport du casque montre ce qu\'il propose.</string>
     <string name="shown_from_the_headset_switch_it">Affiché depuis le casque. Changez-le d\'une touche sur les écouteurs.</string>
+    <string name="noise_kept">Le casque est resté dans ce mode. Beaucoup n\'en changent que lorsque vous les portez.</string>
     <string name="spatial_audio">Audio spatial</string>
     <string name="not_offered_for_this_headset_by">Non proposé pour ce casque par votre téléphone</string>
     <string name="on_with_head_tracking_available_change">Activé, avec suivi de la tête disponible. Modifiez-le dans les réglages Bluetooth du casque.</string>
@@ -447,9 +449,10 @@
     <string name="music_and_video">Musique et vidéo</string>
     <string name="share_with_the_headsets_own_app">Partager avec l\'app du fabricant</string>
     <string name="share_on_hint">Audwyn utilise les commandes seulement quand il est ouvert</string>
-    <string name="share_off_hint">À activer si Galaxy Wearable n\'atteint pas les écouteurs</string>
-    <string name="galaxy_wearable_found">Galaxy Wearable est installé. Activez pour que les deux apps fonctionnent</string>
-    <string name="share_explained">Une seule app à la fois peut piloter les commandes des écouteurs. Quand cette option est activée, Audwyn s\'y connecte seulement quand son écran est ouvert et les libère quelques secondes après votre départ. Galaxy Wearable ou l\'app du fabricant peut alors lire la batterie, mettre à jour le firmware et changer les réglages. L\'égaliseur, le son par app et le niveau de batterie d\'Android fonctionnent toujours.</string>
+    <string name="share_auto_hint">Ce téléphone a ses propres réglages d\'écouteurs, donc Audwyn utilise les commandes seulement quand il est ouvert</string>
+    <string name="share_off_hint">À activer si l\'app du fabricant ou les réglages du téléphone n\'atteignent pas le casque</string>
+    <string name="maker_app_found">%1$s est installé. Activez pour que les deux apps fonctionnent</string>
+    <string name="share_explained">Une seule app à la fois peut piloter les commandes du casque. Quand cette option est activée, Audwyn s\'y connecte seulement quand son écran est ouvert et les libère quelques secondes après votre départ. L\'app du fabricant, ou les réglages d\'écouteurs intégrés à certains téléphones, peut alors lire la batterie, mettre à jour le firmware et changer les réglages. L\'égaliseur, le son par app et le niveau de batterie d\'Android fonctionnent toujours. Pour changer le contrôle du bruit depuis la tuile, avec une app ou à la connexion, Audwyn doit être ouvert.</string>
     <string name="wn_share_link">Galaxy Wearable et les apps des autres fabricants fonctionnent maintenant avec Audwyn : activez Partager avec l\'app du fabricant sur l\'écran Appareil.</string>
     <string name="wn_widget_more">Le grand widget affiche des préréglages à changer d\'un geste et le morceau en cours.</string>
     <string name="wn_model_search_owner">La recherche de modèle ignore les noms de propriétaire comme « Galaxy Buds2 de Alex ».</string>
@@ -465,6 +468,9 @@
     <string name="reset_explained">Son égaliseur, ses règles par appli, son test auditif et ses autres réglages sont effacés. Comme il est connecté, il repart aussitôt avec les réglages par défaut. Action irréversible.</string>
     <string name="retry">Réessayer</string>
     <string name="controls_not_connected">Les commandes du casque ne sont pas connectées.</string>
+    <string name="controls_busy">Une autre app ou les réglages d\'écouteurs du téléphone utilisent les commandes du casque en ce moment. Fermez-les, puis réessayez.</string>
+    <string name="controls_busy_app">%1$s utilise sans doute les commandes du casque en ce moment. Fermez cette appli ou forcez son arrêt dans ses infos, puis réessayez.</string>
+    <string name="app_info">Infos de l\'appli</string>
     <string name="wn_real_output">Quand un appareil Bluetooth et un casque filaire sont connectés, l\'égaliseur suit celui qui joue vraiment (Android 13 et plus).</string>
     <string name="wn_retry_reset">Réessayer reconnecte les commandes du casque après une coupure, et le casque connecté peut être réinitialisé dans les réglages.</string>
     <string name="wn_loud_warning">Le test auditif vous prévient quand le volume est élevé. L\'appli en fait moins au démarrage.</string>
@@ -489,6 +495,7 @@
     <string name="limiter_night">Toujours actif en mode nuit, pour éviter la distorsion.</string>
     <string name="noise_when_it_connects">Contrôle du bruit à la connexion</string>
     <string name="noise_when_it_connects_text">Réglé une fois par connexion, sur les casques dont Audwyn peut changer le contrôle du bruit.</string>
+    <string name="needs_audwyn_open">Les commandes du casque sont partagées, donc cela ne fonctionne que lorsque Audwyn est ouvert.</string>
     <string name="airpods_battery">Batterie des AirPods et Beats</string>
     <string name="airpods_battery_text">Les AirPods et de nombreux Beats annoncent leur batterie en Bluetooth. Avec l’autorisation Appareils à proximité, Audwyn peut la lire. Votre position n’est jamais utilisée.</string>
     <string name="notifications_off">Android retient ces notifications</string>
@@ -592,4 +599,11 @@
     <string name="wn_renamed">Les casques renommés dans Android sont reconnus, avec leurs commandes et leur égaliseur.</string>
     <string name="wn_test_stops">Le test d\'audition et le contrôle du son se taisent quand le casque se déconnecte ou que vous quittez l\'appli.</string>
     <string name="wn_font">Les textes ne sont plus coupés avec une grande police système, et les lecteurs d\'écran annoncent à quoi sert chaque commande.</string>
+    <string name="wn_oneplus">Sur les écouteurs OnePlus et OPPO, ANC, Transparence et Désactivé activent maintenant le bon mode.</string>
+    <string name="wn_share_all">L\'app du fabricant et les réglages d\'écouteurs du téléphone peuvent maintenant fonctionner avec Audwyn pour toutes les marques. Sur les téléphones OnePlus, OPPO et realme, c\'est activé dès le départ.</string>
+    <string name="wn_says_why">Audwyn vous dit quand une autre app a les commandes du casque et quand le casque est resté dans son mode.</string>
+    <string name="wn_when_worn">Le mode choisi pour la connexion attend que vous portiez les écouteurs qui n\'en changent qu\'alors.</string>
+    <string name="wn_reconnect">Pendant que les commandes du casque se reconnectent, les boutons de bruit l\'indiquent, et le mode d\'une appli suit dès leur retour.</string>
+    <string name="wn_codec_names">Les codecs propres à certains téléphones, comme LHDC, affichent leur nom.</string>
+    <string name="wn_link_crash">Un rare plantage pendant la connexion aux commandes du casque est corrigé.</string>
 </resources>

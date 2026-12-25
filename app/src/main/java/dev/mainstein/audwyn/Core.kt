@@ -80,13 +80,10 @@ class Core private constructor(val context: Context) {
         apply = { monitor.setNoise(it) },
         current = { monitor.headset.value?.brand?.noise },
         rule = { pkg -> store.state.value.let { s -> if (s.perAppEq) profile(s)?.second?.appNoise?.get(pkg) else null } },
-        modes = { noiseModes(monitor.headset.value) },
+        modes = { monitor.headset.value?.switchable },
     )
 
     private var ruleEnd: kotlinx.coroutines.Job? = null
-
-    /** The noise modes [h] can be switched to now, or null while its controls aren't up or it has none. */
-    private fun noiseModes(h: Headset?) = h?.brand?.takeIf { it.noiseSettable }?.noiseModes?.ifEmpty { null }
 
     /** A player opened or closed an audio session: attach the EQ and run the app's noise rule. Main thread. */
     fun onSession(session: Int, pkg: String?, opened: Boolean) {
@@ -180,7 +177,7 @@ class Core private constructor(val context: Context) {
         scope.launch {
             // Music often goes on by itself before the headset's controls are up, and a rule can be set while its app plays.
             // The short wait lets the mode to set on connect go first, and a few taps on the choices count once.
-            val ready = monitor.headset.map { h -> h?.address.takeIf { noiseModes(h) != null } }
+            val ready = monitor.headset.map { h -> h?.address.takeIf { h?.switchable != null } }
             val rules = store.state.map { s -> s.perAppEq to s.devices.mapValues { it.value.appNoise } }
             combine(ready.distinctUntilChanged(), rules.distinctUntilChanged()) { a, r -> a to r }.collectLatest { (address, _) ->
                 if (address == null) return@collectLatest
@@ -192,12 +189,25 @@ class Core private constructor(val context: Context) {
             // A shared headset gets the control link only while Audwyn is on screen. Leaving waits a few seconds,
             // so switching apps briefly or rotating doesn't drop and reopen the link.
             var wasVisible = foreground.value
-            combine(monitor.headset.map { it?.address }.distinctUntilChanged(), store.state.map { it.devices }.distinctUntilChanged(), foreground) { a, d, v ->
-                (a != null && d[a]?.shareLink == true && !v) to v
+            val which = monitor.headset.distinctUntilChanged { a, b -> a?.address == b?.address && a?.model == b?.model && a?.services == b?.services }
+            combine(which, store.state.map { it.devices }.distinctUntilChanged(), foreground) { h, d, v ->
+                (h != null && !v && shares(h, d[h.address])) to v
             }.distinctUntilChanged().collectLatest { (hold, visible) ->
-                if (hold && wasVisible) kotlinx.coroutines.delay(5_000)
+                if (hold && wasVisible) kotlinx.coroutines.delay(LET_GO_MS)
                 wasVisible = visible
                 monitor.hold(hold)
+            }
+        }
+        scope.launch {
+            // Whoever had the controls may be done with them, or the headset is back in reach: opening Audwyn tries once more.
+            foreground.collectLatest { visible ->
+                if (!visible) return@collectLatest
+                if (monitor.headset.value?.run { busy || lost } == true) monitor.reconnect()
+                // An app that was only just left can need a moment to let go, as Audwyn does. With nothing to show, look again.
+                for (wait in LOOK_AGAIN_MS) {
+                    kotlinx.coroutines.delay(wait)
+                    if (monitor.headset.value?.run { busy && brand == null } == true) monitor.reconnect()
+                }
             }
         }
         scope.launch {
@@ -240,6 +250,10 @@ class Core private constructor(val context: Context) {
             )
         }
     }
+
+    /** Whether the controls of [h] are left to its maker's app while Audwyn isn't on screen: what [p] says, or what suits this phone. */
+    fun shares(h: Headset, p: DeviceProfile? = store.state.value.devices[h.address]): Boolean =
+        p?.shareLink ?: dev.mainstein.audwyn.bt.MakerApps.builtIn(context, h)
 
     /** Clears everything set for [key]. One that is connected is set up again at once, as on its first connection. */
     fun reset(key: String) = store.update { it.copy(devices = it.devices - key) }
@@ -300,6 +314,9 @@ class Core private constructor(val context: Context) {
     companion object {
         private const val RULE_WAIT_MS = 1_000L
         private const val RULE_END_MS = 2_000L
+        /** How long the control link of a shared headset outlives a glance at another app. */
+        private const val LET_GO_MS = 3_000L
+        private val LOOK_AGAIN_MS = listOf(6_000L, 15_000L)
         @Volatile private var instance: Core? = null
         fun get(context: Context): Core = instance ?: synchronized(this) {
             instance ?: Core(context.applicationContext).also { instance = it }

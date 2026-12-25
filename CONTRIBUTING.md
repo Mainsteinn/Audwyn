@@ -14,7 +14,7 @@ Thanks for helping Audwyn. Bug reports, headset reports and pull requests are al
 1. Fork the repository and create a branch from `main`.
 2. Build and test with JDK 21: `./gradlew :app:testDebugUnitTest :app:lintRelease`. Both must pass with no lint errors.
 3. **Tests are required.** Every new feature or bug fix comes with unit tests in `app/src/test/` that fail without the change. A new headset protocol, or a change to one, also needs a recorded-frame test and an entry in the fuzz targets (`FuzzTargets.kt`).
-4. If the screens change, refresh the screenshots with `./gradlew :app:recordRoborazziDebug --tests '*ScreenshotTest*'`.
+4. If the screens change, refresh the screenshots with `./gradlew :app:recordRoborazziDebug --tests '*ScreenshotTest*'`, and let `./gradlew :app:testDebugUnitTest --tests '*MonkeyTest' -Pmonkey=1` tap around at random for two minutes. Another number is another way through the app.
 5. Keep the style of the surrounding code: Kotlin, Jetpack Compose, no new permissions and no network access. New dependencies must be free software.
 6. Describe what changed and why in the pull request. Commits on `main` must be signed.
 

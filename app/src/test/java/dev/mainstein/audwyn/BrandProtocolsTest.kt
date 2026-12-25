@@ -13,7 +13,6 @@ import dev.mainstein.audwyn.bt.LegacyGaia
 import dev.mainstein.audwyn.bt.NoiseMode
 import dev.mainstein.audwyn.bt.NothingEar
 import dev.mainstein.audwyn.bt.OneMoreSonoFlow
-import dev.mainstein.audwyn.bt.OppoBuds
 import dev.mainstein.audwyn.bt.SamsungBuds
 import dev.mainstein.audwyn.bt.SennheiserGaia
 import dev.mainstein.audwyn.bt.SonyMdr
@@ -76,21 +75,6 @@ class BrandProtocolsTest {
         assertFalse(NothingEar.usesCounter("cmf buds 2"))
         assertTrue(NothingEar.usesCounter("cmf buds 2a"))
         assertTrue(NothingEar.usesCounter("nothing ear (a)"))
-    }
-
-    @Test fun oppoBatteryAndNoise() {
-        val probe = Probe(OppoBuds())
-        val hello = probe.p.hello()
-        assertEquals(0xAA, hello[0][0].toInt() and 0xFF)
-        assertEquals(7, hello[0][1].toInt())
-        probe.feed(hex("AA 0F 0000 0681 00 0800 00 03 01 5A 02 D0 03 32"))
-        assertEquals(90, probe.s.left); assertEquals(80, probe.s.right); assertEquals(50, probe.s.case)
-        assertTrue(probe.s.rightCharging)
-        probe.feed(hex("AA 0B 0000 0C81 01 0400 00 01 01 02"))
-        assertEquals(NoiseMode.TRANSPARENCY, probe.s.noise)
-        // Pushed after subscribing: noise switched to cancelling on the earbuds.
-        probe.feed(hex("AA 0A 0000 0402 02 0300 03 01 08"))
-        assertEquals(NoiseMode.ANC, probe.s.noise)
     }
 
     @Test fun huaweiBatteryAndNoise() {
@@ -422,11 +406,6 @@ class BrandProtocolsTest {
         nothing.feed(hex("55 0001 03E0 0300 00 01 05 00"))
         assertEquals(NoiseMode.OFF, nothing.s.noise)
         assertEquals(3, nothing.p.setNoise(NoiseMode.ANC, nothing.s)[0][9].toInt())
-
-        val oppo = Probe(OppoBuds())
-        oppo.feed(hex("AA 0A 0000 0402 02 0300 03 01 20"))
-        assertEquals(NoiseMode.ANC, oppo.s.noise)
-        assertEquals(0x20, oppo.p.setNoise(NoiseMode.ANC, oppo.s)[0].last().toInt())
 
         val qc = Probe(BoseBmap())
         qc.feed(hex("01 06 03 02 03 0B"))

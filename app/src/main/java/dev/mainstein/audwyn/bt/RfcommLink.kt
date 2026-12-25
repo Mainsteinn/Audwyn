@@ -21,8 +21,9 @@ import java.util.concurrent.TimeUnit
 class RfcommLink(
     private val device: BluetoothDevice,
     private val candidates: List<() -> BrandProtocol>,
-    /** The link status in English (for the headset report), and whether it is still trying to connect. */
-    private val onStatus: (String, Boolean) -> Unit,
+    /** The RFCOMM services the headset lists. */
+    private val services: Collection<UUID>,
+    private val onStatus: (LinkStatus) -> Unit,
     private val onState: (BrandState) -> Unit,
     private val log: LinkLog,
     /** Called when no candidate answered, so another transport can be tried. */
@@ -44,8 +45,9 @@ class RfcommLink(
     private val reader = Thread({ try { run() } finally { ticker.shutdownNow() } }, "brand-link").apply { isDaemon = true }
 
     override fun start() {
-        reader.start()
+        // The reader ends the ticker, and with nothing to open it can be done at once: the ticker has to be there first.
         ticker.scheduleWithFixedDelay(::tick, 1, 1, TimeUnit.SECONDS)
+        reader.start()
     }
 
     /** Writes can wait on a congested link, so they run on the ticker's thread and never on the caller's. */
@@ -56,13 +58,9 @@ class RfcommLink(
             val p = protocol ?: return@later
             // Only modes the headset reported, and only when it lets apps switch them.
             if (out == null || !state.noiseSettable || mode !in state.noiseModes) return@later
-            val frames = runCatching { p.setNoise(mode, state) }.getOrDefault(emptyList())
-            if (frames.isNotEmpty()) {
-                write(frames)
-                pick.start(mode, monotonicMs())
-                state = state.copy(noise = mode)
-                onState(state)
-            }
+            write(runCatching { p.setNoise(mode, state) }.getOrDefault(emptyList()))
+            state = pick.start(mode, state, monotonicMs())
+            onState(state)
         }
     }
 
@@ -96,65 +94,82 @@ class RfcommLink(
                 val p = protocol ?: return
                 val now = monotonicMs()
                 write(p.tick(now))
-                val (ask, mode) = pick.settle(now, p)
+                val (ask, kept) = pick.settle(now, p, state)
                 write(ask)
-                if (mode != null) { state = state.copy(noise = mode); onState(state) }
+                if (kept != null) { state = kept; onState(state) }
             }
         }
     }
 
+    private enum class Outcome { SHUT, SILENT, ANSWERED }
+
     private fun run() {
+        // A phone opens a headset's service only once: one that is there but can't be opened belongs to another app now.
+        var taken = false
         for ((i, factory) in candidates.withIndex()) {
             if (closed) return
             val probe = runCatching { factory() }.getOrNull() ?: continue
-            onStatus("Trying ${probe.name}…", true)
+            onStatus(LinkStatus("Trying ${probe.name}…", trying = true))
             log.event("RFCOMM: trying ${probe.name}")
+            // Google's own service, which only reports, is often taken by the phone itself. That is no loss.
+            val listed = probe.initialState.noiseSettable && probe.uuids.any { it in services }
+            var again = listed
             var first = true
             var everConfirmed = false
             val retry = RetryPlan()
             while (!closed) {
                 val p = if (first) probe else runCatching { factory() }.getOrNull() ?: break
                 first = false
-                val ok = try {
-                    session(p)
+                val outcome = try {
+                    session(p, taken)
                 } catch (e: SecurityException) {
                     Log.w(TAG, "Bluetooth permission missing", e)
-                    onStatus("Bluetooth permission missing", false)
+                    onStatus(LinkStatus("Bluetooth permission missing"))
                     return
                 } catch (e: RuntimeException) {
                     Log.w(TAG, "Protocol error", e)
-                    confirmed
+                    if (confirmed) Outcome.ANSWERED else Outcome.SILENT
                 }
                 synchronized(lock) { out = null }
                 runCatching { socket?.close() }
                 if (closed) return
-                if (!ok && !everConfirmed) break // never answered: try the next candidate
+                val ok = outcome == Outcome.ANSWERED
+                val shut = outcome == Outcome.SHUT && listed
+                if (!ok && !everConfirmed) {
+                    // Once more after a moment: a connection that just ended, even our own, can still be on its way out.
+                    if (shut && again) { again = false; if (pause(AGAIN_MS)) continue else return }
+                    if (shut) { taken = true; log.event("RFCOMM: another app may be using ${p.name}") }
+                    break // never answered: try the next candidate
+                }
                 if (ok) everConfirmed = true
                 val wait = retry.next(if (ok) monotonicMs() - openedAt else 0L)
-                if (wait == null) { onStatus("${p.name}: ${Headset.LOST}", false); return }
+                if (wait == null) { onStatus(LinkStatus("${p.name}: ${Headset.LOST}", busy = shut)); return }
+                // Nothing can be switched until it is back.
+                onStatus(LinkStatus("${p.name}: reconnecting…", trying = true))
                 if (!pause(wait)) return
             }
             if (i == candidates.lastIndex) {
-                onStatus("No control protocol answered", false)
+                onStatus(LinkStatus("No control protocol answered", busy = taken))
                 log.event("RFCOMM: nothing answered")
                 onGiveUp()
             }
         }
-        if (candidates.isEmpty()) onStatus("No control protocol known for this model", false)
+        if (candidates.isEmpty()) onStatus(LinkStatus("No control protocol known for this model"))
     }
 
     private fun pause(ms: Long) = runCatching { Thread.sleep(ms) }.isSuccess
 
-    /** One connection with [p]. Returns whether the headset answered at all. */
-    private fun session(p: BrandProtocol): Boolean {
+    /** One connection with [p]. [taken]: a better protocol than this one couldn't be reached. */
+    private fun session(p: BrandProtocol, taken: Boolean): Outcome {
         confirmed = false
         openedAt = 0L
-        val s = p.uuids.firstNotNullOfOrNull { open(it) } ?: run { log.event("RFCOMM: ${p.name} has no open service"); return false }
+        val s = p.uuids.firstNotNullOfOrNull { open(it) } ?: run { log.event("RFCOMM: ${p.name} has no open service"); return Outcome.SHUT }
         socket = s
-        if (closed) { s.close(); return false }
+        if (closed) { s.close(); return Outcome.SILENT }
         val input = s.inputStream
         synchronized(lock) {
             protocol = p
+            pick.clear()
             state = p.initialState.copy(left = state.left, right = state.right, case = state.case, single = state.single)
             out = s.outputStream
             openedAt = monotonicMs()
@@ -170,7 +185,7 @@ class RfcommLink(
                     val (reply, next) = p.receive(buffer, n, pick.before(state))
                     write(reply)
                     if (next != null) {
-                        if (!confirmed) { confirmed = true; onStatus(p.name, false) }
+                        if (!confirmed) { confirmed = true; onStatus(LinkStatus(p.name, busy = taken)) }
                         state = pick.after(next, monotonicMs()).present()
                         onState(state)
                     }
@@ -179,7 +194,7 @@ class RfcommLink(
         } catch (e: IOException) {
             if (!closed) Log.i(TAG, "Link dropped: ${e.message}")
         }
-        return confirmed
+        return if (confirmed) Outcome.ANSWERED else Outcome.SILENT
     }
 
     private fun open(uuid: UUID): BluetoothSocket? {
@@ -216,5 +231,6 @@ class RfcommLink(
     private companion object {
         const val TAG = "RfcommLink"
         const val PROBE_MS = 6_000L
+        const val AGAIN_MS = 1_500L
     }
 }

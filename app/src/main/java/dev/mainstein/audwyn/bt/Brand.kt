@@ -23,6 +23,8 @@ data class BrandState(
     val noiseModes: List<NoiseMode> = emptyList(),
     /** False when the headset reports its noise mode but doesn't let other apps change it. */
     val noiseSettable: Boolean = true,
+    /** True after the headset turned down the last pick and stayed with [noise]; many only switch while they are worn. */
+    val noiseKept: Boolean = false,
     /** Name of the protocol that answered, for the headset details screen. */
     val protocol: String? = null,
     val extras: List<Extra> = emptyList(),
@@ -74,7 +76,10 @@ interface BrandProtocol {
     /** Feeds received bytes. Returns frames to send back (acks, follow-up queries) and the new state, if it changed. */
     fun receive(data: ByteArray, len: Int, state: BrandState): Pair<List<ByteArray>, BrandState?>
 
-    /** Frames that switch the noise mode, or empty when [mode] isn't supported. */
+    /**
+     * Frames that switch the noise mode, called only for a mode the state offers. Empty when they wait for an answer
+     * first: they then come from [receive] or [tick].
+     */
     fun setNoise(mode: NoiseMode, state: BrandState): List<ByteArray>
 
     /** Frames that ask the headset for its noise mode, or null for one that only reports it on its own. */
@@ -165,7 +170,7 @@ object Brands {
             add { NothingEar(counter, noise) }
         }
         if (uuids.any(SoundcoreBuds::isControlService) || SoundcoreBuds.matches(n)) add { SoundcoreBuds.forName(n, uuids) }
-        if (OppoBuds.UUID_VENDOR in uuids || OppoBuds.matches(n)) add { OppoBuds() }
+        if (OppoBuds.UUID_VENDOR in uuids || OppoBuds.matches(n)) add { OppoBuds(n, uuids) }
         if (HuaweiBuds.matches(n)) {
             val kind = HuaweiBuds.kindOf(n)
             add { HuaweiBuds(kind) }

@@ -97,10 +97,10 @@ fun InfoButton(title: String, text: String) {
     )
 }
 
-/** Audwyn's own page in Android's settings: battery use, permissions. */
-fun openAppSettings(context: android.content.Context) {
+/** The page of an app, Audwyn's own by default, in Android's settings: battery use, permissions, force stop. */
+fun openAppSettings(context: android.content.Context, pkg: String = context.packageName) {
     runCatching {
-        context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", context.packageName, null)))
+        context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", pkg, null)))
     }
 }
 
