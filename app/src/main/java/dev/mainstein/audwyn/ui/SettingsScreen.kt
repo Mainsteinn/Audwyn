@@ -331,7 +331,7 @@ internal fun HeadsetReportCard(core: Core) {
     if (h != null) {
         val details = buildString {
             append(dev.mainstein.audwyn.bt.LinkLog.withoutAddresses(h.model)).append('\n')
-            append("Control: ").append(h.brand?.protocol ?: h.link ?: "none").append('\n')
+            append("Control: ").append(h.control ?: "none").append('\n')
             h.brand?.firmware?.let { append("Firmware: ").append(it).append('\n') }
             h.codec?.let { append("Codec: ").append(it.label).append('\n') }
             h.brand?.let { wearLine(it) }?.let { append("Wear sensor: ").append(it).append('\n') }
@@ -343,7 +343,7 @@ internal fun HeadsetReportCard(core: Core) {
             Title(S(R.string.headset_details))
             Sub(Labels.of(h.model), maxLines = 1)
             Spacer(Modifier.height(8.dp))
-            MetaRow(S(R.string.report_control), h.brand?.protocol ?: h.link ?: "—")
+            MetaRow(S(R.string.report_control), h.control ?: "—")
             MetaRow(S(R.string.report_codec), h.codec?.label ?: "—")
             MetaRow(S(R.string.report_firmware), h.brand?.firmware ?: "—")
             MetaRow(S(R.string.report_wear), h.brand?.let { wearLine(it) } ?: "—")

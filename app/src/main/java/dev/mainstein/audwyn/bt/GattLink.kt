@@ -80,6 +80,8 @@ class GattLink(
             }.onFailure { Log.w(TAG, "connectGatt failed", it) }.getOrNull()
             if (g == null) { giveUpLocked("LE: can't connect"); return }
             gatt = g
+            // Every connection starts with short messages, whatever was settled for the last one.
+            mtu = 23
             openedAt = monotonicMs()
         }
     }
@@ -312,6 +314,7 @@ class GattLink(
             closed = true
             worker.removeCallbacksAndMessages(null)
             thread.quitSafely()
+            log.event("LE: lost")
             onStatus(LinkStatus("Bluetooth LE: ${Headset.LOST}"))
             return
         }

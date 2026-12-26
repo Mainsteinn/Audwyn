@@ -606,4 +606,9 @@
     <string name="wn_reconnect">Pendant que les commandes du casque se reconnectent, les boutons de bruit l\'indiquent, et le mode d\'une appli suit dès leur retour.</string>
     <string name="wn_codec_names">Les codecs propres à certains téléphones, comme LHDC, affichent leur nom.</string>
     <string name="wn_link_crash">Un rare plantage pendant la connexion aux commandes du casque est corrigé.</string>
+    <string name="wn_battery_moves">Le niveau de batterie ne se fige plus quand les commandes du casque sont perdues ou que les AirPods ne sont plus captés : la mesure du téléphone prend le relais</string>
+    <string name="wn_low_after_loss">L\'alerte de batterie faible arrive aussi dans ce cas</string>
+    <string name="wn_model_right">Un modèle choisi dans la liste va au casque pour lequel elle a été ouverte, même si un autre se connecte entre-temps</string>
+    <string name="wn_undo_named">Annuler après Effacer ou Réinitialiser rétablit ce qui a été effacé, même après une autre modification</string>
+    <string name="wn_report_link">Le rapport du casque indique quand la connexion aux commandes a été perdue</string>
 </resources>

@@ -606,4 +606,9 @@
     <string name="wn_reconnect">While the headset\'s controls reconnect, the noise buttons say so, and an app\'s noise mode follows once they are back.</string>
     <string name="wn_codec_names">Codecs that only some phones have, such as LHDC, show their name.</string>
     <string name="wn_link_crash">A rare crash while connecting to the headset\'s controls is fixed.</string>
+    <string name="wn_battery_moves">The battery level no longer stands still when a headset\'s controls drop out or AirPods can\'t be heard: the phone\'s own reading takes over</string>
+    <string name="wn_low_after_loss">The low battery alert comes then too</string>
+    <string name="wn_model_right">A model picked from the list goes to the headset the list was opened for, even if another one connects meanwhile</string>
+    <string name="wn_undo_named">Undo after Clear or Reset brings back what was cleared, also after another change</string>
+    <string name="wn_report_link">The headset report says when the connection to the controls was lost</string>
 </resources>

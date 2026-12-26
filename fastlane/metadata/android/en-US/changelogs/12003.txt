@@ -1,0 +1,5 @@
+- The battery level no longer stands still when a headset's controls drop out or AirPods can't be heard
+- The low battery alert comes then too
+- A model picked from the list always goes to the right headset
+- Undo after Clear or Reset brings back what was cleared
+- The headset report says when the connection to the controls was lost

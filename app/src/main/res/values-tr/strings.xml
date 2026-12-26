@@ -606,4 +606,9 @@
     <string name="wn_reconnect">Kulaklığın kontrolleri yeniden bağlanırken gürültü düğmeleri bunu gösteriyor; uygulamaya özel mod da bağlantı gelince uygulanıyor.</string>
     <string name="wn_codec_names">LHDC gibi yalnızca bazı telefonlarda olan kodekler adıyla görünüyor.</string>
     <string name="wn_link_crash">Kulaklığın kontrollerine bağlanırken seyrek görülen bir çökme giderildi.</string>
+    <string name="wn_battery_moves">Kulaklığın kontrolleri kopunca ya da AirPods duyulmayınca pil yüzdesi artık donup kalmıyor, telefonun kendi ölçümü devreye giriyor</string>
+    <string name="wn_low_after_loss">Düşük pil uyarısı o durumda da geliyor</string>
+    <string name="wn_model_right">Listeden seçilen model, o sırada başka bir kulaklık bağlansa bile listeyi hangisi için açtıysan ona gidiyor</string>
+    <string name="wn_undo_named">Temizle ya da Sıfırla\'dan sonraki Geri al, araya başka bir değişiklik girse de silineni geri getiriyor</string>
+    <string name="wn_report_link">Kulaklık raporu, kontrollerle bağlantı koptuysa bunu da yazıyor</string>
 </resources>

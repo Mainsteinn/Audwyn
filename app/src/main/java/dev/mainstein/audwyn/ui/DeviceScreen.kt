@@ -282,7 +282,9 @@ private fun BatteryCard(core: Core, h: Headset) {
                 Ring(level, levelColor(level, low, p.primary)) { Icon(R.drawable.ic_device, p.text, 22.dp) }
                 Column(Modifier.padding(start = 16.dp)) {
                     Text(level?.let { "$it%" } ?: "–", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = p.text)
-                    Sub(if (level == null) S(R.string.this_headset_doesn_t_report_its) else S(R.string.battery))
+                    // Known, only not heard right now.
+                    val quiet = h.lost || b?.protocol == dev.mainstein.audwyn.bt.AirPodsParser.PROTOCOL
+                    Sub(if (level == null && !quiet) S(R.string.this_headset_doesn_t_report_its) else S(R.string.battery))
                 }
             }
         } }

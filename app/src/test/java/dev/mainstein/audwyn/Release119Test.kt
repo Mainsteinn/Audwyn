@@ -250,6 +250,37 @@ class Release119Test {
         monitor.stop(); assertEquals(0, radio.scanCallbacks.size)
     }
 
+    @Test fun airPodsOutOfHearingLeaveTheBatteryToThePhone() {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
+        val adapter = BluetoothAdapter.getDefaultAdapter()
+        shadowOf(adapter).setState(BluetoothAdapter.STATE_ON)
+        val main = shadowOf(android.os.Looper.getMainLooper())
+        val monitor = HeadsetMonitor(app)
+        val d = device("AA:BB:CC:DD:EE:19").also { shadowOf(it).setName("AirPods Pro"); shadowOf(it).setBatteryLevel(60) }
+        monitor.start(); main.idle()
+        monitor.put("a2dp", proxy { listOf(d) }); monitor.refresh(); monitor.setForeground(true); main.idle()
+        fun say(vararg packet: Int) {
+            val data = byteArrayOf(0xFF.toByte(), 0x4C, 0) + packet(packet[0], packet[1], packet[2])
+            val record = android.bluetooth.le.ScanRecord::class.java.getDeclaredMethod("parseFromBytes", ByteArray::class.java).invoke(null, byteArrayOf(data.size.toByte()) + data) as android.bluetooth.le.ScanRecord
+            @Suppress("DEPRECATION") val result = android.bluetooth.le.ScanResult(adapter.getRemoteDevice("11:22:33:44:55:66"), record, -50, 0)
+            shadowOf(adapter.bluetoothLeScanner).scanCallbacks.single().onScanResult(1, result)
+        }
+        say(0x22, 0xA8, 0x65)
+        val levels = { monitor.headset.value!!.brand!!.run { listOf(left, right, case) } }
+        assertEquals(listOf(80, 100, 50), levels())
+        main.idleFor(java.time.Duration.ofMinutes(9)); say(0x22, 0xA8, 0x65)
+        main.idleFor(java.time.Duration.ofMinutes(9))
+        assertEquals("heard a moment ago", listOf(80, 100, 50), levels())
+        main.idleFor(java.time.Duration.ofMinutes(2))
+        assertEquals(listOf(null, null, null), levels())
+        assertEquals(60 to 0, dev.mainstein.audwyn.data.BatteryMath.reading(monitor.headset.value!!))
+        // Back in hearing.
+        say(0x22, 0xA8, 0x65)
+        assertEquals(listOf(80, 100, 50), levels())
+        monitor.stop()
+    }
+
     @Test fun leAudioShowsLc3BeforeTheProfileListsIt() {
         val app = RuntimeEnvironment.getApplication()
         shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_CONNECT)

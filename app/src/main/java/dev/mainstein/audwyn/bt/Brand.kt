@@ -50,6 +50,15 @@ data class BrandState(
     internal fun present() = if (left != 0 && right != 0 && case != 0) this else
         copy(left = left?.takeIf { it > 0 }, right = right?.takeIf { it > 0 }, case = case?.takeIf { it > 0 })
 
+    /**
+     * What stays true once the headset can't be heard any more: what it can do, not how full or where it is. The phone's
+     * own battery reading takes over then.
+     */
+    internal fun unheard() = copy(
+        left = null, right = null, case = null, single = null, leftCharging = false, rightCharging = false, caseCharging = false,
+        leftInEar = null, rightInEar = null,
+    )
+
     fun withExtra(id: String, value: Int?) = copy(extras = extras.map { if (it.id == id) it.copy(value = value) else it })
 }
 
@@ -111,7 +120,7 @@ internal class RetryPlan {
 
     companion object {
         const val STEADY_MS = 60_000L
-        private val DELAYS_MS = longArrayOf(2_000, 5_000, 15_000)
+        internal val DELAYS_MS = longArrayOf(2_000, 5_000, 15_000)
     }
 }
 

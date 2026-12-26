@@ -1,0 +1,5 @@
+- Kulaklığın kontrolleri kopunca ya da AirPods duyulmayınca pil yüzdesi artık donup kalmıyor
+- Düşük pil uyarısı o durumda da geliyor
+- Listeden seçilen model hep doğru kulaklığa gidiyor
+- Temizle ya da Sıfırla'dan sonraki Geri al, silineni geri getiriyor
+- Kulaklık raporu, kontrollerle bağlantı koptuysa bunu da yazıyor

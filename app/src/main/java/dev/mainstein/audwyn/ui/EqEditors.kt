@@ -187,7 +187,7 @@ private class Draft(var curve: EqCurve) {
 @Composable
 internal fun FilterList(
     curve: EqCurve, range: Float, selected: Int, onSelect: (Int) -> Unit,
-    canUndo: Boolean, onUndo: () -> Unit, onEdit: (EqCurve) -> Unit,
+    canUndo: Boolean, onUndo: () -> Unit, undoStep: () -> () -> Unit = { onUndo }, onEdit: (EqCurve) -> Unit,
 ) {
     val p = LocalPalette.current
     val draft = remember { Draft(curve) }
@@ -217,7 +217,7 @@ internal fun FilterList(
             TextAction(S(R.string.undo), canUndo, undo)
             TextAction(S(R.string.sort_by_frequency), curve.filters.size > 1) { select(-1); change(EqEdit::sortByFreq) }
             val undoBar = LocalUndo.current
-            TextAction(S(R.string.clear), curve.filters.isNotEmpty() || curve.preamp != 0f) { select(-1); change { EqCurve.FLAT }; undoBar.show(S(R.string.cleared_all_filters), undo) }
+            TextAction(S(R.string.clear), curve.filters.isNotEmpty() || curve.preamp != 0f) { select(-1); change { EqCurve.FLAT }; val back = undoStep(); undoBar.show(S(R.string.cleared_all_filters)) { draft.settle(); back() } }
         }
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 10.dp)) {
             FineControl(
@@ -403,7 +403,7 @@ private fun NumberField(text: String, unit: String, label: String, allowKilo: Bo
 
 /** The simple editor: ten vertical sliders, one per octave. Drag to set, double tap to reset a band. */
 @Composable
-internal fun BandsCard(curve: EqCurve, exact: Boolean, canUndo: Boolean, onUndo: () -> Unit, onChange: (FloatArray) -> Unit) {
+internal fun BandsCard(curve: EqCurve, exact: Boolean, canUndo: Boolean, onUndo: () -> Unit, undoStep: () -> () -> Unit = { onUndo }, onChange: (FloatArray) -> Unit) {
     val p = LocalPalette.current
     val gains = remember(curve) { GraphicEq.gainsOf(curve) }
     // Two bands moved at once with two fingers come before the page is drawn again: each builds on the other.
@@ -414,7 +414,7 @@ internal fun BandsCard(curve: EqCurve, exact: Boolean, canUndo: Boolean, onUndo:
             Row {
                 SmallAction(S(R.string.undo), canUndo, onUndo)
                 val undoBar = LocalUndo.current
-                SmallAction(S(R.string.reset), gains.any { it != 0f }) { onChange(FloatArray(GraphicEq.FREQS.size)); undoBar.show(S(R.string.reset_the_bands), onUndo) }
+                SmallAction(S(R.string.reset), gains.any { it != 0f }) { onChange(FloatArray(GraphicEq.FREQS.size)); undoBar.show(S(R.string.reset_the_bands), undoStep()) }
             }
         }
         Sub(

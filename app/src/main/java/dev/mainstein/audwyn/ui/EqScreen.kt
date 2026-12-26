@@ -100,7 +100,8 @@ fun EqScreen(core: Core) {
     val target by core.target.collectAsState()
     val state by core.store.state.collectAsState()
     val db by core.db.collectAsState()
-    var searching by remember { mutableStateOf(false) }
+    // The headset whose model is being looked for: another one can connect meanwhile.
+    var searching by remember { mutableStateOf<String?>(null) }
     // With nothing connected, a saved headset can still be edited; it plays that way next time it connects.
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
     val editing = target?.key ?: picked?.takeIf { it in state.devices }
@@ -188,7 +189,7 @@ fun EqScreen(core: Core) {
             SmallAction(S(R.string.close), true) { picked = null }
         } else ActiveLine(core, profile.eqEnabled)
 
-        Card(onClick = { searching = true }) {
+        Card(onClick = { searching = address }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Sub(S(R.string.headphone_model))
@@ -216,9 +217,15 @@ fun EqScreen(core: Core) {
             }
         }
 
-        val undo = {
-            history.removeLastOrNull()?.let { (custom, preset) -> lastPush = 0L; selected = -1; update { it.copy(custom = custom, preset = preset) } }
-            Unit
+        fun back(to: Pair<EqCurve, PresetRef>) { lastPush = 0L; selected = -1; update { it.copy(custom = to.first, preset = to.second) } }
+        val undo = { history.removeLastOrNull()?.let(::back); Unit }
+        // For the message after a large step: takes back that step and what came after it, and nothing once it was undone.
+        fun undoStep(): () -> Unit {
+            val step = history.lastOrNull() ?: return undo
+            return {
+                val at = history.indexOfLast { it === step }
+                if (at >= 0) { while (history.size > at) history.removeAt(history.lastIndex); back(step) }
+            }
         }
 
         val graphShown = if (view.comparing) EqCurve.FLAT else shown
@@ -296,7 +303,7 @@ fun EqScreen(core: Core) {
                     }
                 }
                 androidx.compose.animation.AnimatedContent(view.advanced, transitionSpec = { swapMotion() }, label = "editor") { full -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { if (!full) {
-                    BandsCard(shown, exact = GraphicEq.exact(shown) != null, canUndo = history.isNotEmpty(), onUndo = undo) { gains ->
+                    BandsCard(shown, exact = GraphicEq.exact(shown) != null, canUndo = history.isNotEmpty(), onUndo = undo, undoStep = ::undoStep) { gains ->
                         edit(GraphicEq.curve(gains, shown.preamp.coerceAtMost(0f)))
                     }
                 } else {
@@ -314,6 +321,7 @@ fun EqScreen(core: Core) {
                         onSelect = { selected = it },
                         canUndo = history.isNotEmpty(),
                         onUndo = undo,
+                        undoStep = ::undoStep,
                         onEdit = ::edit,
                     )
                 } } }
@@ -350,12 +358,10 @@ fun EqScreen(core: Core) {
             }
         } } }
     }
-    if (searching) {
-        // The name of the headset being edited, connected or not.
-        val editingName = (target?.key ?: picked)?.let { k -> state.devices[k]?.name?.ifEmpty { null } } ?: target?.name.orEmpty()
-        ModelSearch(core, editingName, onDismiss = { searching = false }) { entry ->
-            searching = false
-            val address = core.target.value?.key ?: picked ?: return@ModelSearch
+    searching?.let { address ->
+        val name = state.devices[address]?.name?.ifEmpty { null } ?: target?.takeIf { it.key == address }?.name.orEmpty()
+        ModelSearch(core, name, onDismiss = { searching = null }) { entry ->
+            searching = null
             core.store.updateDevice(address) { p -> p.withModel(entry, p.model?.let { db?.find(it)?.curve }) }
         }
     }

@@ -26,8 +26,11 @@ import dev.mainstein.audwyn.bt.HeadsetMonitor
 import dev.mainstein.audwyn.bt.NoiseMode
 import dev.mainstein.audwyn.bt.OppoBuds
 import dev.mainstein.audwyn.bt.QualcommGaia
+import dev.mainstein.audwyn.bt.RetryPlan
 import dev.mainstein.audwyn.data.AppState
+import dev.mainstein.audwyn.data.BatteryMath
 import dev.mainstein.audwyn.data.DeviceProfile
+import dev.mainstein.audwyn.service.LowBatteryWatch
 import dev.mainstein.audwyn.ui.MainActivity
 import java.time.Duration
 import org.junit.After
@@ -279,5 +282,29 @@ class PhoneTest {
         buds.wear(false); buds.wear(true)
         main.idleFor(Duration.ofSeconds(30)); Thread.sleep(300); main.idle()
         assertEquals(2, buds.set.size)
+    }
+
+    /** Earbuds left alone after their link kept dropping: what they last said mustn't stand still on the screen. */
+    @Test fun aLostLinkLeavesTheBatteryToThePhone() {
+        val delays = RetryPlan.DELAYS_MS.copyOf()
+        RetryPlan.DELAYS_MS.fill(50)
+        try {
+            shadowOf(device).setBatteryLevel(90)
+            connect(); open()
+            until("connected") { headset?.brand?.run { left == 100 && noise != null && leftInEar != null } == true }
+            assertEquals(90 to 3, BatteryMath.reading(headset!!))
+            ServiceDevice.open = { ServiceDevice.taken() }
+            buds.drop()
+            until("lost") { headset!!.lost }
+            send("android.bluetooth.device.action.BATTERY_LEVEL_CHANGED") { putExtra("android.bluetooth.device.extra.BATTERY_LEVEL", 15) }
+            assertEquals(15 to 0, BatteryMath.reading(headset!!))
+            assertEquals(listOf(R.string.headset to 15), LowBatteryWatch().check(headset, 20, case = true))
+            headset!!.brand!!.run { assertEquals(listOf(null, null, null, null, false, null), listOf(left, right, case, single, caseCharging, inEar)) }
+            compose.waitForIdle()
+            compose.onNode(hasText("15%")).assertExists()
+            // What they can do stays in sight, only out of reach.
+            button("ANC").assertIsNotEnabled()
+            assertTrue(there(R.string.controls_busy))
+        } finally { delays.copyInto(RetryPlan.DELAYS_MS) }
     }
 }

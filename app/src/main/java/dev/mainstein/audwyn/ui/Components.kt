@@ -456,8 +456,9 @@ fun UndoBar(state: UndoState, modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(text, Modifier.weight(1f).padding(vertical = 10.dp).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }, color = Color.White, fontSize = 13.sp, maxLines = 2)
+            // Once: while the message fades out it can still be tapped.
             Text(
-                S(R.string.undo), Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) { undo(); state.dismiss() }.padding(horizontal = 12.dp, vertical = 10.dp),
+                S(R.string.undo), Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) { if (state.current?.second === undo) { state.dismiss(); undo() } }.padding(horizontal = 12.dp, vertical = 10.dp),
                 color = p.snackAction, fontSize = 13.sp, fontWeight = FontWeight.Bold,
             )
         }

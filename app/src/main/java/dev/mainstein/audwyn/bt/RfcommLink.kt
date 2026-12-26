@@ -143,7 +143,8 @@ class RfcommLink(
                 }
                 if (ok) everConfirmed = true
                 val wait = retry.next(if (ok) monotonicMs() - openedAt else 0L)
-                if (wait == null) { onStatus(LinkStatus("${p.name}: ${Headset.LOST}", busy = shut)); return }
+                if (wait == null) { log.event("RFCOMM: ${p.name} lost"); onStatus(LinkStatus("${p.name}: ${Headset.LOST}", busy = shut)); return }
+                log.event("RFCOMM: ${p.name} dropped")
                 // Nothing can be switched until it is back.
                 onStatus(LinkStatus("${p.name}: reconnecting…", trying = true))
                 if (!pause(wait)) return

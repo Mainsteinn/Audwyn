@@ -23,7 +23,12 @@ import androidx.core.content.ContextCompat
  */
 @SuppressLint("MissingPermission")
 @RequiresApi(31)
-internal class AirPodsScanner(private val adapter: BluetoothAdapter?, private val onStatus: (AirPodsParser.Status) -> Unit) {
+internal class AirPodsScanner(
+    private val adapter: BluetoothAdapter?,
+    /** They haven't been heard for [SILENCE_MS]: out of the phone's hearing, or it can't listen. */
+    private val onSilence: () -> Unit = {},
+    private val onStatus: (AirPodsParser.Status) -> Unit,
+) {
     private val main = Handler(Looper.getMainLooper())
     private val picker = AirPodsPicker()
     /** Wanted, also during the pauses in between, when [callback] is null. */
@@ -34,6 +39,7 @@ internal class AirPodsScanner(private val adapter: BluetoothAdapter?, private va
 
     private val pause = Runnable { endScan(); rest() }
     private val wake = Runnable { listen() }
+    private val silence = Runnable { onSilence() }
 
     val running: Boolean get() = active
 
@@ -48,6 +54,7 @@ internal class AirPodsScanner(private val adapter: BluetoothAdapter?, private va
         active = false
         main.removeCallbacks(pause)
         main.removeCallbacks(wake)
+        main.removeCallbacks(silence)
         endScan()
         picker.reset()
     }
@@ -72,7 +79,11 @@ internal class AirPodsScanner(private val adapter: BluetoothAdapter?, private va
                 // One last result can still arrive after the scan ended.
                 if (callback !== this) return
                 val status = AirPodsParser.parse(result.scanRecord?.getManufacturerSpecificData(AirPodsParser.APPLE)) ?: return
-                if (picker.accept(result.device.address, status.model, result.rssi, SystemClock.elapsedRealtime())) onStatus(status)
+                if (picker.accept(result.device.address, status.model, result.rssi, SystemClock.elapsedRealtime())) {
+                    main.removeCallbacks(silence)
+                    main.postDelayed(silence, SILENCE_MS)
+                    onStatus(status)
+                }
             }
             override fun onScanFailed(code: Int) {
                 if (callback !== this) return
@@ -108,6 +119,8 @@ internal class AirPodsScanner(private val adapter: BluetoothAdapter?, private va
         /** One start a minute stays far below Android's limit of five in 30 seconds. */
         const val WINDOW_MS = 10_000L
         const val PAUSE_MS = 50_000L
+        /** Ten windows in the background without a word. Close by, one is enough. */
+        const val SILENCE_MS = 600_000L
     }
 }
 

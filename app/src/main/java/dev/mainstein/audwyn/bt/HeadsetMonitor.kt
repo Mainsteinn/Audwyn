@@ -48,6 +48,9 @@ data class Headset(
     /** Whether a control link that worked is gone for good. */
     val lost: Boolean get() = link?.endsWith(LOST) == true
 
+    /** The protocol in use and, when it isn't simply working, what became of it. For the headset report. */
+    val control: String? get() = brand?.protocol?.let { p -> if (link == null || link.startsWith(p)) link ?: p else "$p · $link" } ?: link
+
     /** The noise modes the headset can be switched to right now, or null: it has none, only shows them, or isn't reached. */
     val switchable: List<NoiseMode>? get() = brand?.takeIf { it.noiseSettable && !linking && !lost }?.noiseModes?.ifEmpty { null }
 
@@ -100,7 +103,7 @@ class HeadsetMonitor(private val context: Context) {
         updateScan()
     }
 
-    private val airPods by lazy { if (Build.VERSION.SDK_INT >= 31) AirPodsScanner(adapter, ::onAirPods) else null }
+    private val airPods by lazy { if (Build.VERSION.SDK_INT >= 31) AirPodsScanner(adapter, ::onAirPodsSilent, ::onAirPods) else null }
     private val _scanPermitted = MutableStateFlow(mayScan(context))
     /** Whether the optional scan permission for AirPods battery is granted, as last checked. */
     val scanPermitted: StateFlow<Boolean> = _scanPermitted.asStateFlow()
@@ -121,6 +124,10 @@ class HeadsetMonitor(private val context: Context) {
         val before = h?.brand
         if (h == null || !AirPodsParser.matches(h.model) || (before != null && before.protocol != AirPodsParser.PROTOCOL)) h
         else h.copy(brand = status.toState(before))
+    }
+
+    private fun onAirPodsSilent() = _headset.update { h ->
+        if (h?.brand?.protocol == AirPodsParser.PROTOCOL) h.copy(brand = h.brand.unheard()) else h
     }
 
     private val receiver = object : BroadcastReceiver() {
@@ -359,7 +366,7 @@ class HeadsetMonitor(private val context: Context) {
         if (kind == RFCOMM && rfcomm.isEmpty()) { startLink(device, rest, rfcomm, uuids, busy); return }
         var self: ControlLink? = null
         // A closed link's reader can still post one last update: only the current link may change the headset.
-        val onStatus: (LinkStatus) -> Unit = { s -> main.post { if (link === self) _headset.update { h -> if (h != null && h.address == device.address) h.copy(link = s.text, linking = s.trying, busy = s.busy) else h } } }
+        val onStatus: (LinkStatus) -> Unit = { s -> main.post { if (link === self) _headset.update { h -> if (h != null && h.address == device.address) h.copy(link = s.text, linking = s.trying, busy = s.busy).let { if (it.lost) it.copy(brand = it.brand?.unheard()) else it } else h } } }
         val onState: (BrandState) -> Unit = { state -> main.post { if (link === self) _headset.update { h -> if (h != null && h.address == device.address) h.copy(brand = state) else h } } }
         // What the next transport can't do better: controls that another app has stay the reason when nothing answers.
         val onGiveUp: () -> Unit = { main.post { if (link === self) { self?.close(); link = null; startLink(device, rest, rfcomm, uuids, busy || _headset.value?.busy == true) } } }

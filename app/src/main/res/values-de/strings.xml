@@ -606,4 +606,9 @@
     <string name="wn_reconnect">Während sich die Steuerung des Kopfhörers neu verbindet, zeigen die Tasten das an, und der Modus einer App folgt, sobald sie zurück ist.</string>
     <string name="wn_codec_names">Codecs, die nur manche Telefone haben, etwa LHDC, zeigen ihren Namen.</string>
     <string name="wn_link_crash">Ein seltener Absturz beim Verbinden mit der Steuerung des Kopfhörers ist behoben.</string>
+    <string name="wn_battery_moves">Der Akkustand bleibt nicht mehr stehen, wenn die Steuerung ausfällt oder AirPods nicht zu hören sind: Dann zählt der Wert des Telefons</string>
+    <string name="wn_low_after_loss">Die Warnung bei niedrigem Akku kommt dann auch</string>
+    <string name="wn_model_right">Ein Modell aus der Liste gilt für den Kopfhörer, für den sie geöffnet wurde, auch wenn sich inzwischen ein anderer verbindet</string>
+    <string name="wn_undo_named">Rückgängig nach Leeren oder Zurücksetzen holt zurück, was entfernt wurde, auch nach einer weiteren Änderung</string>
+    <string name="wn_report_link">Der Kopfhörerbericht sagt, wenn die Verbindung zur Steuerung verloren ging</string>
 </resources>
