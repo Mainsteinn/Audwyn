@@ -54,6 +54,13 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowBuild
 
+/** A socket that fails in a way no document mentions. */
+@org.robolectric.annotation.Implements(BluetoothSocket::class)
+class OddSocket : org.robolectric.shadows.ShadowBluetoothSocket() {
+    @org.robolectric.annotation.Implementation public override fun connect() { odd?.let { throw it }; super.connect() }
+    companion object { @Volatile var odd: RuntimeException? = null }
+}
+
 /** AirPods on a phone that opens their controls, on one that doesn't, and on one that nobody knows about yet. */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [36], qualifiers = "w400dp-h4000dp-mdpi", shadows = [ServiceDevice::class])
@@ -230,6 +237,30 @@ class AirPodsPhoneTest {
         // Once it worked, it is tried from then on.
         shadowOf(music).removeDevice(device); core.monitor.refresh(); main.idle()
         connect(); core.monitor.refresh(); until("by itself") { headset?.brand?.protocol == AirPodsControl.NAME }; assertEquals(4, asked)
+    }
+
+    /** Should the try itself end the connection, they come back without being tried again and again. */
+    @Test fun oneTryStaysOneTry() {
+        phone("samsung"); connect(); open()
+        until("left alone") { headset?.link == HeadsetMonitor.APPLE_UNTRIED }
+        ClassicL2cap.open = { _, _, _ ->
+            asked++
+            shadowOf(music).removeDevice(device); android.os.Handler(android.os.Looper.getMainLooper()).post { core.monitor.refresh() }
+            ServiceDevice.taken()
+        }
+        core.monitor.tryApple(); until("gone") { headset == null }
+        val before = asked
+        connect(); core.monitor.refresh(); until("left alone again") { headset?.link == HeadsetMonitor.APPLE_UNTRIED }
+        assertEquals(before, asked)
+    }
+
+    /** What isn't public can fail in ways that are not written down. */
+    @Config(shadows = [ServiceDevice::class, OddSocket::class]) @Test fun whateverAndroidThrowsMeansNo() {
+        OddSocket.odd = SecurityException("not for apps")
+        try {
+            phone("OnePlus"); connect(); core.monitor.start()
+            until("gave up") { headset?.link == "No control protocol answered" }
+        } finally { OddSocket.odd = null }
     }
 
     /** Older than the permission for broadcasts, and than any Android that is known to open them. */

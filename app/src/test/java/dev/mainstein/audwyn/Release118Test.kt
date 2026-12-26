@@ -29,6 +29,10 @@ class Release118Test {
         assertEquals("Buds FE", withoutOwner("Buds FE de Marie"))
         // Names without an owner stay as they are.
         assertEquals("WF-1000XM5", withoutOwner("WF-1000XM5"))
+        // An iPhone names them in its own language, and people have more than one name.
+        for (n in listOf("Alex'in AirPods Pro'su", "Alex kullanıcısının AirPods\u00A0Pro’su", "AirPods Pro von Alex Beispiel", "AirPods Pro - Alex", "Alex’s AirPods Pro", "AirPods Pro de Alex"))
+            assertEquals(n, "AirPods Pro", withoutOwner(n))
+        assertEquals(listOf("AirPods", "AirPods Max", "AirPods Pro 2"), listOf("Alex'in AirPods'u", "AirPods Max di Alex", "AirPods Pro 2").map(::withoutOwner))
         assertEquals("Galaxy Buds2 Pro", withoutOwner("Galaxy Buds2 Pro"))
         assertEquals("Buds2", cleanName("Alex adlı kişiye ait Buds2"))
     }

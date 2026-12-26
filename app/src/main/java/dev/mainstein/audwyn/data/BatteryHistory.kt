@@ -1,6 +1,8 @@
 package dev.mainstein.audwyn.data
 
 import android.content.Context
+import dev.mainstein.audwyn.bt.AirPodsControl
+import dev.mainstein.audwyn.bt.AirPodsParser
 import dev.mainstein.audwyn.bt.Headset
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -13,7 +15,8 @@ import java.io.File
 
 /**
  * One battery reading: seconds since the epoch, the lowest level the headset reported then, and what that level is
- * [of]: 1 the left earbud, 2 the right, 3 both, 4 a headset with a single battery, 0 what Android itself reads.
+ * [of]: 1 the left earbud, 2 the right, 3 both, 4 a headset with a single battery, 0 what Android itself reads. AirPods'
+ * broadcasts, which only know tens, count ten higher.
  */
 @Serializable
 data class BatterySample(val t: Long, val level: Int, val of: Int = 0)
@@ -31,7 +34,8 @@ object BatteryMath {
     fun reading(h: Headset): Pair<Int, Int>? {
         val b = h.brand
         // Android's own reading is often rounded to tens. While the controls are still connecting, a better one is on its way.
-        if (b == null && h.linking) return null
+        val rough = b?.protocol == AirPodsParser.PROTOCOL || b?.protocol == AirPodsControl.NAME && h.lost
+        if ((b == null || rough) && h.linking) return null
         val (level, of) = when {
             b?.left != null && b.right != null -> minOf(b.left, b.right) to 3
             b?.left != null -> b.left to 1
@@ -39,7 +43,7 @@ object BatteryMath {
             b?.single != null -> b.single to 4
             else -> (h.battery ?: return null) to 0
         }
-        return if (level in 0..100) level to of else null
+        return if (level in 0..100) level to (if (rough && of != 0) of + 10 else of) else null
     }
 
     /** Adds a reading when it changed, or every ten minutes, and drops what is too old or too many. */

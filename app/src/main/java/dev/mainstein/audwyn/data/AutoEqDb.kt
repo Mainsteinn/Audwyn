@@ -169,6 +169,8 @@ private fun stripNoise(s: String): String = s
  * "Buds2 de Alex". The rest is kept only if something model-like is left.
  */
 internal fun withoutOwner(s: String): String {
+    // AirPods are named in the language of the iPhone they were first used with, so only what is theirs is kept.
+    AIRPODS.find(s)?.let { m -> return m.groupValues.drop(1).filter { it.isNotEmpty() }.joinToString(" ") }
     for (r in OWNER) {
         val m = r.find(s) ?: continue
         val rest = (m.groups[1]?.value ?: "").trim()
@@ -176,6 +178,8 @@ internal fun withoutOwner(s: String): String {
     }
     return s
 }
+
+private val AIRPODS = Regex("(AirPods)(?:[\\s\u00A0]+(Pro|Max))?(?:[\\s\u00A0]+(\\d)(?!\\d))?", RegexOption.IGNORE_CASE)
 
 private val OWNER = listOf(
     Regex("^.+?\\s+adl[ıi]\\s+ki[şs]iye\\s+ait\\s+(.+)$", RegexOption.IGNORE_CASE),

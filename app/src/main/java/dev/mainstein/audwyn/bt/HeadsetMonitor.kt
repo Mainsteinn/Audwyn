@@ -155,8 +155,13 @@ class HeadsetMonitor(private val context: Context) {
 
     /** Set when AirPods' controls once opened on this phone although it isn't known to do that (see [ClassicL2cap.works]). */
     @Volatile var appleOpened = false
-    /** The user wants to try it, this one time: a phone that can't isn't bothered with it again on its own. */
+    /**
+     * The user wants to try it. That counts for the next link and no other: should the try itself cost the connection,
+     * the headset comes back without being tried again.
+     */
     private var appleForced = false
+    /** Whether the current link may open their controls. */
+    private var appleTried = false
 
     /** Tries AirPods' controls on a phone that isn't known to open them. */
     fun tryApple() {
@@ -369,6 +374,7 @@ class HeadsetMonitor(private val context: Context) {
             }
             // RFCOMM first for most brands; LE first for brands whose control protocol only lives there.
             val l2cap = ClassicL2cap.works() || appleOpened || appleForced
+            appleForced = false; appleTried = l2cap
             if (!l2cap && AirPodsControl.belongs(model, uuids)) log.event("L2CAP: left alone, this Android isn't known to open it")
             val rfcomm = Brands.candidates(model, uuids, l2cap)
             val order = when {
@@ -398,7 +404,6 @@ class HeadsetMonitor(private val context: Context) {
         val kind = order.firstOrNull()
         if (kind == null) {
             _headset.update { h -> if (h != null && h.address == device.address) h.copy(link = unanswered(h), linking = false, busy = busy) else h }
-            appleForced = false
             return
         }
         val rest = order.drop(1)
@@ -411,7 +416,7 @@ class HeadsetMonitor(private val context: Context) {
         } } }
         val onState: (BrandState) -> Unit = { state -> main.post { if (link === self) {
             val before = _headset.value?.brand?.protocol
-            _headset.update { h -> if (h != null && h.address == device.address) h.copy(brand = state.copy(model = state.model ?: h.brand?.model)) else h }
+            _headset.update { h -> if (h != null && h.address == device.address) h.copy(brand = state.after(h.brand)) else h }
             if (before != state.protocol) updateScan()
         } } }
         // What the next transport can't do better: controls that another app has stay the reason when nothing answers.
@@ -426,7 +431,7 @@ class HeadsetMonitor(private val context: Context) {
     /** What to say when nothing answered. With AirPods it is often the phone. */
     private fun unanswered(h: Headset) = when {
         !h.apple || ClassicL2cap.works() -> "No control protocol answered"
-        appleForced || appleOpened -> APPLE_REFUSED
+        appleTried -> APPLE_REFUSED
         else -> APPLE_UNTRIED
     }
 

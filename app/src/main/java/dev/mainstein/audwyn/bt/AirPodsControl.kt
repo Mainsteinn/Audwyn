@@ -51,6 +51,8 @@ class AirPodsControl : BrandProtocol {
 
     override fun setNoise(mode: NoiseMode, state: BrandState): List<ByteArray> {
         if (mode !in state.noiseModes) return emptyList()
+        // Until they say what they made of it, the mode isn't known: any other news in between must not bring back the old one.
+        settings.remove(LISTENING)
         val set = control(LISTENING, when (mode) { NoiseMode.OFF -> 1; NoiseMode.ANC -> 2; NoiseMode.TRANSPARENCY -> 3; NoiseMode.ADAPTIVE -> 4 })
         // Newer ones leave Off out until it is allowed, a switch only Apple devices have. Asking for Off is asking for that.
         if (mode != NoiseMode.OFF || settings[ALLOW_OFF] != 2) return listOf(set)

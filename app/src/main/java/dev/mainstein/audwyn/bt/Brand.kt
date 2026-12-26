@@ -75,6 +75,14 @@ data class BrandState(
         copy(left = left?.takeIf { it > 0 }, right = right?.takeIf { it > 0 }, case = case?.takeIf { it > 0 })
 
     /**
+     * This, first heard from the controls of AirPods, with what their broadcasts already said and the controls may not: which
+     * model they are, and the level of a case that is closed by now.
+     */
+    internal fun after(before: BrandState?) = copy(
+        model = model ?: before?.model, case = case ?: before?.case?.takeIf { protocol == AirPodsControl.NAME },
+    )
+
+    /**
      * What stays true once the headset can't be heard any more: what it can do, not how full or where it is. The phone's
      * own battery reading takes over then.
      */

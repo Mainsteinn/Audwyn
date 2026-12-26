@@ -86,7 +86,7 @@ data class DeviceProfile(
      * guess is corrected: another model, measurement or preset the user picked stays, and so does an EQ that is off.
      */
     fun refined(exact: String, entry: AutoEqEntry?, guess: AutoEqEntry?): DeviceProfile {
-        if (entry == null || entry.name == model || model != guess?.name || measurement != null) return copy(exact = exact)
+        if (entry == null || entry.name == model || (model != null && model != guess?.name) || measurement != null) return copy(exact = exact)
         val old = PresetRef(PresetKind.AUTOEQ, model ?: "")
         val new = PresetRef(PresetKind.AUTOEQ, entry.name)
         fun moved(ref: PresetRef) = if (model != null && ref == old) new else ref

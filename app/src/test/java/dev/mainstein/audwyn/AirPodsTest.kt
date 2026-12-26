@@ -188,6 +188,30 @@ class AirPodsTest {
         assertEquals(listOf(ask), p.readNoise().map(::hex))
     }
 
+    /** Any message brings the mode along. After a pick it must not be the one from before, or the pick looks turned down. */
+    @Test fun aPickIsntTakenForTurnedDownByOtherNews() {
+        say(FakeAirPods.ANC); say(FakeAirPods.BATTERY)
+        p.setNoise(NoiseMode.TRANSPARENCY, s)
+        s = s.copy(noise = null)
+        say(FakeAirPods.BATTERY); say(FakeAirPods.TALK_ON); assertNull(s.noise)
+        set(0x0D, 3); assertEquals(NoiseMode.TRANSPARENCY, s.noise)
+    }
+
+    @Test fun whatTheBroadcastsKnewIsKept() {
+        val heard = BrandState(case = 60, model = "AirPods Pro 2", protocol = AirPodsParser.PROTOCOL)
+        say("04 00 04 00 04 00 03 02 01 50 02 01 04 01 50 02 01 08 01 00 04 01")
+        s.after(heard).let { assertEquals(listOf(80, 80, 60, "AirPods Pro 2"), listOf(it.left, it.right, it.case, it.model)) }
+        assertNull("other headsets have no broadcasts", BrandState(protocol = "Other").after(heard).case)
+    }
+
+    @Test fun roughAndExactLevelsDontMixInTheHistory() {
+        fun of(protocol: String, link: String? = null, linking: Boolean = false) = dev.mainstein.audwyn.data.BatteryMath.reading(
+            Headset("a", "AirPods Pro", brand = BrandState(left = 70, right = 70, protocol = protocol), link = link, linking = linking))
+        assertEquals(70 to 13, of(AirPodsParser.PROTOCOL)); assertEquals(70 to 3, of(AirPodsControl.NAME))
+        assertEquals("after the controls were lost", 70 to 13, of(AirPodsControl.NAME, "x: ${Headset.LOST}"))
+        assertNull("a better one is on its way", of(AirPodsParser.PROTOCOL, linking = true))
+    }
+
     @Test fun onesWithoutNoiseControlOfferNone() {
         set(0x0D, 1); assertTrue(s.noiseModes.isNotEmpty())
         say(FakeAirPods.INFO.replace("41 33 30 34 38", "41 32 35 36 35"))

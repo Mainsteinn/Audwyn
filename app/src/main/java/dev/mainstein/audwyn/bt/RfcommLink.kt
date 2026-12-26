@@ -203,7 +203,14 @@ class RfcommLink(
     private fun open(uuid: UUID): BluetoothSocket? = connect { device.createRfcommSocketToServiceRecord(uuid) }
         ?: connect { device.createInsecureRfcommSocketToServiceRecord(uuid) }
 
-    private fun open(psm: Int, service: UUID): BluetoothSocket? = connect { ClassicL2cap.open(device, psm, service) }
+    private fun open(psm: Int, service: UUID): BluetoothSocket? = try {
+        connect { ClassicL2cap.open(device, psm, service) }
+    } catch (e: RuntimeException) {
+        // No way that Android promises: whatever it throws at it means no, a missing permission too.
+        log.event("L2CAP: ${e.javaClass.simpleName}")
+        runCatching { socket?.close() }
+        null
+    }
 
     private fun connect(create: () -> BluetoothSocket): BluetoothSocket? {
         if (closed) return null
