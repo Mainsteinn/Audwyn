@@ -3,11 +3,31 @@ package dev.mainstein.audwyn.bt
 import android.bluetooth.BluetoothClass
 import java.util.UUID
 
-enum class NoiseMode { OFF, TRANSPARENCY, ANC }
+/** In the order they are shown. [ADAPTIVE], which blends the two around it by itself, is a mode of its own only on AirPods and Beats. */
+enum class NoiseMode {
+    OFF, TRANSPARENCY, ADAPTIVE, ANC;
 
-/** A headset setting beyond noise control, shown only for protocols that offer it. [value] is null when unknown. */
-data class Extra(val id: String, val label: String, val kind: Kind, val options: List<String> = emptyList(), val value: Int? = null) {
-    enum class Kind { TOGGLE, CHOICE }
+    companion object {
+        /** What a headset with noise control can be expected to have before it says so itself. */
+        val USUAL = listOf(OFF, TRANSPARENCY, ANC)
+    }
+}
+
+/**
+ * A headset setting beyond noise control, shown only for protocols that offer it. [value] is null when unknown. One that
+ * is a [detail] is left out of the Basic view.
+ */
+data class Extra(
+    val id: String, val label: String, val kind: Kind, val options: List<String> = emptyList(), val value: Int? = null,
+    val detail: Boolean = false,
+) {
+    /** On or off, one of the options, or several of them at once: [value] then has a bit for each. */
+    enum class Kind { TOGGLE, CHOICE, SEVERAL }
+
+    companion object {
+        /** A choice of several never gets shorter than this: with one left, there is nothing to switch between. */
+        const val FEWEST = 2
+    }
 }
 
 /** What a brand protocol reports. Null means "not reported by this device". */
@@ -38,6 +58,10 @@ data class BrandState(
      * shown in Tools › Headset report.
      */
     val wearTrusted: Boolean = false,
+    /** The exact model, from headsets whose Bluetooth name leaves it open: "AirPods Pro" are three. */
+    val model: String? = null,
+    /** True while the wearer talks, from headsets that notice. The music steps back then (see SpeechDuck). */
+    val talking: Boolean = false,
 ) {
     /** True when an earbud is known to be in an ear, false when all known ones are out, null when not reported. */
     val inEar: Boolean? get() = when {
@@ -56,7 +80,7 @@ data class BrandState(
      */
     internal fun unheard() = copy(
         left = null, right = null, case = null, single = null, leftCharging = false, rightCharging = false, caseCharging = false,
-        leftInEar = null, rightInEar = null,
+        leftInEar = null, rightInEar = null, talking = false,
     )
 
     fun withExtra(id: String, value: Int?) = copy(extras = extras.map { if (it.id == id) it.copy(value = value) else it })
@@ -66,7 +90,7 @@ data class BrandState(
 data class GattSpec(val service: UUID, val write: UUID, val notify: List<UUID>, val withResponse: Boolean = true)
 
 /**
- * A vendor control protocol spoken over an RFCOMM channel or a Bluetooth LE GATT service. Implementations are pure
+ * A vendor control protocol spoken over an RFCOMM or L2CAP channel or a Bluetooth LE GATT service. Implementations are pure
  * byte-in/byte-out so they can be unit tested; [RfcommLink] and [GattLink] own the connection. All methods are called
  * under the link's lock, never concurrently.
  */
@@ -75,6 +99,8 @@ interface BrandProtocol {
     val name: String
     /** RFCOMM services to try, in order. Empty for protocols that only run over Bluetooth LE. */
     val uuids: List<UUID>
+    /** The L2CAP channel for protocols that use one instead of RFCOMM (see [ClassicL2cap]). [uuids] then only say who has it. */
+    val psm: Int? get() = null
     /** The GATT service for protocols that run over Bluetooth LE. Each notification is then one whole message. */
     val gatt: GattSpec? get() = null
     val initialState: BrandState
@@ -96,6 +122,9 @@ interface BrandProtocol {
 
     /** Frames that change one of the state's [Extra] settings, or empty when it can't. */
     fun setExtra(id: String, value: Int, state: BrandState): List<ByteArray> = emptyList()
+
+    /** What to write in the log instead of a message that holds serial numbers or other devices, or null for one without. */
+    fun hidden(data: ByteArray, len: Int): String? = null
 
     /** Called about once a second, for protocols that retry or poll. */
     fun tick(now: Long): List<ByteArray> = emptyList()
@@ -159,10 +188,12 @@ object Brands {
     /**
      * The protocols worth trying for a headset, most specific first. Vendor protocols are picked by the service
      * UUIDs the headset advertises or by its name; the chip-family and Google Fast Pair protocols are generic and
-     * cover many brands. [RfcommLink] tries each in turn and keeps the first one that answers.
+     * cover many brands. [RfcommLink] tries each in turn and keeps the first one that answers. [l2cap] is false on phones
+     * that can't open the channel AirPods use.
      */
-    fun candidates(name: String, uuids: Collection<UUID>): List<() -> BrandProtocol> = buildList {
+    fun candidates(name: String, uuids: Collection<UUID>, l2cap: Boolean = true): List<() -> BrandProtocol> = buildList {
         val n = name.lowercase()
+        if (l2cap && AirPodsControl.belongs(name, uuids)) add { AirPodsControl() }
         if (SonyMdr.V2_UUID in uuids) add { SonyMdr(v2 = true) }
         if (SonyMdr.V1_UUID in uuids) add { SonyMdr(v2 = false) }
         // Many brands call their earbuds "Buds", so the Samsung protocol needs the Galaxy name or Samsung's own service,

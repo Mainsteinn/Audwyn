@@ -1,0 +1,6 @@
+- AirPods: Off, Transparency, Adaptive and ANC on phones that can open their controls (Android 17, or a recent Android 16 on Pixel, OnePlus, OPPO and realme)
+- There: battery to the percent, conversation awareness and the AirPods' own settings
+- AirPods models that share a name each get their own EQ
+- The battery level no longer stands still when a headset's controls drop out
+- A model picked from the list always goes to the right headset
+- Undo after Clear or Reset brings back what was cleared

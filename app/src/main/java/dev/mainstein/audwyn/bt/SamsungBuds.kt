@@ -50,7 +50,7 @@ class SamsungBuds(private val model: Model) : BrandProtocol {
         if (mode !in state.noiseModes) return emptyList()
         return listOf(
             when (model.noise) {
-                Noise.CONTROLS -> encode(NOISE_CONTROLS, byteArrayOf(when (mode) { NoiseMode.OFF -> 0; NoiseMode.ANC -> 1; NoiseMode.TRANSPARENCY -> 2 }))
+                Noise.CONTROLS -> encode(NOISE_CONTROLS, byteArrayOf(when (mode) { NoiseMode.OFF -> 0; NoiseMode.ANC -> 1; NoiseMode.TRANSPARENCY -> 2; NoiseMode.ADAPTIVE -> return emptyList() }))
                 Noise.NOISE_REDUCTION_ONLY -> encode(SET_NOISE_REDUCTION, byteArrayOf(if (mode == NoiseMode.ANC) 1 else 0))
                 Noise.AMBIENT_ONLY -> encode(SET_AMBIENT_MODE, byteArrayOf(if (mode == NoiseMode.TRANSPARENCY) 1 else 0))
             },

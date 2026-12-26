@@ -207,7 +207,15 @@ fun PerAppSection(core: Core) {
 internal fun noiseLabel(m: dev.mainstein.audwyn.bt.NoiseMode) = when (m) {
     dev.mainstein.audwyn.bt.NoiseMode.OFF -> S(R.string.off)
     dev.mainstein.audwyn.bt.NoiseMode.TRANSPARENCY -> S(R.string.transparency)
+    dev.mainstein.audwyn.bt.NoiseMode.ADAPTIVE -> S(R.string.noise_adaptive)
     dev.mainstein.audwyn.bt.NoiseMode.ANC -> "ANC"
+}
+
+internal fun noiseIcon(m: dev.mainstein.audwyn.bt.NoiseMode) = when (m) {
+    dev.mainstein.audwyn.bt.NoiseMode.OFF -> R.drawable.ic_noise_off
+    dev.mainstein.audwyn.bt.NoiseMode.TRANSPARENCY -> R.drawable.ic_transparency
+    dev.mainstein.audwyn.bt.NoiseMode.ADAPTIVE -> R.drawable.ic_adaptive
+    dev.mainstein.audwyn.bt.NoiseMode.ANC -> R.drawable.ic_anc
 }
 
 @Composable

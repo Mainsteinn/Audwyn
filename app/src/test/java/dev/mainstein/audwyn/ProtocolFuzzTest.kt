@@ -33,6 +33,7 @@ class ProtocolFuzzTest {
     private val heads = listOf(
         "", "55", "AA", "FF04", "FF03", "FF0400", "FF0300", "5A", "5A00", "FEDCBA", "FFFF09", "FF090000 01", "0904", "DDEEFF",
         "858687", "00DD", "00DD0300", "00DD030001", "001D", "001D1A", "001D10", "010100", "3E", "FD", "0D", "BA", "AA02", "AA27", "0202", "0105", "0106", "0300",
+        "040004000400", "0400040006 00", "0400040009000D", "040004000900", "040004001D00", "040004004B00", "01000400",
     ).map { h -> h.replace(" ", "").chunked(2).filter { it.isNotEmpty() }.map { it.toInt(16).toByte() }.toByteArray() }
 
     private fun chunk(r: Random): ByteArray {
@@ -55,12 +56,14 @@ class ProtocolFuzzTest {
                     val data = chunk(r)
                     val (out, next) = p.receive(data, data.size, s)
                     assertTrue("${p.name} replied too much", out.size < 64 && out.sumOf { it.size } < 8192)
+                    p.hidden(data, data.size)
                     if (next != null) s = next
                     for (v in listOfNotNull(s.left, s.right, s.case, s.single)) assertTrue("${p.name} level $v", v in 0..100)
                     time += r.nextLong(0, 120_000)
                     p.tick(time)
                 }
                 for (m in NoiseMode.entries) p.setNoise(m, s)
+                for (x in s.extras) for (v in -1..16) p.setExtra(x.id, v, s)
             }
         }
     }

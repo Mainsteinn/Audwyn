@@ -365,7 +365,7 @@ class Release119Test {
         val set = ArrayList<NoiseMode>()
         val done = async(Dispatchers.Unconfined, CoroutineStart.UNDISPATCHED) { ConnectNoise.apply("AA", NoiseMode.ANC, headset, 5_000, 100) { set += it } }
         // Another headset, one that can't be set and one without the mode don't count.
-        val ready = BrandState(noise = NoiseMode.OFF, noiseModes = NoiseMode.entries)
+        val ready = BrandState(noise = NoiseMode.OFF, noiseModes = NoiseMode.USUAL)
         headset.value = Headset("BB", "Other", brand = ready)
         headset.value = Headset("AA", "Buds", brand = ready.copy(noiseSettable = false))
         headset.value = Headset("AA", "Buds", brand = ready.copy(noiseModes = listOf(NoiseMode.OFF)))
@@ -381,7 +381,7 @@ class Release119Test {
     }
 
     @Test fun noiseTurnedDownInTheHandIsSetOnceWorn() = runBlocking {
-        val open = BrandState(noise = NoiseMode.OFF, noiseModes = NoiseMode.entries, leftInEar = false, rightInEar = false)
+        val open = BrandState(noise = NoiseMode.OFF, noiseModes = NoiseMode.USUAL, leftInEar = false, rightInEar = false)
         val refused = open.copy(noiseKept = true)
         fun buds(b: BrandState) = Headset("AA", "Buds", brand = b)
         /** What is set while the headset goes through [states]. */

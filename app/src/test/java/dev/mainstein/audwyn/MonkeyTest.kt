@@ -167,7 +167,7 @@ abstract class Monkey(private val nth: Int) {
         val CODE = Regex("""\bnull\b|\bNaN\b|Infinity|%\d?\$?[sd]\b|kotlin\.|java\.|@[0-9a-f]{6,}""")
         val TEXTS = listOf("", " ", "0", "-1", "1e9", "NaN", "20000", "1,5", "-0.0", "9".repeat(400), "🎧", "Filter 1: ON PK Fc 100 Hz Gain -3 dB Q 1", "Preamp: x", "%s %1\$d", "sony", "\n\n", "null")
 
-        private val all = NoiseMode.entries.toList()
+        private val all = NoiseMode.USUAL
         val HEADSETS = listOf(
             null,
             Headset("AA:00:01", "OnePlus Buds 3", battery = 60, brand = BrandState(left = 60, right = 61, case = 40, noise = NoiseMode.ANC, noiseModes = all, protocol = "HeyTap"), link = "HeyTap", services = listOf("0000079a-d102-11e1-9b23-00025b00a5a5")),
@@ -183,6 +183,8 @@ abstract class Monkey(private val nth: Int) {
                 ),
             ),
             Headset("AA:00:04", "AirPods Pro", brand = BrandState(left = 80, right = 70, protocol = AirPodsParser.PROTOCOL)),
+            Headset("AA:00:04", "AirPods Pro", link = HeadsetMonitor.APPLE_UNTRIED, brand = BrandState(left = 80, right = 70, protocol = AirPodsParser.PROTOCOL)),
+            FakeAirPods.shown("AA:00:04"),
             Headset("AA:00:05", "Car Multimedia", headphones = false, link = "Not headphones: left alone"),
             Headset("AA:00:06", "AA:00:06", battery = 0),
             Headset("AA:00:07", "A very long name that somebody gave their headset in the settings of the phone 🎧", battery = 33, link = "Sony: ${Headset.LOST}", brand = BrandState(left = 1, right = 2, case = 3, noise = NoiseMode.OFF, noiseModes = listOf(NoiseMode.OFF, NoiseMode.ANC))),

@@ -86,7 +86,7 @@ class HeyTapTest {
         assertEquals(listOf("0106", "0100", "010C 01 01", "010C 02 01", "0200", "0205 03 01 02 03", "0109", "0105"), b.asked)
         assertEquals(listOf(100, 100, 80), listOf(b.s.left, b.s.right, b.s.case))
         assertEquals(ANC, b.s.noise)
-        assertEquals(NoiseMode.entries.toSet(), b.s.noiseModes.toSet())
+        assertEquals(NoiseMode.USUAL.toSet(), b.s.noiseModes.toSet())
         assertEquals("138.138.105", b.s.firmware)
         assertEquals(true, b.s.inEar)
         assertFalse(b.s.wearTrusted)

@@ -54,7 +54,7 @@ class RobustnessTest {
 
     @org.junit.Test fun appNoiseKeepsBoundedSessions() {
         var mode: dev.mainstein.audwyn.bt.NoiseMode? = dev.mainstein.audwyn.bt.NoiseMode.OFF
-        val a = dev.mainstein.audwyn.audio.AppNoise({ mode = it }, { mode }, { dev.mainstein.audwyn.bt.NoiseMode.ANC }, { dev.mainstein.audwyn.bt.NoiseMode.entries })
+        val a = dev.mainstein.audwyn.audio.AppNoise({ mode = it }, { mode }, { dev.mainstein.audwyn.bt.NoiseMode.ANC }, { dev.mainstein.audwyn.bt.NoiseMode.USUAL })
         repeat(1000) { a.opened(it + 1, "app") }
         org.junit.Assert.assertEquals(dev.mainstein.audwyn.bt.NoiseMode.ANC, mode)
         (1..1000).forEach { a.closed(it) }; a.settle()

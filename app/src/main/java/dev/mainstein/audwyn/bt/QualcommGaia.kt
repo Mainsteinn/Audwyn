@@ -61,8 +61,8 @@ class QualcommGaia(private val ble: Boolean = false, private val clock: () -> Lo
         if (mode !in state.noiseModes) return emptyList()
         val set = when (p) {
             // Audio curation is set with a bit mask but read back as an index.
-            Path.CURATION -> frame(F_CURATION, C_SET_MODE, when (mode) { NoiseMode.OFF -> 1; NoiseMode.ANC -> 2; NoiseMode.TRANSPARENCY -> 4 })
-            Path.ANC_V2 -> frame(F_ANC_V2, C_SET_MODE, when (mode) { NoiseMode.OFF -> 0; NoiseMode.ANC -> 1; NoiseMode.TRANSPARENCY -> 2 })
+            Path.CURATION -> frame(F_CURATION, C_SET_MODE, when (mode) { NoiseMode.OFF -> 1; NoiseMode.ANC -> 2; NoiseMode.TRANSPARENCY -> 4; NoiseMode.ADAPTIVE -> return emptyList() })
+            Path.ANC_V2 -> frame(F_ANC_V2, C_SET_MODE, when (mode) { NoiseMode.OFF -> 0; NoiseMode.ANC -> 1; NoiseMode.TRANSPARENCY -> 2; NoiseMode.ADAPTIVE -> return emptyList() })
             Path.ANC_V1 -> frame(F_ANC_V1, C_V1_SET_STATE, if (mode == NoiseMode.ANC) 1 else 0)
         }
         pending = mode

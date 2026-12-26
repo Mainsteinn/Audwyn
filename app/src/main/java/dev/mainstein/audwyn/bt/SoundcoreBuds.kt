@@ -66,7 +66,7 @@ class SoundcoreBuds private constructor(
     override fun readNoise() = listOf(frame(CMD_MODE))
 
     override fun setNoise(mode: NoiseMode, state: BrandState): List<ByteArray> {
-        val m: Byte = when (mode) { NoiseMode.ANC -> 0; NoiseMode.TRANSPARENCY -> 1; NoiseMode.OFF -> 2 }
+        val m: Byte = when (mode) { NoiseMode.ANC -> 0; NoiseMode.TRANSPARENCY -> 1; NoiseMode.OFF -> 2; NoiseMode.ADAPTIVE -> return emptyList() }
         val next = block?.copyOf() ?: if (model?.size == 4) byteArrayOf(0, 0, 1, 0) else byteArrayOf(0, 0x10, 0, 1, 0) + trailer
         next[0] = m
         if (model?.twice == true) next[2] = m

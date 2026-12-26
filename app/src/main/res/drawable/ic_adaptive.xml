@@ -1,0 +1,7 @@
+<!-- The ear of Material Symbols "noise_control_on" (Apache License 2.0) between the closed circle of noise cancelling and the open one of transparency. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="960" android:viewportHeight="960">
+    <group android:translateY="960">
+        <path android:pathData="M520-240q51 0 85.5-35t34.5-85h-80q0 17-11.5 28.5T520-320q-13 0-23-7.5T482-348q-6-17-14.5-33.5T445-412l-54-54q-15-15-23-34.5t-8-39.5q0-42 29-71t71-29q36 0 63.5 22.5T558-560h81q-8-69-59-114.5T460-720q-75 0-127.5 52.5T280-540q0 37 14 70.5t40 59.5l55 55q7 7 10.5 15.5T406-322q13 36 44.5 59t69.5 23Zm20-160q26 0 43-17.5t17-42.5q0-26-17-43t-43-17q-25 0-42.5 17T480-460q0 25 17.5 42.5T540-400Z" android:fillColor="#FFFFFFFF"/>
+    </group>
+    <path android:pathData="M480,120A360,360 0 0 0 480,840M530,124A360,360 0 0 1 638,156M730,221A360,360 0 0 1 798,311M835,417A360,360 0 0 1 836,530M804,638A360,360 0 0 1 739,730M649,798A360,360 0 0 1 543,835" android:strokeWidth="80" android:strokeColor="#FFFFFFFF"/>
+</vector>

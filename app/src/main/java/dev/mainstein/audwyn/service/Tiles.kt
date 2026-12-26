@@ -56,7 +56,7 @@ class NightModeTileService : TileService() {
     }
 }
 
-/** Quick Settings tile that steps through Off, Transparency and ANC on headsets with a supported protocol. */
+/** Quick Settings tile that steps through the noise modes on headsets with a supported protocol. */
 class NoiseTileService : TileService() {
     override fun onStartListening() = render()
 
@@ -85,9 +85,9 @@ class NoiseTileService : TileService() {
         val b = h?.brand
         val mode = pick ?: b?.noise
         tile.label = getString(R.string.tile_noise)
-        if (android.os.Build.VERSION.SDK_INT >= 29) tile.subtitle = when (mode) { NoiseMode.ANC -> "ANC"; NoiseMode.TRANSPARENCY -> getString(R.string.transparency); NoiseMode.OFF -> getString(R.string.off); null -> if (held) getString(R.string.open_audwyn) else "" }
-        tile.icon = Icon.createWithResource(this, when (mode) { NoiseMode.TRANSPARENCY -> R.drawable.ic_transparency; NoiseMode.OFF -> R.drawable.ic_noise_off; else -> R.drawable.ic_anc })
-        tile.state = when { held -> Tile.STATE_INACTIVE; h?.switchable == null -> Tile.STATE_UNAVAILABLE; mode == NoiseMode.ANC || mode == NoiseMode.TRANSPARENCY -> Tile.STATE_ACTIVE; else -> Tile.STATE_INACTIVE }
+        if (android.os.Build.VERSION.SDK_INT >= 29) tile.subtitle = when (mode) { NoiseMode.ANC -> "ANC"; NoiseMode.TRANSPARENCY -> getString(R.string.transparency); NoiseMode.ADAPTIVE -> getString(R.string.noise_adaptive); NoiseMode.OFF -> getString(R.string.off); null -> if (held) getString(R.string.open_audwyn) else "" }
+        tile.icon = Icon.createWithResource(this, dev.mainstein.audwyn.ui.noiseIcon(mode ?: NoiseMode.ANC))
+        tile.state = when { held -> Tile.STATE_INACTIVE; h?.switchable == null -> Tile.STATE_UNAVAILABLE; mode != null && mode != NoiseMode.OFF -> Tile.STATE_ACTIVE; else -> Tile.STATE_INACTIVE }
         tile.updateTile()
     }
 }

@@ -17,6 +17,6 @@ Audwyn is one companion app for wireless headphones of many brands. When your he
 * No internet permission, no accounts, no ads, no analytics
 * Listening time is optional, needs no permission and stays on the phone
 
-Sony, Samsung, Xiaomi, Nothing, Soundcore, OPPO, Huawei, Sennheiser, JBL, Bose, Jabra, Moondrop and other Qualcomm based headphones have battery or noise control support; what works depends on the model and its firmware. The EQ works with any headphones.
+Sony, Samsung, Xiaomi, Nothing, Soundcore, OPPO, Huawei, Sennheiser, JBL, Bose, Jabra, Moondrop and other Qualcomm based headphones have battery or noise control support; what works depends on the model and its firmware. AirPods show their battery, and phones that can open their controls (Android 17, or a recent Android 16 on Pixel, OnePlus, OPPO and realme) switch their noise control too. The EQ works with any headphones.
 
 Audwyn is an independent project, not affiliated with any headphone maker.

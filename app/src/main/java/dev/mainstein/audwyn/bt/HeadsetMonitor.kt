@@ -43,7 +43,20 @@ data class Headset(
     val model: String = name,
 ) {
     /** Whether trying the control link again makes sense: it was lost, taken by another app, or nothing answered. */
-    val canRetry: Boolean get() = headphones && !linking && link != null && link != HeadsetMonitor.HELD && (brand == null || busy || lost)
+    val canRetry: Boolean get() = headphones && !linking && link != null && link != HeadsetMonitor.HELD && !appleShut &&
+        (brand == null || brand.protocol == AirPodsParser.PROTOCOL || busy || lost)
+
+    /** AirPods, or Beats with Apple's chip. */
+    val apple: Boolean get() = headphones && (AirPodsControl.SERVICE.toString() in services || AirPodsParser.matches(model))
+
+    /** AirPods themselves, which have no app of their own on Android. Beats do. */
+    val airPods: Boolean get() = apple && !model.contains("beats", ignoreCase = true)
+
+    /** Whether their controls stay closed because of this phone: they weren't tried, or it couldn't open them. */
+    val appleShut: Boolean get() = link == HeadsetMonitor.APPLE_UNTRIED || link == HeadsetMonitor.APPLE_REFUSED
+
+    /** Which AirPods they are, where that is known. */
+    internal val appleModel: AppleModel? get() = AppleModel.ofTitle(brand?.model)
 
     /** Whether a control link that worked is gone for good. */
     val lost: Boolean get() = link?.endsWith(LOST) == true
@@ -108,12 +121,15 @@ class HeadsetMonitor(private val context: Context) {
     /** Whether the optional scan permission for AirPods battery is granted, as last checked. */
     val scanPermitted: StateFlow<Boolean> = _scanPermitted.asStateFlow()
 
-    /** Reads AirPods' broadcasts while they are the headset shown, nothing holds the link and the user allowed scanning. */
+    /**
+     * Reads AirPods' broadcasts while they are the headset shown, nothing holds the link and the user allowed scanning.
+     * Once their controls answered, those say it all, and more exactly.
+     */
     fun updateScan() {
         val allowed = mayScan(context).also { _scanPermitted.value = it }
         if (Build.VERSION.SDK_INT < 31) return
         val h = _headset.value
-        if (started && allowed && !holdLink && h != null && h.headphones && AirPodsParser.matches(h.model)) airPods?.start()
+        if (started && allowed && !holdLink && h != null && h.apple && (h.brand?.protocol != AirPodsControl.NAME || h.lost)) airPods?.start()
         else if (allowed || airPods?.running == true) airPods?.stop()
     }
 
@@ -122,12 +138,31 @@ class HeadsetMonitor(private val context: Context) {
 
     private fun onAirPods(status: AirPodsParser.Status) = _headset.update { h ->
         val before = h?.brand
-        if (h == null || !AirPodsParser.matches(h.model) || (before != null && before.protocol != AirPodsParser.PROTOCOL)) h
-        else h.copy(brand = status.toState(before))
+        when {
+            h == null || !h.apple -> h
+            before == null || before.protocol == AirPodsParser.PROTOCOL -> h.copy(brand = status.toState(before).copy(model = heard.add(status, h) ?: before?.model))
+            // Their controls are gone: the levels come from here now, everything else stays as it was.
+            before.protocol == AirPodsControl.NAME && h.lost -> h.copy(brand = status.over(before))
+            else -> h
+        }
     }
 
     private fun onAirPodsSilent() = _headset.update { h ->
-        if (h?.brand?.protocol == AirPodsParser.PROTOCOL) h.copy(brand = h.brand.unheard()) else h
+        if (h?.brand?.protocol == AirPodsParser.PROTOCOL || h?.lost == true && h.brand?.protocol == AirPodsControl.NAME) h.copy(brand = h.brand?.unheard()) else h
+    }
+
+    private val heard = AppleModelGuess()
+
+    /** Set when AirPods' controls once opened on this phone although it isn't known to do that (see [ClassicL2cap.works]). */
+    @Volatile var appleOpened = false
+    /** The user wants to try it, this one time: a phone that can't isn't bothered with it again on its own. */
+    private var appleForced = false
+
+    /** Tries AirPods' controls on a phone that isn't known to open them. */
+    fun tryApple() {
+        val address = _headset.value?.takeIf { it.appleShut }?.address ?: return
+        appleForced = true
+        connectedDevices().firstOrNull { it.address == address }?.let(::restart)
     }
 
     private val receiver = object : BroadcastReceiver() {
@@ -256,7 +291,7 @@ class HeadsetMonitor(private val context: Context) {
 
     private fun restart(device: BluetoothDevice) {
         closeLink()
-        _headset.update { h -> if (h != null && h.address == device.address) h.copy(brand = null, link = null, linking = false, busy = false) else h }
+        _headset.update { h -> if (h != null && h.address == device.address) h.copy(brand = h.brand?.takeIf { it.protocol == AirPodsParser.PROTOCOL }, link = null, linking = false, busy = false) else h }
         select(device)
         updateScan()
     }
@@ -318,7 +353,8 @@ class HeadsetMonitor(private val context: Context) {
             val uuids = runCatching { device.uuids?.map { it.uuid } }.getOrNull().orEmpty()
             linkAddress = device.address
             log.reset(device.address)
-            log.event("Headset: $model")
+            // Android names AirPods after their owner.
+            log.event("Headset: " + dev.mainstein.audwyn.data.withoutOwner(model))
             log.event("RFCOMM services: " + uuids.joinToString())
             _headset.update { h -> h?.copy(services = uuids.map { it.toString() }) }
             if (holdLink) {
@@ -332,7 +368,9 @@ class HeadsetMonitor(private val context: Context) {
                 return
             }
             // RFCOMM first for most brands; LE first for brands whose control protocol only lives there.
-            val rfcomm = Brands.candidates(model, uuids)
+            val l2cap = ClassicL2cap.works() || appleOpened || appleForced
+            if (!l2cap && AirPodsControl.belongs(model, uuids)) log.event("L2CAP: left alone, this Android isn't known to open it")
+            val rfcomm = Brands.candidates(model, uuids, l2cap)
             val order = when {
                 Brands.prefersGatt(model) -> listOf(GATT, RFCOMM)
                 Brands.mayUseGatt(model) -> listOf(RFCOMM, GATT)
@@ -359,15 +397,23 @@ class HeadsetMonitor(private val context: Context) {
         if (linkAddress != device.address) return
         val kind = order.firstOrNull()
         if (kind == null) {
-            _headset.update { h -> if (h != null && h.address == device.address) h.copy(link = "No control protocol answered", linking = false, busy = busy) else h }
+            _headset.update { h -> if (h != null && h.address == device.address) h.copy(link = unanswered(h), linking = false, busy = busy) else h }
+            appleForced = false
             return
         }
         val rest = order.drop(1)
         if (kind == RFCOMM && rfcomm.isEmpty()) { startLink(device, rest, rfcomm, uuids, busy); return }
         var self: ControlLink? = null
         // A closed link's reader can still post one last update: only the current link may change the headset.
-        val onStatus: (LinkStatus) -> Unit = { s -> main.post { if (link === self) _headset.update { h -> if (h != null && h.address == device.address) h.copy(link = s.text, linking = s.trying, busy = s.busy).let { if (it.lost) it.copy(brand = it.brand?.unheard()) else it } else h } } }
-        val onState: (BrandState) -> Unit = { state -> main.post { if (link === self) _headset.update { h -> if (h != null && h.address == device.address) h.copy(brand = state) else h } } }
+        val onStatus: (LinkStatus) -> Unit = { s -> main.post { if (link === self) {
+            _headset.update { h -> if (h != null && h.address == device.address) h.copy(link = s.text, linking = s.trying, busy = s.busy).let { if (it.lost) it.copy(brand = it.brand?.unheard()) else it } else h }
+            updateScan()
+        } } }
+        val onState: (BrandState) -> Unit = { state -> main.post { if (link === self) {
+            val before = _headset.value?.brand?.protocol
+            _headset.update { h -> if (h != null && h.address == device.address) h.copy(brand = state.copy(model = state.model ?: h.brand?.model)) else h }
+            if (before != state.protocol) updateScan()
+        } } }
         // What the next transport can't do better: controls that another app has stay the reason when nothing answers.
         val onGiveUp: () -> Unit = { main.post { if (link === self) { self?.close(); link = null; startLink(device, rest, rfcomm, uuids, busy || _headset.value?.busy == true) } } }
         val l = if (kind == RFCOMM) RfcommLink(device, rfcomm, uuids, onStatus, onState, log, onGiveUp)
@@ -377,12 +423,20 @@ class HeadsetMonitor(private val context: Context) {
         l.start()
     }
 
+    /** What to say when nothing answered. With AirPods it is often the phone. */
+    private fun unanswered(h: Headset) = when {
+        !h.apple || ClassicL2cap.works() -> "No control protocol answered"
+        appleForced || appleOpened -> APPLE_REFUSED
+        else -> APPLE_UNTRIED
+    }
+
     private fun closeLink() {
         pendingLink?.let(main::removeCallbacks)
         pendingLink = null
         link?.close()
         link = null
         linkAddress = null
+        heard.clear()
         if (Build.VERSION.SDK_INT >= 31) airPods?.stop()
     }
 
@@ -421,6 +475,9 @@ class HeadsetMonitor(private val context: Context) {
         private const val SETTLE_MS = 4_000L
         /** Link status while the link is held back; the UI shows its own text for it. */
         const val HELD = "Shared with the headset's own app"
+        /** The link status of AirPods on a phone that isn't known to open their controls, before and after trying. */
+        const val APPLE_UNTRIED = "AirPods controls need a newer Android"
+        const val APPLE_REFUSED = "This phone didn't open the AirPods controls"
         const val ACTION_BATTERY_LEVEL_CHANGED = "android.bluetooth.device.action.BATTERY_LEVEL_CHANGED"
         const val EXTRA_BATTERY_LEVEL = "android.bluetooth.device.extra.BATTERY_LEVEL"
         const val ACTION_CODEC_CONFIG_CHANGED = "android.bluetooth.a2dp.profile.action.CODEC_CONFIG_CHANGED"

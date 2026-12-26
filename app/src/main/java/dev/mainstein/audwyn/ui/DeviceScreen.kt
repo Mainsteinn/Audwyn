@@ -195,7 +195,9 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit, 
         var codecInfo by remember { mutableStateOf(false) }
         Column {
             Expand(!state.onboarded) { WelcomeCard(core); Spacer(Modifier.height(12.dp)) }
-            Header(S(R.string.connected), Labels.of(profile, h.name)) {
+            // "AirPods Pro" are three models: say which, unless the name already does.
+            val exact = h.brand?.model?.takeIf { !h.name.contains(it, ignoreCase = true) }
+            Header(listOfNotNull(S(R.string.connected), exact).joinToString(" · "), Labels.of(profile, h.name)) {
                 h.codec?.let { c ->
                     Column(
                         Modifier.padding(start = 8.dp).clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = S(R.string.about_this_codec)) { codecInfo = true },
@@ -221,12 +223,13 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit, 
         // Cards that come and go bring their own gap, so the ones below glide instead of jumping.
         Column {
             BatteryCard(core, h)
-            if (android.os.Build.VERSION.SDK_INT >= 31) AirPodsCard(core, h)
+            if (android.os.Build.VERSION.SDK_INT >= 31) AirPodsBatteryCard(core, h)
+            AirPodsControlsCard(core, h)
         }
         Column {
             NoiseCard(core, h)
             // Gone while the headset can't be reached: these would do nothing.
-            val extras = h.brand?.extras?.takeIf { it.isNotEmpty() && !h.linking && !h.lost }
+            val extras = h.brand?.extras?.filter { !it.detail || !state.basic }?.takeIf { it.isNotEmpty() && !h.linking && !h.lost }
             Expand(extras != null) { Spacer(Modifier.height(12.dp)); ControlsCard(core, lastOf(extras, emptyList())) }
         }
         if (android.os.Build.VERSION.SDK_INT >= 33) SpatialCard(h.address)
@@ -241,7 +244,9 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit, 
                 IconBadge(R.drawable.ic_search, ToolColors.blue, 36.dp)
                 Spacer(Modifier.height(12.dp))
                 Sub(S(R.string.model_2))
-                Text(eqProfile.model ?: S(R.string.not_matched), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = p.text, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text(eqProfile.model ?: S(R.string.not_matched), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = p.text, maxLines = 6, overflow = TextOverflow.Ellipsis)
+                val unmeasured = h.appleModel?.takeIf { eqKey == h.address && it.measured == null && eqProfile.model != null && !eqProfile.model.contains(it.title) }
+                if (unmeasured != null) Sub(S(R.string.apple_not_measured, unmeasured.title), Modifier.padding(top = 4.dp))
             }
             Card(Modifier.weight(1f).fillMaxHeight(), padding = 16.dp, onClick = { onTool(Tool.HEARING) }) {
                 IconBadge(R.drawable.ic_ear, ToolColors.blue, 36.dp)
@@ -404,7 +409,7 @@ internal fun NicknameForm(text: String, onText: (String) -> Unit, hardware: Stri
 /** Only for AirPods and Beats: offers the optional permission their battery levels need. Nobody else is ever asked for it. */
 @androidx.annotation.RequiresApi(31)
 @Composable
-private fun AirPodsCard(core: Core, h: Headset) {
+private fun AirPodsBatteryCard(core: Core, h: Headset) {
     val allowed by core.monitor.scanPermitted.collectAsState()
     var asked by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
@@ -412,7 +417,9 @@ private fun AirPodsCard(core: Core, h: Headset) {
         asked = true
         core.monitor.updateScan()
     }
-    val offer = !allowed && h.headphones && h.link != dev.mainstein.audwyn.bt.HeadsetMonitor.HELD && dev.mainstein.audwyn.bt.AirPodsParser.matches(h.model)
+    val offer = !allowed && h.headphones && h.link != dev.mainstein.audwyn.bt.HeadsetMonitor.HELD && h.apple &&
+        // Where their controls answer, or may do so any moment, there is no need for it.
+        !(h.linking || h.brand?.protocol == dev.mainstein.audwyn.bt.AirPodsControl.NAME && !h.lost)
     Expand(offer) { Spacer(Modifier.height(12.dp)); Card {
         Title(S(R.string.airpods_battery))
         Spacer(Modifier.height(4.dp))
@@ -421,6 +428,19 @@ private fun AirPodsCard(core: Core, h: Headset) {
         // After a refusal Android may not ask again: the app's settings page always works.
         if (asked) SecondaryButton(S(R.string.app_settings)) { openAppSettings(context) }
         else SecondaryButton(S(R.string.allow)) { ask.launch(android.Manifest.permission.BLUETOOTH_SCAN) }
+    } }
+}
+
+/** Says where the phone keeps the controls of AirPods and Beats closed. */
+@Composable
+private fun AirPodsControlsCard(core: Core, h: Headset) {
+    val tried = h.link == dev.mainstein.audwyn.bt.HeadsetMonitor.APPLE_REFUSED
+    Expand(h.apple && h.appleShut) { Spacer(Modifier.height(12.dp)); Card {
+        Title(S(R.string.apple_controls))
+        Spacer(Modifier.height(4.dp))
+        Sub(S(lastOf((if (tried) R.string.apple_controls_refused else R.string.apple_controls_text).takeIf { h.appleShut }, R.string.apple_controls_text)))
+        Spacer(Modifier.height(12.dp))
+        SecondaryButton(S(if (tried) R.string.retry else R.string.apple_try)) { core.monitor.tryApple() }
     } }
 }
 
@@ -434,20 +454,19 @@ private fun NoiseCard(core: Core, h: Headset) {
         androidx.compose.animation.AnimatedContent(modes, transitionSpec = { swapMotion(220) }, contentKey = { it.isEmpty() }, label = "noise") { modes -> if (modes.isEmpty()) {
             // Sharing lets go of the controls while Audwyn is away; back on screen it connects at once.
             val connecting = h.linking || h.link == dev.mainstein.audwyn.bt.HeadsetMonitor.HELD
+            val plain = h.appleModel?.takeIf { it.noise == false }
             // While another app has the controls, the line below says so.
             if (!h.busy) Sub(
                 when {
+                    plain != null -> S(R.string.apple_no_noise, plain.title)
                     b != null && b.protocol != dev.mainstein.audwyn.bt.AirPodsParser.PROTOCOL -> S(R.string.the_headset_hasn_t_reported_noise)
                     connecting -> S(R.string.connecting_controls)
+                    h.apple -> S(R.string.apple_noise_needs)
                     else -> S(R.string.not_available_for_this_model_yet)
                 },
             )
         } else Column {
-            val all = listOf(
-                Segment(S(R.string.off), R.drawable.ic_noise_off, NoiseMode.OFF),
-                Segment(S(R.string.transparency), R.drawable.ic_transparency, NoiseMode.TRANSPARENCY),
-                Segment("ANC", R.drawable.ic_anc, NoiseMode.ANC),
-            ).filter { it.key in modes }
+            val all = NoiseMode.entries.filter { it in modes }.map { Segment(noiseLabel(it), noiseIcon(it), it) }
             val settable = b?.noiseSettable != false
             val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
             Segmented(all, b?.noise, enabled = h.switchable != null) {
@@ -522,7 +541,8 @@ private fun ShareCard(core: Core, h: Headset, profile: DeviceProfile) {
     val context = LocalContext.current
     val shared = remember(h.model, h.services, profile.shareLink) { core.shares(h, profile) }
     val app = remember(h.model, h.services) { dev.mainstein.audwyn.bt.MakerApps.installed(context, h) }
-    val controls = h.busy || h.brand != null && h.brand.protocol != dev.mainstein.audwyn.bt.AirPodsParser.PROTOCOL
+    // There is no app of Apple's for AirPods here to share them with.
+    val controls = !h.airPods && (h.busy || h.brand != null && h.brand.protocol != dev.mainstein.audwyn.bt.AirPodsParser.PROTOCOL)
     Expand(h.headphones && (shared || app != null || controls)) {
         Card(padding = 0.dp) {
             ListRow(
@@ -544,24 +564,47 @@ private fun ShareCard(core: Core, h: Headset, profile: DeviceProfile) {
 @Composable
 private fun ControlsCard(core: Core, extras: List<dev.mainstein.audwyn.bt.Extra>) {
     val p = LocalPalette.current
+    val (rare, daily) = extras.partition { it.detail }
+    // What is set once and then left alone waits behind a row of its own, unless there is hardly anything to hide or to show.
+    val folds = daily.isNotEmpty() && rare.size > 2
+    var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     Card(padding = 0.dp) {
         Title(S(R.string.headset_controls), Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp))
-        extras.forEachIndexed { i, x ->
+        (if (folds) daily else extras).forEachIndexed { i, x ->
             if (i > 0) androidx.compose.material3.HorizontalDivider(color = p.line)
-            when (x.kind) {
-                dev.mainstein.audwyn.bt.Extra.Kind.TOGGLE -> ListRow(Labels.of(x.label)) {
-                    Toggle(x.value == 1, { on -> core.monitor.setExtra(x.id, if (on) 1 else 0) })
-                }
-                dev.mainstein.audwyn.bt.Extra.Kind.CHOICE -> Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                    Text(Labels.of(x.label), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = p.text)
-                    Spacer(Modifier.height(8.dp))
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        x.options.forEachIndexed { k, o -> Chip(Labels.of(o), x.value == k) { core.monitor.setExtra(x.id, k) } }
-                    }
+            ExtraRow(core, x)
+        }
+        if (folds) {
+            androidx.compose.material3.HorizontalDivider(color = p.line)
+            FoldRow(S(R.string.more_settings), open) { open = it }
+            Expand(open) { rare.forEach { x -> androidx.compose.material3.HorizontalDivider(color = p.line); ExtraRow(core, x) } }
+        }
+        Spacer(Modifier.height(4.dp))
+    }
+}
+
+/** One setting the headset offers: a switch, or its choices side by side. */
+@Composable
+private fun ExtraRow(core: Core, x: dev.mainstein.audwyn.bt.Extra) = when (x.kind) {
+    dev.mainstein.audwyn.bt.Extra.Kind.TOGGLE -> ListRow(Labels.of(x.label), Labels.hint(x.label)) {
+        Toggle(x.value == 1, { on -> core.monitor.setExtra(x.id, if (on) 1 else 0) })
+    }
+    dev.mainstein.audwyn.bt.Extra.Kind.CHOICE, dev.mainstein.audwyn.bt.Extra.Kind.SEVERAL -> Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Text(Labels.of(x.label), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = LocalPalette.current.text)
+        val several = x.kind == dev.mainstein.audwyn.bt.Extra.Kind.SEVERAL
+        // A second tap can come before the headset took the first: it counts from what was just picked.
+        var picked by remember(x.value) { mutableStateOf(x.value ?: 0) }
+        if (several) Sub(S(R.string.pick_at_least_two))
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (!several) x.options.forEachIndexed { k, o -> Chip(Labels.of(o), x.value == k) { core.monitor.setExtra(x.id, k) } }
+            else x.options.forEachIndexed { k, o ->
+                Chip(Labels.of(o), picked shr k and 1 == 1, several = true) {
+                    val next = picked xor (1 shl k)
+                    if (Integer.bitCount(next) >= dev.mainstein.audwyn.bt.Extra.FEWEST) { picked = next; core.monitor.setExtra(x.id, next) }
                 }
             }
         }
-        Spacer(Modifier.height(4.dp))
     }
 }
 
@@ -574,7 +617,7 @@ private fun EqCard(core: Core, address: String, profile: DeviceProfile, onOpen: 
     val saved = remember(state.saved) { state.saved.keys.toList() }
     Card(onClick = { onOpen(Tab.SOUND) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).padding(end = 8.dp)) {
                 Title(S(R.string.tile_eq))
                 val preset = if (profile.eqEnabled) presetLabel(profile.preset, profile) + (profile.model?.let { " · $it" } ?: "") else S(R.string.off)
                 Sub(listOfNotNull(output, preset).joinToString(" · "), maxLines = 2)

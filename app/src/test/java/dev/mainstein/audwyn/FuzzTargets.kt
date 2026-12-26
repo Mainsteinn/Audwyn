@@ -3,6 +3,7 @@ package dev.mainstein.audwyn
 import dev.mainstein.audwyn.audio.EqCurve
 import dev.mainstein.audwyn.audio.EqText
 import dev.mainstein.audwyn.audio.FilterChannel
+import dev.mainstein.audwyn.bt.AirPodsControl
 import dev.mainstein.audwyn.bt.AirPodsParser
 import dev.mainstein.audwyn.bt.BaseusBuds
 import dev.mainstein.audwyn.bt.BoseBmap
@@ -36,7 +37,7 @@ object FuzzTargets {
         { SoundcoreBuds.forName("soundcore life q30", emptyList()) }, { SoundcoreBuds.forName("soundcore new", emptyList()) },
         { OppoBuds() }, { HuaweiBuds() }, { HuaweiBuds(HuaweiBuds.Kind.ONE_BATTERY) }, { SennheiserGaia() }, { BoseBmap() }, { JabraHeadset() },
         { BaseusBuds() }, { OneMoreSonoFlow() }, { UgreenHiTune() }, { LegacyGaia.earfun() }, { LegacyGaia.soundpeats() },
-        { JblProtocol4() }, { QualcommGaia(ble = true) }, { OppoBuds("realme buds") },
+        { JblProtocol4() }, { QualcommGaia(ble = true) }, { OppoBuds("realme buds") }, { AirPodsControl() },
     )
 
     /** Two more than the protocols: the AirPods broadcast parser, which anyone nearby can feed, and EQ text from files. */
@@ -80,9 +81,11 @@ object FuzzTargets {
             check(out.size < 64 && out.sumOf { it.size } < 8192) { "${p.name} replied too much" }
             if (next != null) s = next
             for (v in listOfNotNull(s.left, s.right, s.case, s.single)) check(v in 0..100) { "${p.name} level $v" }
+            p.hidden(c, c.size)
             time += 1_000
             p.tick(time)
         }
+        for (x in s.extras) p.setExtra(x.id, noise, s)
         p.setNoise(NoiseMode.entries[noise.mod(NoiseMode.entries.size)], s)
         p.readNoise()
     }

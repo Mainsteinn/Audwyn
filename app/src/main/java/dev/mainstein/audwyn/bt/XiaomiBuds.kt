@@ -119,7 +119,7 @@ class XiaomiBuds(private val random: SecureRandom = SecureRandom(), private val 
 
     private fun level(b: Byte) = if (b == 0xFF.toByte()) null else (b.toInt() and 0x7F).takeIf { it <= 100 }
     private fun charging(b: Byte) = b != 0xFF.toByte() && b.toInt() and 0x80 != 0
-    private fun code(m: NoiseMode): Byte = when (m) { NoiseMode.OFF -> 0; NoiseMode.ANC -> 1; NoiseMode.TRANSPARENCY -> 2 }
+    private fun code(m: NoiseMode): Byte = when (m) { NoiseMode.OFF -> 0; NoiseMode.ANC -> 1; NoiseMode.TRANSPARENCY -> 2; NoiseMode.ADAPTIVE -> 1 }
 
     private fun request(op: Int, payload: ByteArray) = frame(T_PHONE_REQUEST, op, null, (seq++ and 0xFF).toByte(), payload)
     private fun response(op: Int, msgSeq: Byte, payload: ByteArray) = frame(T_RESPONSE, op, 0, msgSeq, payload)

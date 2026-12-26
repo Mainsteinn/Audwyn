@@ -140,10 +140,11 @@ class OppoBuds(
             NoiseMode.OFF -> 0x01
             NoiseMode.TRANSPARENCY -> if (realme) 0x02 else 0x04
             NoiseMode.ANC -> if (realme) strength else if (adaptive) 0x0800 else 0x02
+            NoiseMode.ADAPTIVE -> return emptyList()
         }
         // For models that turn the general one down: the number of one certain kind.
         val instead = when (mode) {
-            NoiseMode.OFF -> null
+            NoiseMode.OFF, NoiseMode.ADAPTIVE -> null
             NoiseMode.TRANSPARENCY -> if (realme) null else 0x0100
             NoiseMode.ANC -> if (realme) 0x08 else 0x10
         }.takeIf { it != value }

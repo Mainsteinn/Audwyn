@@ -33,6 +33,7 @@ import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
+import androidx.glance.layout.size
 import androidx.glance.layout.padding
 import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
@@ -133,9 +134,14 @@ class AudwynWidget : GlanceAppWidget() {
                                 },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(
-                                    when (m) { NoiseMode.OFF -> S(R.string.off); NoiseMode.TRANSPARENCY -> S(R.string.transparency); NoiseMode.ANC -> "ANC" },
-                                    style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = if (on) pal.onAccent else pal.accent),
+                                val color = if (on) pal.onAccent else pal.accent
+                                // Four words don't fit side by side, their pictures do.
+                                if (b.noiseModes.size > 3) androidx.glance.Image(
+                                    androidx.glance.ImageProvider(dev.mainstein.audwyn.ui.noiseIcon(m)), dev.mainstein.audwyn.ui.noiseLabel(m),
+                                    GlanceModifier.size(20.dp), colorFilter = androidx.glance.ColorFilter.tint(color),
+                                ) else Text(
+                                    dev.mainstein.audwyn.ui.noiseLabel(m),
+                                    style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = color), maxLines = 1,
                                 )
                             }
                         }
@@ -192,7 +198,7 @@ class AudwynWidget : GlanceAppWidget() {
         ) {
             Text(name ?: S(R.string.no_headset_2), GlanceModifier.defaultWeight(), style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 14.sp, color = pal.accent), maxLines = 1)
             if (h != null) Text(
-                listOfNotNull(level?.let { "$it%" }, b?.noise?.let { when (it) { NoiseMode.OFF -> S(R.string.off); NoiseMode.TRANSPARENCY -> S(R.string.transparency); NoiseMode.ANC -> "ANC" } }).joinToString(" · "),
+                listOfNotNull(level?.let { "$it%" }, b?.noise?.let { dev.mainstein.audwyn.ui.noiseLabel(it) }).joinToString(" · "),
                 style = TextStyle(fontSize = 13.sp, color = pal.muted),
             )
         }

@@ -119,6 +119,7 @@ class Core private constructor(val context: Context) {
 
     init {
         engine.resolver = ::resolve
+        monitor.appleOpened = store.state.value.appleLink
         playback.start()
         scope.launch { foreground.collect { monitor.setForeground(it) } }
         scope.launch { combine(target, foreground) { t, v -> t != null || v }.first { it }; loadDb() }
@@ -132,6 +133,24 @@ class Core private constructor(val context: Context) {
                     if (t != null && d != null && t.name != t.key && s.devices[t.key]?.name.let { it.isNullOrEmpty() || it == t.key }) adopt(t, d)
                     engine.refresh()
                 }
+        }
+        scope.launch {
+            // By name, three different AirPods are "AirPods Pro". Which ones they are is known a little after they connect.
+            val exact = monitor.headset.map { h -> h?.brand?.model?.let { Triple(h.address, h.model, it) } }.distinctUntilChanged()
+            // Only once the name was looked up, which is what the exact model may correct.
+            val known = store.state.map { s -> s.devices.filterValues { it.name.isNotEmpty() }.mapValues { it.value.exact } }.distinctUntilChanged()
+            combine(exact, known, db, ::Triple).collect { (e, k, d) ->
+                val (address, name, model) = e ?: return@collect
+                if (d != null && address in k && k[address] != model) refine(address, name, model, d)
+            }
+        }
+        scope.launch {
+            monitor.headset.map { it?.brand?.protocol == dev.mainstein.audwyn.bt.AirPodsControl.NAME }.distinctUntilChanged().collect { on ->
+                if (on && !dev.mainstein.audwyn.bt.ClassicL2cap.works() && !store.state.value.appleLink) {
+                    monitor.appleOpened = true
+                    store.update { it.copy(appleLink = true) }
+                }
+            }
         }
         scope.launch {
             // The tiles and widget show the headset and the EQ of whatever plays now, wired included, in the app's theme.
@@ -202,7 +221,8 @@ class Core private constructor(val context: Context) {
             // Whoever had the controls may be done with them, or the headset is back in reach: opening Audwyn tries once more.
             foreground.collectLatest { visible ->
                 if (!visible) return@collectLatest
-                if (monitor.headset.value?.run { busy || lost } == true) monitor.reconnect()
+                // AirPods that didn't answer are asked again too.
+                if (monitor.headset.value?.run { busy || lost || apple } == true) monitor.reconnect()
                 // An app that was only just left can need a moment to let go, as Audwyn does. With nothing to show, look again.
                 for (wait in LOOK_AGAIN_MS) {
                     kotlinx.coroutines.delay(wait)
@@ -249,6 +269,15 @@ class Core private constructor(val context: Context) {
                 custom = match?.curve ?: EqCurve.FLAT,
             )
         }
+    }
+
+    /** The headset [address], called [name], turned out to be [exact]: its preset becomes the one of that very model. */
+    private suspend fun refine(address: String, name: String, exact: String, db: AutoEqDb) {
+        fun entry(title: String?) = dev.mainstein.audwyn.bt.AppleModel.ofTitle(title)?.measured?.let { db.find(it) }
+        // What Audwyn picked by itself so far: from an earlier look, or by the name.
+        val guess = store.state.value.devices[address]?.exact?.let(::entry)
+            ?: withContext(Dispatchers.Default) { runCatching { db.match(name) }.getOrNull() }
+        store.updateDevice(address) { it.refined(exact, entry(exact), guess) }
     }
 
     /** Whether the controls of [h] are left to its maker's app while Audwyn isn't on screen: what [p] says, or what suits this phone. */

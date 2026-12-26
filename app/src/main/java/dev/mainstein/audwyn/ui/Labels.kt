@@ -40,7 +40,44 @@ object Labels {
         "Treble boost" to R.string.label_treble_boost,
         "Touch lock" to R.string.label_touch_lock,
         "V-shape" to R.string.label_v_shape,
+        "Transparency" to R.string.transparency,
+        "Conversation awareness" to R.string.label_talk,
+        "Adaptive noise control" to R.string.label_blend,
+        "More surroundings" to R.string.label_more_surroundings,
+        "Balanced" to R.string.label_balanced,
+        "Less noise" to R.string.label_less_noise,
+        "Modes when you press and hold" to R.string.label_cycle,
+        "Press and hold, left" to R.string.label_hold_left,
+        "Press and hold, right" to R.string.label_hold_right,
+        "Noise control" to R.string.tile_noise,
+        "Voice assistant" to R.string.label_assistant,
+        "Noise control with one earbud" to R.string.label_one_earbud,
+        "Personal volume" to R.string.label_personal_volume,
+        "Volume by swiping" to R.string.label_swipe,
+        "Wait between swipes" to R.string.label_swipe_wait,
+        "Longer" to R.string.label_longer,
+        "Longest" to R.string.label_longest,
+        "Speed of presses" to R.string.label_press_speed,
+        "How long to hold" to R.string.label_hold_time,
+        "Slower" to R.string.label_slower,
+        "Slowest" to R.string.label_slowest,
+        "Volume of their tones" to R.string.label_tones,
+        "Quiet" to R.string.label_quiet,
+        "Medium" to R.string.label_medium,
+        "Loud" to R.string.label_loud,
+        "Sounds of the case" to R.string.label_case_sounds,
+        "Turn the crown the other way" to R.string.label_crown,
     )
+
+    private val hints = mapOf(
+        "Conversation awareness" to R.string.hint_talk,
+        "Noise control with one earbud" to R.string.hint_one_earbud,
+        "Personal volume" to R.string.hint_personal_volume,
+        "Volume by swiping" to R.string.hint_swipe,
+    )
+
+    /** What a headset control does, where its label doesn't say it all. */
+    fun hint(label: String): String? = hints[label]?.let { S(it) }
 
     fun of(name: String): String = ids[name]?.let { S(it) } ?: name
 

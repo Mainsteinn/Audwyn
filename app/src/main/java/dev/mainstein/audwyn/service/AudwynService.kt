@@ -105,6 +105,7 @@ class AudwynService : Service() {
                     EarPause.send(this@AudwynService, act)
                 }
             }
+            launch { SpeechDuck(this@AudwynService).follow(core.monitor.headset.map { it?.brand?.talking == true }) }
         }
     }
 

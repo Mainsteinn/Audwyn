@@ -329,8 +329,11 @@ internal fun HeadsetReportCard(core: Core) {
     val h = headset
     if (h == null) Card { Sub(S(R.string.connect_a_headset_to_make_a_report)) }
     if (h != null) {
+        // Android names AirPods after their owner, which is nobody's business here.
+        val shown = dev.mainstein.audwyn.bt.LinkLog.withoutAddresses(dev.mainstein.audwyn.data.withoutOwner(h.model))
         val details = buildString {
-            append(dev.mainstein.audwyn.bt.LinkLog.withoutAddresses(h.model)).append('\n')
+            append(shown).append('\n')
+            h.brand?.model?.let { append("Model: ").append(it).append('\n') }
             append("Control: ").append(h.control ?: "none").append('\n')
             h.brand?.firmware?.let { append("Firmware: ").append(it).append('\n') }
             h.codec?.let { append("Codec: ").append(it.label).append('\n') }
@@ -341,7 +344,7 @@ internal fun HeadsetReportCard(core: Core) {
         NoteCard(R.drawable.ic_info, ToolColors.sky, null, S(R.string.if_noise_control_or_the_case))
         Card {
             Title(S(R.string.headset_details))
-            Sub(Labels.of(h.model), maxLines = 1)
+            Sub(listOfNotNull(Labels.of(h.model), h.brand?.model).joinToString(" · "))
             Spacer(Modifier.height(8.dp))
             MetaRow(S(R.string.report_control), h.control ?: "—")
             MetaRow(S(R.string.report_codec), h.codec?.label ?: "—")
@@ -381,7 +384,7 @@ internal fun HeadsetReportCard(core: Core) {
             Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PrimaryButton(S(R.string.share_report), Modifier.weight(1f).fillMaxHeight()) {
                     val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-                        .putExtra(Intent.EXTRA_SUBJECT, "Audwyn headset report: ${dev.mainstein.audwyn.bt.LinkLog.withoutAddresses(h.model)}")
+                        .putExtra(Intent.EXTRA_SUBJECT, "Audwyn headset report: $shown")
                         .putExtra(Intent.EXTRA_TEXT, report())
                     runCatching { context.startActivity(Intent.createChooser(send, S(R.string.share_report))) }
                 }

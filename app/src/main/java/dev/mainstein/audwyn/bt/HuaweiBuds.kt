@@ -39,6 +39,7 @@ class HuaweiBuds(private val kind: Kind = Kind.EARBUDS) : BrandProtocol {
             NoiseMode.OFF -> byteArrayOf(0, 0)
             NoiseMode.ANC -> byteArrayOf(1, -1)
             NoiseMode.TRANSPARENCY -> byteArrayOf(2, -1)
+            NoiseMode.ADAPTIVE -> return emptyList()
         }
         return listOf(packet(CMD_NOISE_SET, listOf(1 to value))) + readNoise()
     }

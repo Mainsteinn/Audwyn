@@ -494,7 +494,7 @@ class BrandProtocolsTest {
         val p = JblProtocol4()
         val ambientOnly = BrandState(noiseModes = listOf(NoiseMode.OFF, NoiseMode.TRANSPARENCY))
         assertEquals(2, p.setNoise(NoiseMode.OFF, ambientOnly).size)
-        assertEquals(3, p.setNoise(NoiseMode.OFF, ambientOnly.copy(noiseModes = NoiseMode.entries)).size)
+        assertEquals(3, p.setNoise(NoiseMode.OFF, ambientOnly.copy(noiseModes = NoiseMode.USUAL)).size)
     }
 
     @Test fun zeroMeansNotThere() {

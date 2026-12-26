@@ -15,7 +15,7 @@ class AutomationTest {
         var mode: NoiseMode? = NoiseMode.TRANSPARENCY
         val calls = ArrayList<NoiseMode>()
         val rules = mapOf("music" to NoiseMode.ANC, "radio" to NoiseMode.OFF)
-        val a = AppNoise(apply = { mode = it; calls += it }, current = { mode }, rule = { rules[it] }, modes = { NoiseMode.entries })
+        val a = AppNoise(apply = { mode = it; calls += it }, current = { mode }, rule = { rules[it] }, modes = { NoiseMode.USUAL })
         a.opened(1, "game")
         assertEquals(NoiseMode.TRANSPARENCY, mode)
         a.opened(10, "music")
@@ -36,7 +36,7 @@ class AutomationTest {
     /** The headset, its rules and what it was told, for the cases below. */
     private class Noise {
         var mode: NoiseMode? = NoiseMode.OFF
-        var modes: List<NoiseMode>? = NoiseMode.entries
+        var modes: List<NoiseMode>? = NoiseMode.USUAL
         val rules = HashMap<String, NoiseMode>()
         val rule = AppNoise({ mode = it }, { mode }, { rules[it] }, { modes })
     }
@@ -51,7 +51,7 @@ class AutomationTest {
         rule.update(true)
         assertEquals(NoiseMode.ANC, mode)
         // The controls drop and come back: nothing is set again, and the mode from before is still known.
-        modes = null; rule.update(true); modes = NoiseMode.entries; rule.update(true)
+        modes = null; rule.update(true); modes = NoiseMode.USUAL; rule.update(true)
         assertEquals(NoiseMode.ANC, mode)
         rule.closed(1); rule.settle()
         assertEquals(NoiseMode.TRANSPARENCY, mode)
@@ -70,7 +70,7 @@ class AutomationTest {
     @Test fun theNextTrackKeepsTheMode() {
         val calls = ArrayList<NoiseMode>()
         var mode: NoiseMode? = NoiseMode.OFF
-        val a = AppNoise({ mode = it; calls += it }, { mode }, { NoiseMode.ANC }, { NoiseMode.entries })
+        val a = AppNoise({ mode = it; calls += it }, { mode }, { NoiseMode.ANC }, { NoiseMode.USUAL })
         a.opened(1, "music")
         repeat(5) { a.closed(it + 1); a.opened(it + 2, "music") }
         assertEquals(listOf(NoiseMode.ANC), calls)
@@ -82,7 +82,7 @@ class AutomationTest {
         rules["music"] = NoiseMode.ANC
         modes = null
         rule.opened(1, "music") // from the phone's speaker
-        rule.reset(); modes = NoiseMode.entries
+        rule.reset(); modes = NoiseMode.USUAL
         rule.update(true)
         assertEquals(NoiseMode.ANC, mode)
         // Only when it plays, and only the app that came last: the others may have stopped long ago without a word.

@@ -61,6 +61,8 @@ data class DeviceProfile(
     /** Hours of the day, 0..23. The night may run past midnight (see NightWindow). */
     val nightStart: Int = NightWindow.START,
     val nightEnd: Int = NightWindow.END,
+    /** The exact model [model] was last matched to, from headsets that say more than their name (see BrandState.model). */
+    val exact: String? = null,
     /** The user's own name for this headset, only shown in Audwyn. [name] stays what Bluetooth says, for matching models. */
     val nickname: String = "",
 ) {
@@ -76,6 +78,21 @@ data class DeviceProfile(
             model = entry.name, measurement = null, eqEnabled = true,
             preset = PresetRef(PresetKind.AUTOEQ, entry.name),
             custom = if (untouched) entry.curve else custom,
+        )
+    }
+
+    /**
+     * This headset once it turned out to be [exact], measured as [entry]. [guess] is what its name alone led to. Only that
+     * guess is corrected: another model, measurement or preset the user picked stays, and so does an EQ that is off.
+     */
+    fun refined(exact: String, entry: AutoEqEntry?, guess: AutoEqEntry?): DeviceProfile {
+        if (entry == null || entry.name == model || model != guess?.name || measurement != null) return copy(exact = exact)
+        val old = PresetRef(PresetKind.AUTOEQ, model ?: "")
+        val new = PresetRef(PresetKind.AUTOEQ, entry.name)
+        fun moved(ref: PresetRef) = if (model != null && ref == old) new else ref
+        return withModel(entry, guess?.curve).copy(
+            exact = exact, eqEnabled = eqEnabled, preset = if (model == null && preset == PresetRef()) new else moved(preset),
+            appPresets = appPresets.mapValues { moved(it.value) },
         )
     }
 
@@ -186,6 +203,8 @@ data class AppState(
     val basic: Boolean = false,
     /** When the settings were last saved to a file, on this phone; 0 for never. */
     val lastBackup: Long = 0,
+    /** This phone opened the controls of AirPods although it isn't known to do that (see ClassicL2cap.works). */
+    val appleLink: Boolean = false,
     /** A new install that has not picked between basic and advanced yet. */
     val askView: Boolean = false,
     /** Layout version of this file, for upgrades of older settings and backups. Files from before 1.10 have none. */

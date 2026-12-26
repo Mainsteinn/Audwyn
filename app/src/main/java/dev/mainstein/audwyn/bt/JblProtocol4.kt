@@ -40,6 +40,7 @@ class JblProtocol4 : BrandProtocol {
         val sets = when (mode) {
             NoiseMode.ANC -> listOf(set(T_ANC, ON))
             NoiseMode.TRANSPARENCY -> listOf(set(through, ON))
+            NoiseMode.ADAPTIVE -> return emptyList()
             // Off means neither: turning ANC off alone would leave ambient sound on.
             NoiseMode.OFF -> listOfNotNull(
                 if (NoiseMode.ANC in state.noiseModes) set(T_ANC, OFF) else null,

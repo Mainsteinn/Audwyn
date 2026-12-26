@@ -143,11 +143,11 @@ class Screens1201Test {
         val h = Headset(key, "Buds")
         fun with(s: BrandState) = h.copy(brand = s)
         val two = listOf(NoiseMode.OFF, NoiseMode.ANC)
-        assertEquals(NoiseMode.entries, noiseChoices(null, key, null))
-        assertEquals(NoiseMode.entries, noiseChoices(h, key, null))
-        assertEquals(NoiseMode.entries, noiseChoices(with(BrandState(noiseModes = two)), "other", null))
+        assertEquals(NoiseMode.USUAL, noiseChoices(null, key, null))
+        assertEquals(NoiseMode.USUAL, noiseChoices(h, key, null))
+        assertEquals(NoiseMode.USUAL, noiseChoices(with(BrandState(noiseModes = two)), "other", null))
         assertEquals(two, noiseChoices(with(BrandState(noiseModes = two)), key, null))
-        assertEquals(NoiseMode.entries, noiseChoices(with(BrandState(noiseModes = two)), key, NoiseMode.TRANSPARENCY))
+        assertEquals(NoiseMode.USUAL, noiseChoices(with(BrandState(noiseModes = two)), key, NoiseMode.TRANSPARENCY))
         assertEquals(emptyList<NoiseMode>(), noiseChoices(with(BrandState(left = 50)), key, null))
         assertEquals(emptyList<NoiseMode>(), noiseChoices(with(BrandState(noiseModes = two, noiseSettable = false)), key, null))
     }
@@ -167,7 +167,7 @@ class Screens1201Test {
         val set = ArrayList<NoiseMode>()
         val link = HeadsetMonitor::class.java.getDeclaredField("link").apply { isAccessible = true }
         val buds = Headset(key, "Buds")
-        val up = BrandState(left = 80, right = 80, noise = NoiseMode.OFF, noiseModes = NoiseMode.entries)
+        val up = BrandState(left = 80, right = 80, noise = NoiseMode.OFF, noiseModes = NoiseMode.USUAL)
         val before = core.store.state.value
         val audio = shadowOf(app.getSystemService(AudioManager::class.java))
         try {

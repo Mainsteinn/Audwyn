@@ -84,7 +84,7 @@ class OneMoreSonoFlow : BrandProtocol {
     }
 
     override fun setNoise(mode: NoiseMode, state: BrandState): List<ByteArray> {
-        val v: Byte = when (mode) { NoiseMode.OFF -> 0; NoiseMode.ANC -> 1; NoiseMode.TRANSPARENCY -> 3 }
+        val v: Byte = when (mode) { NoiseMode.OFF -> 0; NoiseMode.ANC -> 1; NoiseMode.TRANSPARENCY -> 3; NoiseMode.ADAPTIVE -> return emptyList() }
         return listOf(byteArrayOf(0x11, 0x01, 0x00, 0x5E, 0x00, 0x01, 0x00, 0x13, 0x5C, v), NOISE_GET)
     }
 
@@ -149,7 +149,7 @@ class UgreenHiTune : BrandProtocol {
     }
 
     override fun setNoise(mode: NoiseMode, state: BrandState): List<ByteArray> {
-        val v = when (mode) { NoiseMode.OFF -> 0; NoiseMode.ANC -> 1; NoiseMode.TRANSPARENCY -> 2 }
+        val v = when (mode) { NoiseMode.OFF -> 0; NoiseMode.ANC -> 1; NoiseMode.TRANSPARENCY -> 2; NoiseMode.ADAPTIVE -> return emptyList() }
         return listOf(packet(CMD_NOISE, byteArrayOf((depth or v).toByte())))
     }
 
@@ -253,7 +253,7 @@ class LegacyGaia private constructor(
     }
 
     override fun setNoise(mode: NoiseMode, state: BrandState): List<ByteArray> {
-        val v = when (mode) { NoiseMode.OFF -> 0; NoiseMode.ANC -> 1; NoiseMode.TRANSPARENCY -> 2 }
+        val v = when (mode) { NoiseMode.OFF -> 0; NoiseMode.ANC -> 1; NoiseMode.TRANSPARENCY -> 2; NoiseMode.ADAPTIVE -> return emptyList() }
         return listOf(frame(noiseSet, byteArrayOf(v.toByte())), frame(noiseGet))
     }
 
@@ -343,11 +343,11 @@ class BoseBmap : BrandProtocol {
     }
 
     override fun setNoise(mode: NoiseMode, state: BrandState): List<ByteArray> = if (cnc) {
-        val level = when (mode) { NoiseMode.ANC -> level; NoiseMode.TRANSPARENCY -> 0; NoiseMode.OFF -> return emptyList() }
+        val level = when (mode) { NoiseMode.ANC -> level; NoiseMode.TRANSPARENCY -> 0; NoiseMode.OFF -> return emptyList(); NoiseMode.ADAPTIVE -> return emptyList() }
         // Switching cancelling on resets the level, so the headset wants it more than once.
         List(3) { frame(1, 5, 2, byteArrayOf((10 - level).toByte(), 1)) }
     } else {
-        val v = when (mode) { NoiseMode.OFF -> 0; NoiseMode.ANC -> strength; NoiseMode.TRANSPARENCY -> return emptyList() }
+        val v = when (mode) { NoiseMode.OFF -> 0; NoiseMode.ANC -> strength; NoiseMode.TRANSPARENCY -> return emptyList(); NoiseMode.ADAPTIVE -> return emptyList() }
         listOf(frame(1, 6, 2, byteArrayOf(v.toByte())))
     }
 
@@ -434,7 +434,7 @@ class JabraHeadset : BrandProtocol {
     }
 
     override fun setNoise(mode: NoiseMode, state: BrandState): List<ByteArray> {
-        val v = when (mode) { NoiseMode.OFF -> 1; NoiseMode.ANC -> 4; NoiseMode.TRANSPARENCY -> return emptyList() }
+        val v = when (mode) { NoiseMode.OFF -> 1; NoiseMode.ANC -> 4; NoiseMode.TRANSPARENCY -> return emptyList(); NoiseMode.ADAPTIVE -> return emptyList() }
         return listOf(command(0x86, FEAT_ANC, 1, v)) + readNoise()
     }
 

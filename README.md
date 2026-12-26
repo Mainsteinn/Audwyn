@@ -37,9 +37,9 @@ Audwyn recognises your headphones when they connect, loads a measured EQ for tha
 ### Headset
 
 - **Battery** of each earbud and the case on [supported brands](#supported-headphones), AirPods and many Beats included, with a graph, time left and low battery alerts.
-- **Off, Transparency and ANC** from the app, a home screen widget or a Quick Settings tile.
+- **Off, Transparency and ANC**, and Adaptive on AirPods that have it, from the app, a home screen widget or a Quick Settings tile.
 - **Codec** in use, with sample rate and bit rate.
-- **Extras** where the headset offers them: find my earbuds, touch lock, adaptive and wind ANC, pause when taken out.
+- **Extras** where the headset offers them: find my earbuds, touch lock, adaptive and wind ANC, pause when taken out, conversation awareness on AirPods.
 
 ### Every day
 
@@ -66,13 +66,15 @@ Audwyn recognises your headphones when they connect, loads a measured EQ for tha
 | **Import and export** | Share your EQ as Equalizer APO parametric text or GraphicEQ, or a headset's whole sound profile as readable text, and import any of them from a file or the clipboard. Curves for one ear use Equalizer APO's `Channel:` lines, and Poweramp Equalizer presets (JSON) can be read too. |
 | **Listening time** | Optional and off until you turn it on: minutes per day over the last 7 or 30 days, which apps you listen with most and on which headset. Only durations are stored, never song names, for 30 days on the phone. It needs no permission: Android tells apps whether media is playing, and players that announce themselves are listed by name; the rest count as other apps. |
 | **Hearing test** | A three-minute test plays tones (steady or beeping) in each ear and adds a gentle correction for what you hear less well, compared with normal hearing. Each headset keeps its own result; you can step back a tone and preview the corrected EQ before saving. A sound check plays left, right, in-phase and out-of-phase tones and a 20 Hz–20 kHz sweep that can drop a cut on a harsh peak. |
-| **Battery** | Headset battery on every model that reports it, and each earbud plus the case on supported brands, each in its own ring that also shows whether the earbud is in your ear, on headsets that report it reliably. AirPods and Beats with Apple's chip show their battery on Android 12 and newer, once you allow the optional Nearby devices permission. A 24-hour graph, an estimate of the time left, low battery alerts (for the case too, if you like), colour-coded levels and, if you like, the battery on the lock screen. |
-| **Noise control** | Off, Transparency and ANC with one tap, with the familiar Android icons, from the app, the widget or a Quick Settings tile, over classic Bluetooth or Bluetooth LE. |
+| **Battery** | Headset battery on every model that reports it, and each earbud plus the case on supported brands, each in its own ring that also shows whether the earbud is in your ear, on headsets that report it reliably. AirPods and Beats with Apple's chip announce theirs in steps of ten percent, which Audwyn can read on Android 12 and newer once you allow the optional Nearby devices permission; [where their controls connect](#airpods-and-beats), you see it to the percent. A 24-hour graph, an estimate of the time left, low battery alerts (for the case too, if you like), colour-coded levels and, if you like, the battery on the lock screen. |
+| **Noise control** | Off, Transparency and ANC with one tap, and Adaptive on AirPods that have it, with the familiar Android icons, from the app, the widget or a Quick Settings tile, over classic Bluetooth or Bluetooth LE. |
 | **Codec** | Shows the Bluetooth codec, sample rate and bit rate in use: SBC, AAC, aptX, aptX HD, LDAC, LC3, or what the phone calls its own, such as LHDC. Headsets on Bluetooth LE Audio are recognised on Android 13 and newer. |
 | **A profile per headset** | Every headset keeps its own EQ and switches automatically when it connects. Give each a name of your own, or copy the sound of one to another. With two headsets connected, pick which one to control. Wired headphones and USB-C DACs get profiles too, and saved headsets can be edited while they're away. With a Bluetooth device and wired headphones both connected, the EQ follows the one that plays (Android 13 and newer). Each can set the media volume and, on Bluetooth headsets that allow it, noise control when it connects. |
 | **Per app** | Different presets and noise control for your music player, podcasts and video; the noise mode goes back when the app stops. |
 | **Headset controls** | Extra settings where the headset offers them: find my earbuds, the earbuds' own EQ and touch lock on Galaxy Buds, standard, adaptive or wind ANC on Qualcomm based earbuds. Firmware version and Android's spatial audio state are shown too. |
-| **Pause when taken out** | Music pauses when both earbuds come out and resumes when one goes back in, on headsets that report it (Galaxy Buds). |
+| **AirPods settings** | On [phones that can open their controls](#airpods-and-beats): conversation awareness, which turns the music down while you talk, how much of your surroundings Adaptive lets in, what pressing and holding does and which modes it goes through, noise control with one earbud, personal volume, volume by swiping, the speed of presses, and how loud their tones are. You see the ones your AirPods have. |
+| **The right AirPods** | Three different models call themselves "AirPods Pro". Audwyn finds out which one you have and picks the EQ measured for it, where there is one. |
+| **Pause when taken out** | Music pauses when both earbuds come out and resumes when one goes back in, on headsets that report it: Galaxy Buds, and AirPods whose controls are connected. |
 | **Four tabs** | Device shows everything at a glance. Sound holds the EQ in Adjust, Tone, Presets and Apps. Tools gathers listening time, the hearing test, sound check, microphone test, battery history, headset report and backup. Settings is grouped into short pages, with a light, dark or pure black OLED theme, or the phone's own. The curve glides between presets, and clearing filters, resetting bands or deleting a preset can be undone for a few seconds. |
 | **Backup** | Save every setting to a file and restore it after a reinstall or on a new phone. You see what a backup holds before it replaces anything. |
 | **Sleep timer** | Roll the hours and minutes to any time up to 3:59, or tap a usual one. At the end the music fades over five seconds, pauses, and the volume returns to where it was. The notification shows the minutes left. |
@@ -95,10 +97,23 @@ Audwyn recognises your headphones when they connect, loads a measured EQ for tha
 | Moondrop and other Qualcomm based earbuds (EarFun, Soundpeats, FiiO, Edifier and more) | ✓ | ✓ | ✓ | ✓ |
 | JBL (Tune, Live, Vibe, Wave, Tour and Endurance models from 2023 on), over Bluetooth LE | ✓ | ✓ | earbuds | ✓ |
 | Bose (QC35, NC 700), Jabra, Ugreen, Baseus, 1MORE | ✓ | ✓ | when reported | ✓ |
+| AirPods, and Beats with Apple's chip | ✓ | ✓ | ✓ | [on some phones](#airpods-and-beats) |
 
 Support depends on each model's firmware. If something is missing or doesn't work for yours, Tools › Headset report › Share report sends the messages the headset exchanged (never its address) and the phone's model, so it can be fixed. Open a [headset report](../../issues/new?template=headset-report.yml) issue with it; `tools/log_diff.py` shows which bytes changed around each step you marked.
 
 Brand protocols come from open documentation and open-source projects, and more brands are added over time.
+
+### AirPods and Beats
+
+The EQ works on every phone, and the battery on every phone with Android 12 or newer. Noise control, the battery to the percent, the wear sensor and the AirPods' own settings go through a Bluetooth channel that most phones close halfway. According to the LibrePods project, which found out why, it opens on:
+
+- phones with **Android 17**, where Google corrected it for every maker,
+- **Pixel** phones with Android 16, the update of March 2026 or later and the latest Google Play system update,
+- **OnePlus, OPPO and realme** phones with OxygenOS 16, ColorOS 16 or realme UI 7.
+
+On other phones Audwyn leaves the channel alone. *Try anyway* on the Device tab tries it once; if it works, Audwyn remembers that. Nothing needs root, and nothing on the phone is changed.
+
+Android has no official way to open this channel, so an update of Android could close it. Not possible without root: the hearing aid, tuning transparency, and switching between devices by themselves. The controls of AirPods are new in Audwyn and were built from documentation and recorded messages, and Beats are tried the same way. If something is off or missing, a headset report helps.
 
 ## Getting started
 
@@ -170,15 +185,16 @@ Found a security problem? Please report it privately as described in [SECURITY.m
 
 ## Privacy
 
-Audwyn has no internet permission at all. `BLUETOOTH_SCAN` is optional, used only on Android 12 and newer and only asked of people with AirPods or Beats, whose battery is broadcast over Bluetooth LE; it is declared as never used for location, and Audwyn has no location permission. The microphone is only used by the microphone test, and the recording never leaves memory. Listening time is off unless you turn it on; it keeps only minutes per app and headset, on the phone, and can be deleted at any time. The preset database ships inside the app, settings stay on the phone and are excluded from cloud backups, and there are no ads, accounts or analytics.
+Audwyn has no internet permission at all. `BLUETOOTH_SCAN` is optional, used only on Android 12 and newer and only asked of people with AirPods or Beats, whose battery is broadcast over Bluetooth LE, and only where their controls don't connect; it is declared as never used for location, and Audwyn has no location permission. The microphone is only used by the microphone test, and the recording never leaves memory. Listening time is off unless you turn it on; it keeps only minutes per app and headset, on the phone, and can be deleted at any time. The preset database ships inside the app, settings stay on the phone and are excluded from cloud backups, and there are no ads, accounts or analytics.
 
 <details>
 <summary>Technical details</summary>
 
 - Kotlin and Jetpack Compose, Android 9+ (API 28), targets API 36.
 - The EQ runs on Android's DynamicsProcessing effect: a 40-band equalizer per ear, sampled from the parametric curve, followed by an optional one-band compressor (night mode) and a limiter that catches peaks. It attaches to the audio sessions that players announce; global mode also attaches to the output mix.
-- Sony headsets use the MDR protocol (V1 and V2) over RFCOMM, as documented by [SonyHeadphonesClient](https://github.com/mos9527/SonyHeadphonesClient). Galaxy Buds use the SPP protocol documented by [Galaxy Buds Client](https://github.com/timschneeb/GalaxyBudsClient), Soundcore headsets the one documented by [OpenSCQ30](https://github.com/Oppzippy/OpenSCQ30). Other brands follow the protocol notes of Gadgetbridge, OpenFreebuds, MiuixMoondrop and [JBL Protocol4](https://github.com/NeoHBz/JBLProtocol4). Every frame is length- and checksum-checked and read into a bounded buffer, and every protocol is fuzz tested.
+- Sony headsets use the MDR protocol (V1 and V2) over RFCOMM, as documented by [SonyHeadphonesClient](https://github.com/mos9527/SonyHeadphonesClient). Galaxy Buds use the SPP protocol documented by [Galaxy Buds Client](https://github.com/timschneeb/GalaxyBudsClient), Soundcore headsets the one documented by [OpenSCQ30](https://github.com/Oppzippy/OpenSCQ30). AirPods follow the protocol notes of [LibrePods](https://github.com/librepods-org/librepods). Other brands follow those of Gadgetbridge, OpenFreebuds, MiuixMoondrop and [JBL Protocol4](https://github.com/NeoHBz/JBLProtocol4). The length of every frame is checked, and its checksum where it has one, before anything is read from it, and every protocol is fuzz tested.
 - RFCOMM is tried first; brands whose control protocol lives on Bluetooth LE (JBL, some Moondrop models) are reached over GATT. The LE link only sends anything once it has found the matching service, and only reads, a heartbeat and noise-control writes are ever built.
+- AirPods are controlled over a classic Bluetooth L2CAP channel. Android has sockets for it but no public way to ask for one, so Audwyn creates the `BluetoothSocket` through a private constructor. It does that only for AirPods and Beats, only on phones known to complete the connection or when asked to try, and falls back to the broadcast battery when it is refused. Messages with serial numbers or the names of other devices are never written to the headset report.
 - The AutoEq data is converted at build time by `tools/autoeq_import.py` into a compact binary file; the app parses it with strict bounds checks.
 - The only components other apps can reach are the launcher activity, the widget, the Quick Settings tiles (system-only), a receiver for system Bluetooth broadcasts, and the standard audio-session broadcasts, whose values are validated.
 

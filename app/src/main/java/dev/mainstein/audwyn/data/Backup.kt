@@ -18,7 +18,7 @@ object Backup {
     @Serializable
     private data class File(val format: String = "", val version: Int = 1, val state: AppState = AppState())
 
-    fun export(state: AppState): String = json.encodeToString(File.serializer(), File(FORMAT, VERSION, state.copy(lastBackup = 0)))
+    fun export(state: AppState): String = json.encodeToString(File.serializer(), File(FORMAT, VERSION, state.copy(lastBackup = 0, appleLink = false)))
 
     /** The settings in [text], or null when it isn't an Audwyn backup. The notices already seen on this phone ([current]) stay seen, even with an older backup. */
     fun restore(text: String, current: AppState? = null): AppState? {
@@ -36,6 +36,8 @@ object Backup {
             // Counting listening time is a privacy choice made on this phone: a backup never turns it on by itself.
             listeningTime = current?.listeningTime ?: false,
             theme = s.theme.coerceIn(0, 3),
+            // About the phone, not about the settings.
+            appleLink = current?.appleLink ?: false,
         )
     }
 
@@ -52,6 +54,7 @@ object Backup {
                 treble = finite(p.treble).coerceIn(-6f, 6f),
                 balance = finite(p.balance).coerceIn(-AppState.BALANCE, AppState.BALANCE),
                 measurement = p.measurement?.take(100),
+                exact = p.exact?.take(100),
                 strength = (if (p.strength.isFinite()) p.strength else 1f).coerceIn(0f, 1f),
                 connectVolume = p.connectVolume?.coerceIn(0, 100),
                 limiterThreshold = (if (p.limiterThreshold.isFinite()) p.limiterThreshold else -0.5f).coerceIn(AppState.LIMITER, 0f),

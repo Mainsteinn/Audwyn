@@ -43,6 +43,7 @@ class NothingEar(private val counter: Boolean, private val hasNoise: Boolean = t
             NoiseMode.OFF -> MODE_OFF
             NoiseMode.TRANSPARENCY -> MODE_TRANSPARENCY
             NoiseMode.ANC -> strength
+            NoiseMode.ADAPTIVE -> return emptyList()
         }
         return listOf(frame(CTRL, CMD_NOISE_SET, byteArrayOf(1, code.toByte(), 0))) + readNoise()
     }

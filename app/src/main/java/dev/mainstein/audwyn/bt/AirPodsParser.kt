@@ -24,7 +24,17 @@ object AirPodsParser {
             leftCharging = leftCharging, rightCharging = rightCharging, caseCharging = caseCharging,
             noiseSettable = false, protocol = PROTOCOL,
             leftInEar = leftInEar, rightInEar = rightInEar, wearTrusted = false,
+            model = before?.model,
         )
+
+        /** Adds this to [before], what their controls said while they could be reached. */
+        fun over(before: BrandState) = toState(before).let {
+            before.copy(
+                left = it.left, right = it.right, case = it.case, single = it.single,
+                leftCharging = it.leftCharging, rightCharging = it.rightCharging, caseCharging = it.caseCharging,
+                leftInEar = it.leftInEar, rightInEar = it.rightInEar, wearTrusted = false,
+            )
+        }
     }
 
     fun matches(name: String): Boolean = name.contains("airpods", ignoreCase = true) || name.contains("beats", ignoreCase = true)
@@ -36,13 +46,14 @@ object AirPodsParser {
         // Byte 2 is 1 for the status of paired AirPods; other values are pairing requests with another layout.
         if (at(0) != TYPE || at(1) != LENGTH || at(2) != 0x01) return null
         val model = at(3) shl 8 or at(4)
-        if (model !in EARBUDS && model !in HEADPHONES) return null
+        val known = AppleModel.ofCode(model)
+        if (known == null && !apples(model)) return null
         val status = at(5)
         val high = at(6) shr 4; val low = at(6) and 0xF
         val charging = at(7) shr 4
         fun bit(v: Int, n: Int) = v shr n and 1 == 1
         // One battery, normally in the low half; the other half is only a fallback.
-        if (model in HEADPHONES) return Status(
+        if (known?.headphones == true) return Status(
             model, left = null, right = null, case = null, single = level(low) ?: level(high),
             leftCharging = (level(low) ?: level(high)) != null && bit(charging, 0), rightCharging = false, caseCharging = false, leftInEar = null, rightInEar = null,
         )
@@ -64,14 +75,8 @@ object AirPodsParser {
     /** Tenths, 0 to 10; 15 means unknown, and anything between is not a level. */
     private fun level(nibble: Int): Int? = (nibble * 10).takeIf { nibble in 0..10 }
 
-    // AirPods 1, 2, 3, 4 and 4 with ANC; Pro, Pro 2 with Lightning and USB-C, Pro 3.
-    private val EARBUDS = setOf(0x0220, 0x0F20, 0x1320, 0x1920, 0x1B20, 0x0E20, 0x1420, 0x2420, 0x2720) +
-        // Powerbeats Pro, Powerbeats Pro 2, Beats Studio Buds, Studio Buds+, Fit Pro, Solo Buds.
-        setOf(0x0B20, 0x1D20, 0x1120, 0x1620, 0x1220, 0x2620)
-    // AirPods Max with Lightning and USB-C, Max 2.
-    private val HEADPHONES = setOf(0x0A20, 0x1F20, 0x2D20) +
-        // Powerbeats 3, Powerbeats 4, BeatsX, Beats Flex, Solo 3, Solo Pro, Solo 4, Studio 3, Studio Pro.
-        setOf(0x0320, 0x0D20, 0x0520, 0x1020, 0x0620, 0x0C20, 0x2520, 0x0920, 0x1720)
+    /** Every number so far ends like this. One that isn't known yet is a newer pair of earbuds. */
+    private fun apples(model: Int) = model and 0xFF == 0x20 && model shr 8 in 0x01..0x3F
 }
 
 /**

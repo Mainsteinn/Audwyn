@@ -471,9 +471,9 @@ private fun HourBox(label: String, hour: Int, taken: Int, modifier: Modifier, on
 
 private val LIMITS = listOf(-0.5f, -1f, -2f, -3f, -6f)
 
-/** The modes a setting may offer: those the headset has once it has said so, every one until then. One that is [chosen] can always be seen. */
+/** The modes a setting may offer: those the headset has once it has said so, the usual ones until then. One that is [chosen] can always be seen. */
 internal fun noiseChoices(headset: Headset?, address: String, chosen: NoiseMode?): List<NoiseMode> {
-    val b = headset?.takeIf { it.address == address }?.brand ?: return NoiseMode.entries
+    val b = headset?.takeIf { it.address == address }?.brand ?: return NoiseMode.entries.filter { it == chosen || it in NoiseMode.USUAL }
     return NoiseMode.entries.filter { it == chosen || (b.noiseSettable && it in b.noiseModes) }
 }
 

@@ -12,10 +12,10 @@ import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 
 /**
- * The RFCOMM connection to a headset. It tries the [candidates] protocols in order, each on its RFCOMM services in
- * order, and keeps the first one that answers within [PROBE_MS]; after that it reconnects to the same one when the
- * link drops. The protocol is only touched under [lock], from the reader thread, the one-second ticker or a caller
- * of [setNoise], so it needs no synchronisation of its own.
+ * The RFCOMM connection to a headset, or the L2CAP one to AirPods. It tries the [candidates] protocols in order, each on
+ * its RFCOMM services in order, and keeps the first one that answers within [PROBE_MS]; after that it reconnects to the
+ * same one when the link drops. The protocol is only touched under [lock], from the reader thread, the one-second ticker
+ * or a caller of [setNoise], so it needs no synchronisation of its own.
  */
 @SuppressLint("MissingPermission")
 class RfcommLink(
@@ -110,10 +110,12 @@ class RfcommLink(
             if (closed) return
             val probe = runCatching { factory() }.getOrNull() ?: continue
             onStatus(LinkStatus("Trying ${probe.name}…", trying = true))
-            log.event("RFCOMM: trying ${probe.name}")
+            val via = if (probe.psm != null) "L2CAP" else "RFCOMM"
+            log.event("$via: trying ${probe.name}")
             // Google's own service, which only reports, is often taken by the phone itself. That is no loss.
-            val listed = probe.initialState.noiseSettable && probe.uuids.any { it in services }
-            var again = listed
+            // Why AirPods' channel stays shut can't be told from here, and often it is the phone: no other app is blamed for it.
+            val listed = probe.psm == null && probe.initialState.noiseSettable && probe.uuids.any { it in services }
+            var again = listed || probe.psm != null
             var first = true
             var everConfirmed = false
             val retry = RetryPlan()
@@ -137,14 +139,14 @@ class RfcommLink(
                 val shut = outcome == Outcome.SHUT && listed
                 if (!ok && !everConfirmed) {
                     // Once more after a moment: a connection that just ended, even our own, can still be on its way out.
-                    if (shut && again) { again = false; if (pause(AGAIN_MS)) continue else return }
-                    if (shut) { taken = true; log.event("RFCOMM: another app may be using ${p.name}") }
+                    if (outcome == Outcome.SHUT && again) { again = false; if (pause(AGAIN_MS)) continue else return }
+                    if (shut) { taken = true; log.event("$via: another app may be using ${p.name}") }
                     break // never answered: try the next candidate
                 }
                 if (ok) everConfirmed = true
                 val wait = retry.next(if (ok) monotonicMs() - openedAt else 0L)
-                if (wait == null) { log.event("RFCOMM: ${p.name} lost"); onStatus(LinkStatus("${p.name}: ${Headset.LOST}", busy = shut)); return }
-                log.event("RFCOMM: ${p.name} dropped")
+                if (wait == null) { log.event("$via: ${p.name} lost"); onStatus(LinkStatus("${p.name}: ${Headset.LOST}", busy = shut)); return }
+                log.event("$via: ${p.name} dropped")
                 // Nothing can be switched until it is back.
                 onStatus(LinkStatus("${p.name}: reconnecting…", trying = true))
                 if (!pause(wait)) return
@@ -164,7 +166,7 @@ class RfcommLink(
     private fun session(p: BrandProtocol, taken: Boolean): Outcome {
         confirmed = false
         openedAt = 0L
-        val s = p.uuids.firstNotNullOfOrNull { open(it) } ?: run { log.event("RFCOMM: ${p.name} has no open service"); return Outcome.SHUT }
+        val s = (p.psm?.let { open(it, p.uuids.first()) } ?: p.uuids.takeIf { p.psm == null }?.firstNotNullOfOrNull { open(it) }) ?: run { log.event("${if (p.psm != null) "L2CAP" else "RFCOMM"}: ${p.name} has no open service"); return Outcome.SHUT }
         socket = s
         if (closed) { s.close(); return Outcome.SILENT }
         val input = s.inputStream
@@ -181,8 +183,8 @@ class RfcommLink(
             while (!closed) {
                 val n = input.read(buffer)
                 if (n < 0) break
-                log.received(buffer, n)
                 synchronized(lock) {
+                    p.hidden(buffer, n)?.let(log::event) ?: log.received(buffer, n)
                     val (reply, next) = p.receive(buffer, n, pick.before(state))
                     write(reply)
                     if (next != null) {
@@ -198,23 +200,24 @@ class RfcommLink(
         return if (confirmed) Outcome.ANSWERED else Outcome.SILENT
     }
 
-    private fun open(uuid: UUID): BluetoothSocket? {
-        for (secure in listOf(true, false)) {
-            if (closed) return null
-            val s = runCatching {
-                if (secure) device.createRfcommSocketToServiceRecord(uuid) else device.createInsecureRfcommSocketToServiceRecord(uuid)
-            }.getOrNull() ?: continue
-            // Published before connect() so close() can abort a connection attempt that is still waiting.
-            socket = s
-            if (closed) { runCatching { s.close() }; return null }
-            try {
-                s.connect()
-                return s
-            } catch (e: IOException) {
-                runCatching { s.close() }
-            }
+    private fun open(uuid: UUID): BluetoothSocket? = connect { device.createRfcommSocketToServiceRecord(uuid) }
+        ?: connect { device.createInsecureRfcommSocketToServiceRecord(uuid) }
+
+    private fun open(psm: Int, service: UUID): BluetoothSocket? = connect { ClassicL2cap.open(device, psm, service) }
+
+    private fun connect(create: () -> BluetoothSocket): BluetoothSocket? {
+        if (closed) return null
+        val s = runCatching(create).onFailure { if (it !is IOException || it.cause != null) log.event("No socket: ${it.message}") }.getOrNull() ?: return null
+        // Published before connect() so close() can abort a connection attempt that is still waiting.
+        socket = s
+        if (closed) { runCatching { s.close() }; return null }
+        return try {
+            s.connect()
+            s
+        } catch (e: IOException) {
+            runCatching { s.close() }
+            null
         }
-        return null
     }
 
     private fun write(frames: List<ByteArray>) {

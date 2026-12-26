@@ -15,6 +15,7 @@ object WhatsNew {
 
     /** Newest first. Add the new release at the top with every version bump. */
     val releases = listOf(
+        Release(12100, "1.21.0", listOf(R.string.wn_pods_noise, R.string.wn_pods_battery, R.string.wn_pods_talk, R.string.wn_pods_settings, R.string.wn_pods_model)),
         Release(12003, "1.20.3", listOf(R.string.wn_battery_moves, R.string.wn_low_after_loss, R.string.wn_model_right, R.string.wn_undo_named, R.string.wn_report_link)),
         Release(12002, "1.20.2", listOf(R.string.wn_oneplus, R.string.wn_share_all, R.string.wn_says_why, R.string.wn_when_worn, R.string.wn_reconnect, R.string.wn_codec_names, R.string.wn_link_crash)),
         Release(12001, "1.20.1", listOf(R.string.wn_soundcore, R.string.wn_newer, R.string.wn_real_mode, R.string.wn_once, R.string.wn_typed, R.string.wn_app_rule, R.string.wn_history, R.string.wn_renamed, R.string.wn_test_stops, R.string.wn_font)),

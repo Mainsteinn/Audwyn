@@ -83,10 +83,11 @@ class ScreenshotTest {
         Thread.sleep(300) // let the preset database finish loading
     }
 
-    private fun shot(tab: Tab, name: String, scrollTo: String? = null, tool: dev.mainstein.audwyn.ui.Tool? = null, page: dev.mainstein.audwyn.ui.SettingsPage? = null, mode: Int = 0) {
+    private fun shot(tab: Tab, name: String, scrollTo: String? = null, tool: dev.mainstein.audwyn.ui.Tool? = null, page: dev.mainstein.audwyn.ui.SettingsPage? = null, mode: Int = 0, tap: String? = null) {
         compose.setContent { AudwynTheme(mode = mode) { App(core, {}, tab, tool, page) } }
         compose.waitForIdle()
         scrollTo?.let { compose.onNodeWithText(it).performScrollTo(); compose.waitForIdle() }
+        tap?.let { compose.onNodeWithText(it).performClick(); compose.waitForIdle() }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
     }
 
@@ -153,6 +154,23 @@ class ScreenshotTest {
         compose.onNodeWithText("EQ not working?").performScrollTo().performClick()
         compose.waitForIdle()
         com.github.takahirom.roborazzi.captureScreenRoboImage("build/outputs/roborazzi/eq-help.png")
+    }
+
+    /** AirPods whose controls answer, and ones on a phone that isn't known to open them. */
+    private fun airPods(name: String, tap: String? = null, change: (Headset) -> Headset = { it }) {
+        val sony = core.monitor.headset.value
+        val key = "00:11:22:33:44:57"
+        core.monitor.showForTest(change(FakeAirPods.shown(key)))
+        shot(Tab.DEVICE, name, tap = tap)
+        core.monitor.showForTest(sony); compose.waitForIdle(); core.reset(key)
+    }
+
+    @Config(qualifiers = "+h1700dp") @Test fun airPodsControls() = airPods("device-airpods-controls")
+    @Config(qualifiers = "+tr-h1700dp") @Test fun airPodsControlsTurkish() = airPods("device-airpods-controls-tr")
+    /** Four modes two by two, and the settings that are folded away. */
+    @Config(qualifiers = "+de-w320dp-h2600dp") @Test fun airPodsNarrow() = airPods("device-airpods-narrow", tap = "Weitere Einstellungen")
+    @Config(qualifiers = "+tr-h1700dp-night") @Test fun airPodsUntried() = airPods("device-airpods-untried") {
+        it.copy(link = dev.mainstein.audwyn.bt.HeadsetMonitor.APPLE_UNTRIED, brand = BrandState(left = 80, right = 70, case = 40, protocol = dev.mainstein.audwyn.bt.AirPodsParser.PROTOCOL, noiseSettable = false, model = "AirPods Pro 3"))
     }
 
     /** AirPods without the scan permission get the offer; other headsets never do. */

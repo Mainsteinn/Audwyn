@@ -3,10 +3,11 @@ package dev.mainstein.audwyn.ui
 import dev.mainstein.audwyn.S
 import dev.mainstein.audwyn.R
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 
@@ -17,6 +18,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,10 +48,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -62,6 +66,7 @@ import dev.mainstein.audwyn.audio.EqCurve
 import dev.mainstein.audwyn.audio.FilterChannel
 import kotlin.math.log10
 import kotlin.math.pow
+import kotlin.math.roundToInt
 
 @Composable
 fun Card(modifier: Modifier = Modifier, padding: Dp = 16.dp, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
@@ -107,7 +112,7 @@ fun Tag(text: String) {
 }
 
 @Composable
-fun Chip(text: String, selected: Boolean, icon: Int? = null, onClick: () -> Unit) {
+fun Chip(text: String, selected: Boolean, icon: Int? = null, several: Boolean = false, onClick: () -> Unit) {
     val p = LocalPalette.current
     val shape = RoundedCornerShape(12.dp)
     val motion = androidx.compose.animation.core.tween<Color>(160)
@@ -116,7 +121,7 @@ fun Chip(text: String, selected: Boolean, icon: Int? = null, onClick: () -> Unit
     val fg by animateColorAsState(if (selected) p.primary else p.text, motion, label = "chipText")
     Row(
         Modifier.clip(shape).background(bg).border(1.dp, edge, shape)
-            .selectable(selected, role = Role.RadioButton, onClick = onClick)
+            .then(if (several) Modifier.toggleable(selected, role = Role.Checkbox) { onClick() } else Modifier.selectable(selected, role = Role.RadioButton, onClick = onClick))
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -214,17 +219,28 @@ fun Segmented(items: List<Segment>, selected: Any?, enabled: Boolean = true, onS
     val p = LocalPalette.current
     val index = items.indexOfFirst { it.key == selected }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.bg).padding(4.dp)) {
-        // One dark pill slides under the chosen item instead of each item fading on its own.
         val gap = 4.dp
-        val w = (maxWidth - gap * (items.size - 1)) / items.size
-        // Large system font sizes make the row taller instead of clipping the labels; the pill follows the row's height.
+        // Four pictures with a word each stand two by two where the words wouldn't fit side by side: a narrow phone or a large font.
+        val narrow = (maxWidth - gap * (items.size - 1)) / items.size < 66.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale
+        val across = if (items.size == 4 && items.all { it.icon != null } && narrow) 2 else items.size
+        val rows = items.chunked(across)
+        // One dark pill slides under the chosen item instead of each item fading on its own.
         if (index >= 0) Box(Modifier.matchParentSize()) {
             // Counted in items, not in dp: it appears where it belongs and turning the phone doesn't move it.
-            val at = androidx.compose.animation.core.animateFloatAsState(index.toFloat(), androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 500f), label = "seg")
-            Box(Modifier.offset { androidx.compose.ui.unit.IntOffset(((w + gap).toPx() * at.value).toInt(), 0) }.width(w).fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(p.primary))
+            val spring = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.85f, stiffness = 500f)
+            val column = androidx.compose.animation.core.animateFloatAsState((index % across).toFloat(), spring, label = "seg")
+            val row = androidx.compose.animation.core.animateFloatAsState((index / across).toFloat(), spring, label = "segRow")
+            // Large system font sizes make the rows taller instead of clipping the labels; the pill follows their height.
+            Box(Modifier.layout { pill, space ->
+                val g = gap.toPx()
+                val w = (space.maxWidth - g * (across - 1)) / across
+                val h = (space.maxHeight - g * (rows.size - 1)) / rows.size
+                val placed = pill.measure(androidx.compose.ui.unit.Constraints.fixed(w.roundToInt(), h.roundToInt()))
+                layout(space.maxWidth, space.maxHeight) { placed.placeRelative(((w + g) * column.value).roundToInt(), ((h + g) * row.value).roundToInt()) }
+            }.clip(RoundedCornerShape(10.dp)).background(p.primary))
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-            items.forEach { s ->
+        Column(verticalArrangement = Arrangement.spacedBy(gap)) { rows.forEach { row -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+            row.forEach { s ->
                 val on = s.key == selected
                 val fg by animateColorAsState(if (on) p.onPrimary else if (enabled) p.muted else p.track, androidx.compose.animation.core.tween(180), label = "segText")
                 Column(
@@ -237,7 +253,7 @@ fun Segmented(items: List<Segment>, selected: Any?, enabled: Boolean = true, onS
                     Text(s.label, Modifier.padding(horizontal = 4.dp), autoSize = shrink, letterSpacing = 0.2.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-        }
+        } } }
     }
 }
 
@@ -271,6 +287,15 @@ fun ListRow(title: String, subtitle: String? = null, onClick: (() -> Unit)? = nu
         }
         Spacer(Modifier.width(8.dp))
         androidx.compose.runtime.CompositionLocalProvider(LocalRowTitle provides title) { trailing() }
+    }
+}
+
+/** A row that unfolds what is below it. */
+@Composable
+fun FoldRow(title: String, open: Boolean, onChange: (Boolean) -> Unit) = ListRow(title, onClick = { onChange(!open) }) {
+    val turn = androidx.compose.animation.core.animateFloatAsState(if (open) 270f else 90f, androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 500f), label = "fold")
+    Box(Modifier.graphicsLayer { rotationZ = turn.value }.semantics { if (open) collapse { onChange(false); true } else expand { onChange(true); true } }) {
+        Icon(R.drawable.ic_chevron, LocalPalette.current.muted, 18.dp)
     }
 }
 

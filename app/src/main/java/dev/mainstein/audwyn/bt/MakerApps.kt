@@ -28,6 +28,7 @@ object MakerApps {
             SoundcoreBuds.matches(n) -> listOf("com.oceanwing.soundcore")
             SennheiserGaia.matches(n) -> listOf("com.sennheiser.control")
             JblProtocol4.matches(n) -> listOf("jbl.stc.com")
+            n.contains("beats") -> listOf("com.apple.bnd")
             else -> emptyList()
         }
     }

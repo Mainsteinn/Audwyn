@@ -43,7 +43,7 @@ class SennheiserGaia : BrandProtocol {
 
     override fun setNoise(mode: NoiseMode, state: BrandState): List<ByteArray> {
         val out = mutableListOf<ByteArray>()
-        val wantCancelling = when (mode) { NoiseMode.OFF -> false; NoiseMode.ANC -> true; NoiseMode.TRANSPARENCY -> null }
+        val wantCancelling = when (mode) { NoiseMode.OFF -> false; NoiseMode.ANC -> true; NoiseMode.TRANSPARENCY -> null; NoiseMode.ADAPTIVE -> return emptyList() }
         val wantTransparent = mode == NoiseMode.TRANSPARENCY
         if (wantCancelling != null && cancelling != wantCancelling) out += frame(CMD_NOISE_SET, switch(wantCancelling))
         if (transparent != wantTransparent) out += frame(CMD_TRANSPARENT_SET, switch(wantTransparent))

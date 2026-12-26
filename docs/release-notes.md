@@ -1,4 +1,22 @@
-Fixes from another look at the whole app.
+Audwyn can control AirPods.
+
+Only some phones open the Bluetooth channel for that: those with Android 17, Pixel phones with Android 16 and the update of March 2026 or later, and OnePlus, OPPO and realme phones with Android 16. No root is needed. Other phones keep the battery and the EQ as before, and *Try anyway* on the Device tab tries the controls once.
+
+With the controls connected:
+
+- **Off, Transparency, Adaptive and ANC**, in the app, the widget and the Quick Settings tile, per app and when the AirPods connect.
+- **Battery to the percent** of each earbud and the case, without the optional permission to scan.
+- **Pause when taken out** (in Settings) works with AirPods too.
+- **Conversation awareness** turns the music down while you talk.
+- **Their own settings:** what pressing and holding does and which modes it goes through, how much Adaptive lets in, noise control with one earbud, personal volume, volume by swiping, the speed of presses and the volume of their tones. You see the ones your AirPods have.
+
+And on every phone where Audwyn can read their battery:
+
+- **The right EQ.** Several models share the name "AirPods Pro". Audwyn finds out which one you have, and picks the EQ measured for it.
+
+This part is new and was built from documentation and recorded messages. If something is off with yours, Tools › Headset report shows what they said, without serial numbers or names.
+
+## Fixes
 
 Battery:
 
