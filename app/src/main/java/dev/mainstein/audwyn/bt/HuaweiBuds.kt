@@ -10,9 +10,19 @@ package dev.mainstein.audwyn.bt
  * and headphones have their one battery in parameter 1, and nothing that counts in parameter 2.
  * Noise (2B2A read, 2B04 set, 2B03 changed on the earbuds): parameter 1 is (level, mode), mode 0 off,
  * 1 cancelling, 2 awareness. It is set as (mode, FF), where FF leaves the level alone, and switched off as (0, 0).
+ *
+ * The HONOR Earbuds 3 Pro take that FF for a level and keep it, so the strength their wearer chose is gone. HONOR's app
+ * sends the last strength with every mode, off and awareness included: 0 cosy, 1 moderate, 2 ultra, 3 intelligent. They
+ * only tell it while noise cancelling is on, and 0 the rest of the time. Other HONOR earbuds get back what they told too,
+ * and FF as long as they told nothing.
+ *
+ * Wear sensor: 2B03 has the left earbud in parameter 8 and the right one in 9, whichever changed, 1 = worn. 2B25 reads
+ * both, left in parameter 1 and right in 2. Recorded and explained by an owner of the HONOR Earbuds 3 Pro.
  */
-class HuaweiBuds(private val kind: Kind = Kind.EARBUDS) : BrandProtocol {
+class HuaweiBuds(private val kind: Kind = Kind.EARBUDS, private val honor: Honor? = null) : BrandProtocol {
     enum class Kind { EARBUDS, ONE_BATTERY, NO_NOISE_CONTROL }
+    /** HONOR's own earbuds. Only of the [EARBUDS_3_PRO] is it known how they number their strengths and tell the wear sensor. */
+    enum class Honor { EARBUDS_3_PRO, OTHER }
 
     override val name = "Huawei"
     override val uuids = listOf(UUID_SPP)
@@ -22,7 +32,8 @@ class HuaweiBuds(private val kind: Kind = Kind.EARBUDS) : BrandProtocol {
     private var lastPoll = 0L
 
     override fun hello(): List<ByteArray> =
-        listOf(packet(CMD_BATTERY, listOf(1 to byteArrayOf(), 2 to byteArrayOf(), 3 to byteArrayOf()))) + readNoise()
+        listOf(packet(CMD_BATTERY, listOf(1 to byteArrayOf(), 2 to byteArrayOf(), 3 to byteArrayOf()))) + readNoise() +
+            if (honor == Honor.EARBUDS_3_PRO) listOf(packet(CMD_WEAR_GET, listOf(1 to byteArrayOf(), 2 to byteArrayOf()))) else emptyList()
 
     override fun readNoise(): List<ByteArray> = if (kind == Kind.NO_NOISE_CONTROL) emptyList() else
         listOf(packet(CMD_NOISE_GET, listOf(1 to byteArrayOf(), 2 to byteArrayOf())))
@@ -35,10 +46,12 @@ class HuaweiBuds(private val kind: Kind = Kind.EARBUDS) : BrandProtocol {
     }
 
     override fun setNoise(mode: NoiseMode, state: BrandState): List<ByteArray> {
+        // Never heard from them, or spoilt by an FF: the one that adapts by itself.
+        val strength = if (honor == null) null else state.noiseStrength?.takeIf { it in STRENGTHS } ?: INTELLIGENT.takeIf { honor == Honor.EARBUDS_3_PRO }
         val value = when (mode) {
-            NoiseMode.OFF -> byteArrayOf(0, 0)
-            NoiseMode.ANC -> byteArrayOf(1, -1)
-            NoiseMode.TRANSPARENCY -> byteArrayOf(2, -1)
+            NoiseMode.OFF -> byteArrayOf(0, (strength ?: 0).toByte())
+            NoiseMode.ANC -> byteArrayOf(1, (strength ?: 0xFF).toByte())
+            NoiseMode.TRANSPARENCY -> byteArrayOf(2, (strength ?: 0xFF).toByte())
             NoiseMode.ADAPTIVE -> return emptyList()
         }
         return listOf(packet(CMD_NOISE_SET, listOf(1 to value))) + readNoise()
@@ -87,18 +100,29 @@ class HuaweiBuds(private val kind: Kind = Kind.EARBUDS) : BrandProtocol {
                 }
                 CMD_NOISE_GET -> params[1]?.takeIf { it.size == 2 && kind != Kind.NO_NOISE_CONTROL }?.let { p ->
                     val mode = when (p[1].toInt()) { 0 -> NoiseMode.OFF; 1 -> NoiseMode.ANC; 2 -> NoiseMode.TRANSPARENCY; else -> null }
-                    s = s.copy(noise = mode, noiseModes = ALL_MODES); changed = true
+                    val strength = (p[0].toInt() and 0xFF).takeIf { honor != null && mode == NoiseMode.ANC && it in STRENGTHS }
+                    s = s.copy(noise = mode, noiseModes = ALL_MODES, noiseStrength = strength ?: s.noiseStrength); changed = true
                 }
                 CMD_NOISE_CHANGED -> {
-                    // The same notification also carries the wear sensor (tag 8 or 9, 1 = worn), as documented by
-                    // OpenFreebuds. Read only and not per earbud: shown in Headset details, not yet used to pause.
-                    val wear = (params[8] ?: params[9])?.takeIf { it.size == 1 }?.let { when (it[0].toInt()) { 1 -> true; 0 -> false; else -> null } }
-                    if (wear != null) { s = s.copy(leftInEar = wear, rightInEar = wear); changed = true }
-                    if (params[1] != null || wear == null) out += readNoise()
+                    val left = worn(params[8]); val right = worn(params[9])
+                    if (left != null || right != null) { s = s.wear(left, right); changed = true }
+                    if (params[1] != null || left == null && right == null) out += readNoise()
+                }
+                CMD_WEAR_GET -> {
+                    val left = worn(params[1]); val right = worn(params[2])
+                    if (left != null || right != null) { s = s.wear(left, right); changed = true }
                 }
             }
         }
         return out.capped() to (if (changed) s.copy(protocol = name) else null)
+    }
+
+    private fun worn(p: ByteArray?): Boolean? = p?.takeIf { it.size == 1 }?.let { when (it[0].toInt()) { 1 -> true; 0 -> false; else -> null } }
+
+    /** One earbud often reports alone: the other one stays where it was. Music pauses only once both are known. */
+    private fun BrandState.wear(left: Boolean?, right: Boolean?): BrandState {
+        val l = left ?: leftInEar; val r = right ?: rightInEar
+        return copy(leftInEar = l, rightInEar = r, wearTrusted = honor == Honor.EARBUDS_3_PRO && l != null && r != null)
     }
 
     private fun level(b: Byte) = (b.toInt() and 0xFF).takeIf { it <= 100 }
@@ -109,10 +133,22 @@ class HuaweiBuds(private val kind: Kind = Kind.EARBUDS) : BrandProtocol {
         const val CMD_NOISE_GET = 0x2B2A
         const val CMD_NOISE_SET = 0x2B04
         const val CMD_NOISE_CHANGED = 0x2B03
+        const val CMD_WEAR_GET = 0x2B25
+        /** The strengths of noise cancelling HONOR's earbuds know, see [BrandState.noiseStrength]. */
+        internal val STRENGTHS = 0..3
+        private const val INTELLIGENT = 3
         private const val MAX_LEN = 1024
 
         fun matches(n: String) = n.contains("freebuds") || n.contains("freelace") || n.contains("freeclip") ||
-            n.startsWith("honor earbuds") || n.startsWith("honor choice") || n.startsWith("荣耀")
+            honorOf(n) != null
+
+        fun forName(n: String) = HuaweiBuds(kindOf(n), honorOf(n))
+
+        fun honorOf(n: String): Honor? = when {
+            !n.startsWith("honor earbuds") && !n.startsWith("honor choice") && !n.startsWith("荣耀") -> null
+            n.contains("earbuds 3 pro") -> Honor.EARBUDS_3_PRO
+            else -> Honor.OTHER
+        }
 
         fun kindOf(n: String) = when {
             n.contains("freelace") || n.contains("freebuds studio") -> Kind.ONE_BATTERY

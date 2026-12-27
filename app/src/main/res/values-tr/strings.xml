@@ -655,4 +655,6 @@
     <string name="wn_pods_talk">AirPods\'un konuşma farkındalığı, sen konuşurken müziği kısıyor</string>
     <string name="wn_pods_settings">Basılı tutma, kişiselleştirilmiş ses, uyarı sesleri ve AirPods\'un diğer ayarları</string>
     <string name="wn_pods_model">Aynı adı taşıyan AirPods modelleri ayırt ediliyor, her biri kendi EQ\'sunu alıyor</string>
+    <string name="wn_honor">HONOR Earbuds 3 Pro: Mod değişince ANC gücün korunuyor, çıkarınca müzik duraklayabiliyor</string>
+    <string name="wn_tribit">Tribit hoparlörler artık kulaklık sanılmıyor</string>
 </resources>

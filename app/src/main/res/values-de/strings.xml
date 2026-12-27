@@ -655,4 +655,6 @@
     <string name="wn_pods_talk">Die Gesprächserkennung der AirPods macht die Musik leiser, während du sprichst</string>
     <string name="wn_pods_settings">Gedrückthalten, persönliche Lautstärke, Signaltöne und weitere Einstellungen der AirPods</string>
     <string name="wn_pods_model">AirPods-Modelle mit gleichem Namen werden unterschieden und bekommen ihren eigenen EQ</string>
+    <string name="wn_honor">HONOR Earbuds 3 Pro: Beim Umschalten bleibt deine ANC-Stärke erhalten, und die Musik kann beim Herausnehmen pausieren</string>
+    <string name="wn_tribit">Tribit-Lautsprecher werden nicht mehr für Kopfhörer gehalten</string>
 </resources>

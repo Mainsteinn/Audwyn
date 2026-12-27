@@ -655,4 +655,6 @@
     <string name="wn_pods_talk">La détection des conversations des AirPods baisse la musique pendant que vous parlez</string>
     <string name="wn_pods_settings">Appui long, volume personnalisé, signaux sonores et autres réglages des AirPods</string>
     <string name="wn_pods_model">Les modèles d’AirPods qui portent le même nom sont distingués et reçoivent leur propre EQ</string>
+    <string name="wn_honor">HONOR Earbuds 3 Pro : changer de mode garde la force de l\'ANC, et la musique peut se mettre en pause au retrait</string>
+    <string name="wn_tribit">Les enceintes Tribit ne sont plus prises pour des casques</string>
 </resources>

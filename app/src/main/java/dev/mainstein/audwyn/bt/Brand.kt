@@ -62,6 +62,11 @@ data class BrandState(
     val model: String? = null,
     /** True while the wearer talks, from headsets that notice. The music steps back then (see SpeechDuck). */
     val talking: Boolean = false,
+    /**
+     * How strong noise cancelling was when the headset last had it on, for those that forget it unless every change of the
+     * mode says it again (see HuaweiBuds). Remembered with the headset's settings.
+     */
+    val noiseStrength: Int? = null,
 ) {
     /** True when an earbud is known to be in an ear, false when all known ones are out, null when not reported. */
     val inEar: Boolean? get() = when {
@@ -219,10 +224,7 @@ object Brands {
         }
         if (uuids.any(SoundcoreBuds::isControlService) || SoundcoreBuds.matches(n)) add { SoundcoreBuds.forName(n, uuids) }
         if (OppoBuds.UUID_VENDOR in uuids || OppoBuds.matches(n)) add { OppoBuds(n, uuids) }
-        if (HuaweiBuds.matches(n)) {
-            val kind = HuaweiBuds.kindOf(n)
-            add { HuaweiBuds(kind) }
-        }
+        if (HuaweiBuds.matches(n)) add { HuaweiBuds.forName(n) }
         if (SennheiserGaia.UUID_SENNHEISER in uuids || SennheiserGaia.matches(n)) add { SennheiserGaia() }
         if (BoseBmap.matches(n)) add { BoseBmap() }
         if (JabraHeadset.matches(n)) add { JabraHeadset() }
@@ -250,14 +252,23 @@ object Brands {
      */
     fun modelName(own: String?, shown: String): String = if (own.isNullOrBlank() || own != shown && knows(shown) && !knows(own)) shown else own
 
-    private fun knows(name: String) = mayUseGatt(name) || AirPodsParser.matches(name) || candidates(name, emptyList()).isNotEmpty()
+    private fun knows(name: String) = mayUseGatt(name) || AirPodsParser.matches(name) || SPEAKERS.containsMatchIn(name) || candidates(name, emptyList()).isNotEmpty()
 
     /**
      * Whether a device says it is something worn on the head. Car stereos, radios, speakers, TVs and receivers get no
      * control link at all, so nothing but Android itself talks to them. An unset class still counts: some earbuds
-     * leave it empty, and they need a known name or service before anything is opened.
+     * leave it empty, and they need a known name or service before anything is opened. Some speakers claim to be a
+     * headset, so the [name] and the [uuids] of those that are known count more.
      */
-    fun isHeadphones(deviceClass: Int?): Boolean = when (deviceClass) {
+    fun isHeadphones(deviceClass: Int?, name: String = "", uuids: Collection<UUID> = emptyList()): Boolean =
+        !SPEAKERS.containsMatchIn(name) && TRIBIT_SPEAKER !in uuids && wornClass(deviceClass)
+
+    /** Tribit's speakers, which say they are a headset. Tribit makes headphones too, under other names. */
+    private val SPEAKERS = Regex("\\b(stormbox|xsound|maxsound|aquaease|thunderbox)", RegexOption.IGNORE_CASE)
+    /** The control service of the StormBox Micro 2, which looks like one of Soundcore's and isn't. */
+    internal val TRIBIT_SPEAKER: UUID = UUID.fromString("0cf12d31-fac3-4553-bd80-d6832e7c3119")
+
+    private fun wornClass(deviceClass: Int?): Boolean = when (deviceClass) {
         null, BluetoothClass.Device.Major.UNCATEGORIZED, BluetoothClass.Device.AUDIO_VIDEO_UNCATEGORIZED,
         BluetoothClass.Device.AUDIO_VIDEO_WEARABLE_HEADSET, BluetoothClass.Device.AUDIO_VIDEO_HANDSFREE,
         BluetoothClass.Device.AUDIO_VIDEO_HEADPHONES -> true

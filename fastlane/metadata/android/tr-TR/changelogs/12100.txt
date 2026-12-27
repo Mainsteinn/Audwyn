@@ -1,6 +1,6 @@
-- AirPods: kontrollerini açabilen telefonlarda Kapalı, Ortam sesi, Uyarlanabilir ve ANC (Android 17 ya da Pixel, OnePlus, OPPO ve realme'de güncel Android 16)
-- O telefonlarda tam pil yüzdesi, konuşma farkındalığı ve AirPods'un kendi ayarları
-- Aynı adı taşıyan AirPods modellerinin her biri kendi EQ'sunu alıyor
-- Kulaklığın kontrolleri kopunca pil yüzdesi artık donup kalmıyor
-- Listeden seçilen model hep doğru kulaklığa gidiyor
+- AirPods: kontrollerini açabilen telefonlarda Kapalı, Ortam sesi, Uyarlanabilir ve ANC (Android 17 ya da Pixel, OnePlus, OPPO ve realme'de güncel Android 16), tam pil yüzdesi ve kendi ayarları
+- Aynı adı taşıyan AirPods modelleri kendi EQ'sunu alıyor
+- HONOR Earbuds 3 Pro ANC gücünü koruyor, çıkarınca müzik duraklayabiliyor
+- Tribit hoparlörler artık kulaklık sanılmıyor
+- Kontroller kopunca pil yüzdesi donup kalmıyor
 - Geri al, silineni geri getiriyor

@@ -56,6 +56,8 @@ data class DeviceProfile(
     val tilt: Float = 0f,
     /** Noise mode to set once when this headset connects; null leaves it alone. Bluetooth only. */
     val connectNoise: dev.mainstein.audwyn.bt.NoiseMode? = null,
+    /** Not a setting: the noise cancelling strength this headset last had, see BrandState.noiseStrength. */
+    val noiseStrength: Int? = null,
     /** When this headset connects, turns night mode on between [nightStart] and [nightEnd] and off at any other hour. */
     val nightAtNight: Boolean = false,
     /** Hours of the day, 0..23. The night may run past midnight (see NightWindow). */

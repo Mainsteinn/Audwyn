@@ -35,7 +35,7 @@ object FuzzTargets {
         { QualcommGaia() }, { FastPairStream() }, { XiaomiBuds() }, { NothingEar(true) }, { NothingEar(false, hasNoise = false) },
         { SoundcoreBuds.forName("soundcore liberty 4 nc", emptyList()) }, { SoundcoreBuds.forName("soundcore a30i", emptyList()) },
         { SoundcoreBuds.forName("soundcore life q30", emptyList()) }, { SoundcoreBuds.forName("soundcore new", emptyList()) },
-        { OppoBuds() }, { HuaweiBuds() }, { HuaweiBuds(HuaweiBuds.Kind.ONE_BATTERY) }, { SennheiserGaia() }, { BoseBmap() }, { JabraHeadset() },
+        { OppoBuds() }, { HuaweiBuds() }, { HuaweiBuds(HuaweiBuds.Kind.ONE_BATTERY) }, { HuaweiBuds.forName("honor earbuds 3 pro") }, { SennheiserGaia() }, { BoseBmap() }, { JabraHeadset() },
         { BaseusBuds() }, { OneMoreSonoFlow() }, { UgreenHiTune() }, { LegacyGaia.earfun() }, { LegacyGaia.soundpeats() },
         { JblProtocol4() }, { QualcommGaia(ble = true) }, { OppoBuds("realme buds") }, { AirPodsControl() },
     )

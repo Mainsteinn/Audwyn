@@ -220,7 +220,7 @@ class SoundcoreBuds private constructor(
         )
 
         fun matches(n: String) = n.contains("soundcore") || n.contains("anker")
-        fun isControlService(u: UUID) = u.toString().startsWith(CTRL_PREFIX)
+        fun isControlService(u: UUID) = u != Brands.TRIBIT_SPEAKER && u.toString().startsWith(CTRL_PREFIX)
 
         fun forName(n: String, uuids: Collection<UUID>): SoundcoreBuds {
             val control = uuids.filter(::isControlService)

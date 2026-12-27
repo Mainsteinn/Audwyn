@@ -655,4 +655,6 @@
     <string name="wn_pods_talk">Conversation awareness on AirPods turns the music down while you talk</string>
     <string name="wn_pods_settings">Press and hold, personal volume, volume of the tones and other AirPods settings</string>
     <string name="wn_pods_model">AirPods models that share a name are told apart, so each gets its own EQ</string>
+    <string name="wn_honor">HONOR Earbuds 3 Pro: switching modes keeps your ANC strength, and music can pause when you take them out</string>
+    <string name="wn_tribit">Tribit speakers are no longer taken for headphones</string>
 </resources>

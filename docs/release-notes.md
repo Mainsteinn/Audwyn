@@ -18,6 +18,12 @@ This part is new and was built from documentation and recorded messages. If some
 
 ## Fixes
 
+Reported by an owner who sent recordings, thank you:
+
+- **HONOR Earbuds 3 Pro** lost their ANC strength when the mode was changed in Audwyn. It now remembers the strength and sends it with every mode, also after they were away. If yours lost it already, switching ANC on in Audwyn sets Intelligent until you choose another one in HONOR's app. ([#8](https://github.com/Mainsteinn/Audwyn/issues/8))
+- Their wear sensor is read for each earbud, so *Pause when taken out* (in Settings) works with them too.
+- **Tribit speakers** such as the StormBox Micro 2 say that they are a headset. Audwyn now treats them as speakers: no noise control, no attempt to connect to controls, and the EQ starts off. ([#9](https://github.com/Mainsteinn/Audwyn/issues/9))
+
 Battery:
 
 - When the connection to a headset's controls was lost for good, the last battery level stayed on the screen, in the notification and in the widget, and was written to the history again and again. The low battery alert never came either. Now the level that Android itself knows takes over.

@@ -28,13 +28,15 @@ class RfcommLink(
     private val log: LinkLog,
     /** Called when no candidate answered, so another transport can be tried. */
     private val onGiveUp: () -> Unit = {},
+    /** What an earlier connection learnt, see [BrandState.noiseStrength]. */
+    noiseStrength: Int? = null,
 ) : ControlLink {
     private val lock = Any()
     @Volatile private var closed = false
     @Volatile private var socket: BluetoothSocket? = null
     private var out: OutputStream? = null
     private var protocol: BrandProtocol? = null
-    private var state = BrandState()
+    private var state = BrandState(noiseStrength = noiseStrength)
     @Volatile private var confirmed = false
     @Volatile private var openedAt = 0L
     private val pick = NoisePick()
@@ -173,7 +175,7 @@ class RfcommLink(
         synchronized(lock) {
             protocol = p
             pick.clear()
-            state = p.initialState.copy(left = state.left, right = state.right, case = state.case, single = state.single)
+            state = p.initialState.copy(left = state.left, right = state.right, case = state.case, single = state.single, noiseStrength = state.noiseStrength)
             out = s.outputStream
             openedAt = monotonicMs()
             write(p.hello())

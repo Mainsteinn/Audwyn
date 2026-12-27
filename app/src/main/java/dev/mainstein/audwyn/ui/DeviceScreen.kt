@@ -226,7 +226,8 @@ fun DeviceScreen(core: Core, askPermissions: () -> Unit, onOpen: (Tab) -> Unit, 
             if (android.os.Build.VERSION.SDK_INT >= 31) AirPodsBatteryCard(core, h)
             AirPodsControlsCard(core, h)
         }
-        Column {
+        // A speaker has no noise control.
+        if (h.headphones) Column {
             NoiseCard(core, h)
             // Gone while the headset can't be reached: these would do nothing.
             val extras = h.brand?.extras?.filter { !it.detail || !state.basic }?.takeIf { it.isNotEmpty() && !h.linking && !h.lost }

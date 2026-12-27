@@ -153,6 +153,9 @@ class HeadsetMonitor(private val context: Context) {
 
     private val heard = AppleModelGuess()
 
+    /** The noise cancelling strength remembered for a headset, by its address (see [BrandState.noiseStrength]). */
+    @Volatile var strengthOf: (String) -> Int? = { null }
+
     /** Set when AirPods' controls once opened on this phone although it isn't known to do that (see [ClassicL2cap.works]). */
     @Volatile var appleOpened = false
     /**
@@ -209,9 +212,11 @@ class HeadsetMonitor(private val context: Context) {
     private fun named(device: BluetoothDevice) {
         val before = _headset.value?.takeIf { it.address == device.address } ?: return
         val model = modelOf(device)
-        _headset.update { h -> if (h != null && h.address == device.address) h.copy(name = nameOf(device), model = model) else h }
+        // With the name at once: the EQ starts off for a speaker, and looks as soon as there is a name.
+        val headphones = before.headphones && worn(device, model)
+        _headset.update { h -> if (h != null && h.address == device.address) h.copy(name = nameOf(device), model = model, headphones = headphones) else h }
         // Until a protocol answered, those that were tried, or are about to be, were chosen without the name.
-        if (before.model != model && before.brand == null && before.headphones && before.link != HELD) restart(device) else updateScan()
+        if ((before.model != model || before.headphones != headphones) && before.brand == null && before.headphones && before.link != HELD) restart(device) else updateScan()
     }
 
     private fun check() = Build.VERSION.SDK_INT < 31 ||
@@ -349,13 +354,14 @@ class HeadsetMonitor(private val context: Context) {
     private fun selectChecked(device: BluetoothDevice) {
         val name = nameOf(device)
         val model = modelOf(device)
-        val headphones = Brands.isHeadphones(runCatching { device.bluetoothClass?.deviceClass }.getOrNull())
-        val prev = _headset.value
-        _headset.value = if (prev != null && prev.address == device.address) prev.copy(name = name, model = model, codec = codecOf(device) ?: prev.codec)
-        else Headset(device.address, name, battery = batteryOf(device), codec = codecOf(device), headphones = headphones, model = model)
-        if (linkAddress != device.address) {
+        val prev = _headset.value?.takeIf { it.address == device.address }
+        // One that was known as a speaker stays one while it is connected, whatever Android can't tell for a moment.
+        val headphones = prev?.headphones != false && worn(device, model)
+        _headset.value = prev?.copy(name = name, model = model, codec = codecOf(device) ?: prev.codec, headphones = headphones)
+            ?: Headset(device.address, name, battery = batteryOf(device), codec = codecOf(device), headphones = headphones, model = model)
+        if (linkAddress != device.address || prev != null && prev.headphones != headphones) {
             closeLink()
-            val uuids = runCatching { device.uuids?.map { it.uuid } }.getOrNull().orEmpty()
+            val uuids = servicesOf(device)
             linkAddress = device.address
             log.reset(device.address)
             // Android names AirPods after their owner.
@@ -421,7 +427,7 @@ class HeadsetMonitor(private val context: Context) {
         } } }
         // What the next transport can't do better: controls that another app has stay the reason when nothing answers.
         val onGiveUp: () -> Unit = { main.post { if (link === self) { self?.close(); link = null; startLink(device, rest, rfcomm, uuids, busy || _headset.value?.busy == true) } } }
-        val l = if (kind == RFCOMM) RfcommLink(device, rfcomm, uuids, onStatus, onState, log, onGiveUp)
+        val l = if (kind == RFCOMM) RfcommLink(device, rfcomm, uuids, onStatus, onState, log, onGiveUp, strengthOf(device.address))
         else GattLink(context, device, Brands.gattCandidates(), onStatus, onState, log, onGiveUp)
         self = l
         link = l
@@ -444,6 +450,10 @@ class HeadsetMonitor(private val context: Context) {
         heard.clear()
         if (Build.VERSION.SDK_INT >= 31) airPods?.stop()
     }
+
+    private fun servicesOf(d: BluetoothDevice) = runCatching { d.uuids?.map { it.uuid } }.getOrNull().orEmpty()
+
+    private fun worn(d: BluetoothDevice, model: String) = Brands.isHeadphones(runCatching { d.bluetoothClass?.deviceClass }.getOrNull(), model, servicesOf(d))
 
     private fun nameOf(d: BluetoothDevice): String = runCatching {
         (if (Build.VERSION.SDK_INT >= 30) d.alias else null) ?: d.name

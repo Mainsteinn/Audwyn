@@ -101,8 +101,11 @@ class BrandProtocolsTest {
         assertEquals(false, probe.s.wearTrusted)
         // A pure wear notification doesn't ask for the noise mode again.
         assertEquals(0, probe.sent.size)
+        // 8 is the left earbud, 9 the right one.
         probe.feed(HuaweiBuds.packet(HuaweiBuds.CMD_NOISE_CHANGED, listOf(9 to hex("00"))))
-        assertEquals(false, probe.s.inEar)
+        assertEquals(listOf(true, false, true), listOf(probe.s.leftInEar, probe.s.rightInEar, probe.s.inEar))
+        probe.feed(HuaweiBuds.packet(HuaweiBuds.CMD_NOISE_CHANGED, listOf(8 to hex("00"))))
+        assertEquals(false, probe.s.inEar); assertEquals(false, probe.s.wearTrusted)
     }
 
     private fun soundcoreReply(command: Int, payload: ByteArray): ByteArray {

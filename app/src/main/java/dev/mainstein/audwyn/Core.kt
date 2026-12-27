@@ -120,6 +120,7 @@ class Core private constructor(val context: Context) {
     init {
         engine.resolver = ::resolve
         monitor.appleOpened = store.state.value.appleLink
+        monitor.strengthOf = { store.state.value.devices[it]?.noiseStrength }
         playback.start()
         scope.launch { foreground.collect { monitor.setForeground(it) } }
         scope.launch { combine(target, foreground) { t, v -> t != null || v }.first { it }; loadDb() }
@@ -142,6 +143,16 @@ class Core private constructor(val context: Context) {
             combine(exact, known, db, ::Triple).collect { (e, k, d) ->
                 val (address, name, model) = e ?: return@collect
                 if (d != null && address in k && k[address] != model) refine(address, name, model, d)
+            }
+        }
+        scope.launch {
+            // Told only while noise cancelling is on, needed whenever it is switched: also after a new connection.
+            val told = monitor.headset.map { h -> h?.brand?.noiseStrength?.let { h.address to it } }.distinctUntilChanged()
+            // Only once the headset was set up, so this doesn't pass for a setting of its own.
+            val known = store.state.map { s -> s.devices.filterValues { it.name.isNotEmpty() }.mapValues { it.value.noiseStrength } }.distinctUntilChanged()
+            combine(told, known, ::Pair).collect { (t, k) ->
+                val (address, strength) = t ?: return@collect
+                if (address in k && k[address] != strength) store.updateDevice(address) { it.copy(noiseStrength = strength) }
             }
         }
         scope.launch {
